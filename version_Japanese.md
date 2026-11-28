@@ -2,6 +2,8 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.11.29_next1
+
 ## version ss_2026.11.29
 
 - 各辺のタブの末尾に、タブ追加ボタン [+] を追加
