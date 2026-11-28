@@ -442,7 +442,7 @@ type Desktop(notify:IDesktopNotification) as this =
                         | :? GroupInfo as gi ->
                             gi.invokeGroup <| fun() ->
                                 let wg = gi.group
-                                wg.tabActivate(Tab(hwnd), false, drag=true)
+                                wg.tabActivate(Tab(hwnd), false, drag=true, userInitiated=true)
                                 for selHwnd in dragInfo.selectedHwnds do
                                     wg.setSelected(selHwnd, true)
                         | _ -> ()

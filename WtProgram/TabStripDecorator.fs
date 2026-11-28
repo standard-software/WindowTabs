@@ -689,7 +689,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 this.invokeAsync (fun () -> this.applyEdgeSettings()))
         group.exited.Add <| fun () -> edgeSettingsChanged.Dispose()
 
-        dropTarget.set(Some(OleDropTarget(this.ts)))
+        dropTarget.set(Some(OleDropTarget(this.ts, group.prepareUserTabActivation)))
         
         this.initAutoHide()
 
@@ -932,7 +932,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             if not (edgeRegistrations |> List.exists (fun (registered, _) -> registered = hwnd)) then
                 Services.dragDrop.registerTarget(hwnd, this.edgeDropTarget edge)
                 // Files dropped on a tab of this strip, as on the top strip's.
-                let ole = try Some(OleDropTarget(this.ts, hwnd, fun pt -> this.ts.tryHitOn(edge, pt))) with _ -> None
+                let ole = try Some(OleDropTarget(this.ts, hwnd, (fun pt -> this.ts.tryHitOn(edge, pt)), group.prepareUserTabActivation)) with _ -> None
                 edgeRegistrations <- edgeRegistrations @ [ hwnd, ole ]
         // The close-all button on an edge tabs may not use stands in that
         // edge's window. No tab can be dropped there, so the window is not
@@ -4860,7 +4860,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 // Re-establish the active + selected state at the
                 // destination: dragged is the active, prior
                 // selection becomes the new selected set.
-                if List.isEmpty dragInfo.transferOrder then group.tabActivate(dragInfo.tab, false, drag=true)
+                if List.isEmpty dragInfo.transferOrder then group.tabActivate(dragInfo.tab, false, drag=true, userInitiated=true)
                 for selHwnd in dragInfo.selectedHwnds do
                     group.setSelected(selHwnd, true)
 
@@ -5005,7 +5005,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             match data with
             | :? TabDragInfo as info when this.ts.tabs.contains info.tab ->
                 TabEdges.completeDragDrop
-                    (fun tab -> group.tabActivate(tab, false, drag=true))
+                    (fun tab -> group.tabActivate(tab, false, drag=true, userInitiated=true))
                     (fun hwnd -> if group.windows.contains hwnd then group.setSelected(hwnd, true))
                     info.tab info.selectedHwnds
 #if DEBUG
@@ -5328,7 +5328,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     if shiftHeld && part <> TabClose && part <> TabPin then
                         if this.ts.edgeOf tab <> this.ts.edgeOf (Tab(group.topWindow)) then
                             group.clearSelected()
-                            group.tabActivate(tab, false)
+                            group.tabActivate(tab, false, userInitiated=true)
                         else
                             group.selectRange(hwnd)
                     elif ctrlHeld && part <> TabClose && part <> TabPin then
@@ -5354,7 +5354,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                         mouseDownTab := Some tab
                         if not wasSelected then
                             group.clearSelected()
-                            group.tabActivate(tab, false)
+                            group.tabActivate(tab, false, userInitiated=true)
                         else
                             // Activate first so prevActiveHwnd is no longer the
                             // implicit selection target, THEN add it to the
@@ -5362,7 +5362,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                             // tab). This preserves {active ∪ selected} across the
                             // activation swap.
                             let prevActiveHwnd = group.topWindow
-                            group.tabActivate(tab, false)
+                            group.tabActivate(tab, false, userInitiated=true)
                             if hwnd <> prevActiveHwnd && part <> TabClose && part <> TabPin then
                                 group.setSelected(prevActiveHwnd, true)
                         if part <> TabClose && part <> TabPin then
@@ -5427,7 +5427,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                             Services.dragDrop.beginDrag(this.ts.hwndOf(this.ts.edgeOf tab), dragImage, imageOffset, ptScreen, dragInfo)
                 | MouseMiddle ->
                     group.clearSelected()
-                    group.tabActivate(tab, false)
+                    group.tabActivate(tab, false, userInitiated=true)
             | MouseUp ->
                 match btn with
                 | MouseLeft ->
@@ -5445,7 +5445,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             | _ -> ()
 
         member x.tabActivate((tab)) =
-            group.tabActivate(tab, false)
+            group.tabActivate(tab, false, userInitiated=true)
 
         member x.tabMoved(Tab(hwnd), index) =
             group.onTabMoved(hwnd, index)

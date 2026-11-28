@@ -608,9 +608,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         with get() = foregroundCell.value
         and set(value) =
             // Record the newcomer taking focus even if a sibling activates next.
-            if restoreFrontHwnd <> IntPtr.Zero && this.windows.contains(value) &&
-               not (restoreFrontMembers.Contains(value)) then
-                restoreFrontHwnd <- IntPtr.Zero
+            this.cancelRestoreFront(value, false) |> ignore
             let prev = foregroundCell.value
             if prev <> value then
                 foregroundCell.set(value)
@@ -881,6 +879,19 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             if siblingsWereMinimized then
                 restoredHwnd |> Option.iter this.bringRestoredToFront
 
+    // All activation paths share the newcomer rule; only explicit tab choices
+    // override a hold for a member that was already present when it started.
+    member private this.cancelRestoreFront(hwnd, userInitiated) =
+        let cancel = RestoreFrontPolicy.shouldCancel (restoreFrontHwnd <> IntPtr.Zero)
+                         userInitiated (this.windows.contains(hwnd)) (restoreFrontMembers.Contains(hwnd)) (hwnd = restoreFrontHwnd)
+        if cancel then
+            restoreFrontHwnd <- IntPtr.Zero
+        cancel
+
+    // File drag-over uses the same decision before its native activation.
+    member this.prepareUserTabActivation(hwnd) =
+        this.cancelRestoreFront(hwnd, true) |> ignore
+
     member private this.armRestoreFront(hwnd) =
         let now = DateTime.Now
         // Repeated placement passes must not adopt newcomers into an active hold.
@@ -908,7 +919,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     // surfacing (see restoreFrontHwnd). Reorders z-order only; re-activates
     // only if a sibling stole activation (Office/VS self-activate). Does nothing
     // while focus is outside the group. Stops when a member that joined during
-    // the hold takes the foreground, or the deadline passes.
+    // the hold takes the foreground, the user chooses a tab, or the deadline passes.
     member private this.reassertRestoreFront() =
         let hwnd = restoreFrontHwnd
         if hwnd <> IntPtr.Zero && DateTime.Now < restoreFrontUntil then
@@ -916,9 +927,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 let fg = this.os.foreground.hwnd
                 // A window that joined during the hold (e.g. a document the app
                 // just opened) is not a surfacing sibling: let it keep the front.
-                if this.windows.contains(fg) && not (restoreFrontMembers.Contains(fg)) then
-                    restoreFrontHwnd <- IntPtr.Zero
-                elif this.windows.contains(fg) &&
+                let cancelled = this.cancelRestoreFront(fg, false)
+                if not cancelled && this.windows.contains(fg) &&
                    this.windows.contains(hwnd) &&
                    this.os.windowFromHwnd(hwnd).isMinimized.not then
                     let z = this.os.windowZorders
@@ -3431,9 +3441,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             let zorderBefore = zorderCell.value.list
             this.setWindows(this.windows.add hwnd)
             // Foreground notification may have arrived before group membership.
-            if restoreFrontHwnd <> IntPtr.Zero && this.os.foreground.hwnd = hwnd &&
-               not (restoreFrontMembers.Contains(hwnd)) then
-                restoreFrontHwnd <- IntPtr.Zero
+            if this.os.foreground.hwnd = hwnd then
+                this.cancelRestoreFront(hwnd, false) |> ignore
             if placement.value.IsNone then
                 prevTop.set(Some(hwnd))
                 match prepared with
@@ -3648,7 +3657,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     member this.activateIndex(index, force) =
         let nextTab = this.ts.visualOrder.tryAt(index)
         nextTab.iter <| fun(nextTab) ->
-            this.tabActivate(nextTab, force)
+            this.tabActivate(nextTab, force, userInitiated=true)
 
     member this.switchWindow(next,force) =
         if this.windowCount > 1 then
@@ -3809,7 +3818,10 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 with _ -> false
             completed success)
 
-    member this.tabActivate(Tab(hwnd), force, ?drag: bool) =
+    member this.tabActivate(Tab(hwnd), force, ?drag: bool, ?userInitiated: bool) =
+        // Cancel before placement or activation can deliver foreground events.
+        if defaultArg userInitiated false then
+            this.prepareUserTabActivation(hwnd)
 #if DEBUG
         let preparation = Stopwatch.StartNew()
         let mutable paintedAt = 0.0

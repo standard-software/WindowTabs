@@ -19,7 +19,7 @@ module private OleNative =
 // the folder the tab's window shows). The top strip's by default; the strip
 // of another edge passes its window and how to find the tab under a point
 // of it.
-type OleDropTarget(ts:TabStrip, hwnd: IntPtr, tryHit: Pt -> Option<Tab*TabPart>) as this=
+type OleDropTarget(ts:TabStrip, hwnd: IntPtr, tryHit: Pt -> Option<Tab*TabPart>, beforeActivate: IntPtr -> unit) as this=
     let Cell = CellScope()
     let os = OS()
     let window = os.windowFromHwnd(hwnd)
@@ -34,7 +34,7 @@ type OleDropTarget(ts:TabStrip, hwnd: IntPtr, tryHit: Pt -> Option<Tab*TabPart>)
         initialized <- result = 0L || result = 1L
         registered <- Ole2Api.RegisterDragDrop(window.hwnd, this) = IntPtr.Zero
 
-    new(ts: TabStrip) = OleDropTarget(ts, ts.hwnd, fun pt -> ts.tryHit(pt))
+    new(ts: TabStrip, beforeActivate: IntPtr -> unit) = OleDropTarget(ts, ts.hwnd, (fun pt -> ts.tryHit(pt)), beforeActivate)
 
     /// Take the window off as a place to drop on, before it is destroyed.
     member this.revoke() =
@@ -79,6 +79,7 @@ type OleDropTarget(ts:TabStrip, hwnd: IntPtr, tryHit: Pt -> Option<Tab*TabPart>)
                     let window = os.windowFromHwnd(hwnd)
                     //setForegroundWindow will fail sometimes if a key is pressed during DragOver
                     //like CTRL. we will be unable to call setForeground until a new DragEnter is generated
+                    beforeActivate(hwnd)
                     window.setForegroundOrRestore(false)
                     window.bringToTop()
             pdwEffect <- effect

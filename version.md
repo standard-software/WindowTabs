@@ -4,6 +4,9 @@
 
 ## version ss_2026.11.29_next1
 
+- Fixed a tab click sometimes being reverted to another tab (#41)
+  - Happened when switching tabs right after restoring a minimized window
+
 ## version ss_2026.11.29
 
 - Added an add-tab button [+] after the tabs on each edge
