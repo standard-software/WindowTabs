@@ -326,3 +326,12 @@ module ExternalSnapDeadlineTests =
         equal "settings or move reset cancels candidate" (Idle,Nothing) (transition released Reset)
         printfn "ExternalSnapDeadline: %d checks, 0 failures" checks
     run()
+
+// Synthetic native rectangles: foreground changes must not supply evidence.
+let nativeBox = (40, 30, 600, 500)
+equal "unchanged member" false (externalSnapGeometryChanged (Some nativeBox) nativeBox)
+equal "unobserved member" false (externalSnapGeometryChanged None nativeBox)
+equal "rounding only" false (externalSnapGeometryChanged (Some nativeBox) (41,30,599,500))
+equal "picker moved member" true (externalSnapGeometryChanged (Some nativeBox) (0,0,600,500))
+equal "picker resized member" true (externalSnapGeometryChanged (Some nativeBox) (40,30,800,500))
+printfn "External snap geometry: %d checks, 0 failures" checks

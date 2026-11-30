@@ -172,7 +172,6 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     let mutable snapRoomChangedAt = 0L
     let mutable snapRoomSettleMs = 3000
     let mutable snapRoomFront : IntPtr option = None
-    let mutable snapRoomLastMember : IntPtr option = None
     let mutable snapRoomTimer : IDisposable option = None
     let mutable snapRoomRemembered : TabEdgeLayout.ExternalSnapRoomMemory option = None
     let mutable snapRoomReleased : Map<IntPtr, int * int> = Map.empty
@@ -2228,7 +2227,6 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         this.cancelExternalSnapCandidate(reason)
         snapRoomRemembered <- None
         snapRoomReleased <- Map.empty
-        snapRoomLastMember <- None
 
     member private this.externalSnapDetectionEnabled() =
         Services.settings.getValue "snapDetectionMode" |> unbox<string> |> SnapTabMarginMode.externalEnabled
@@ -2373,16 +2371,19 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             let before = onWorkArea bounds
             let identity hwnd = Win32Helper.GetWindowProcessId(hwnd), Win32Helper.GetWindowThreadId(hwnd)
             let arrangedBefore = Win32Helper.WindowArrangedState(window.hwnd)
-            // Evidence of a new snap: this member's release was verified, or
-            // it is not the member corrected last (a tab picked in the snap
-            // picker). The same member still arranged is not chased again.
+            // A picker changes this member's native geometry; a tab click
+            // only changes the foreground. Our own follower writes seed the
+            // same baseline, so their frame differences are not snap evidence.
+            let geometryChanged = group.consumeExternalSnapGeometry(window.hwnd, window.bounds)
             let released =
                 (snapRoomReleased |> Map.tryFind window.hwnd |> Option.exists ((=) (identity window.hwnd))) ||
-                snapRoomLastMember <> Some window.hwnd
+                geometryChanged
             let previous = snapRoomRemembered
             let remembered, reason, target =
-                TabEdgeLayout.externalSnapDetection SnapTabMarginMode.all true false released arrangedBefore snapRoomRemembered
-                    (box area) (box reserved) before
+                if not geometryChanged then snapRoomRemembered, 2, None
+                else
+                    TabEdgeLayout.externalSnapDetection SnapTabMarginMode.all true false released arrangedBefore snapRoomRemembered
+                        (box area) (box reserved) before
 
             snapRoomRemembered <- remembered
             if reason = 5 then
@@ -2399,7 +2400,6 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             | Some(x,y,w,h) ->
                 // Consume all old release evidence before any native write.
                 snapRoomReleased <- Map.empty
-                snapRoomLastMember <- Some window.hwnd
                 let wanted : Rect = this.writeGroupSnap(window, Rect(Pt(x,y), Sz(w,h)))
                 if group.hasWindowMargin(window.hwnd) then
                     group.recordMarginApplied(window.hwnd, wanted.width, wanted.height)
@@ -2414,6 +2414,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 WindowFrameMargin.trace (sprintf "external-snap-room-write hwnd=%X wanted=%A actual=%A accepted=%b arrangedBefore=%d arrangedAfter=%d released=%b"
                     (int64 window.hwnd) wanted window.bounds (wanted = window.bounds) arrangedBefore arrangedAfter frontReleased)
 #endif
+                group.consumeExternalSnapGeometry(window.hwnd, window.bounds) |> ignore
                 let actual = FramePlacement.readSnap window.hwnd margin window.bounds
                 snapRoomRemembered <- snapRoomRemembered |> Option.map (fun previous ->
                     { previous with after = onWorkArea actual })

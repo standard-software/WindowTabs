@@ -222,6 +222,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     let addedEvent = Event<_>()
     let movedEvent = Event<IntPtr*int>()
     // Native front-member geometry signals, delivered on the group thread.
+    let snapRoomBounds = System.Collections.Generic.Dictionary<IntPtr, Rect>()
     let snapRoomEvent = Event<bool>()
     let snapRoomStateEvent = Event<unit>()
     let removedEvent = Event<_>()
@@ -868,6 +869,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                                         preserveSharedWrite=true, destinationDpi=uint32 (targetScale * Dpi.BaseDpi))
                                 elif siblingsWereMinimized then window.moveAsync(correctBounds)
                                 else PerfTrace.time "group.follower.secondBounds" <| fun () -> window.move(correctBounds))
+                        snapRoomBounds.[hwnd] <- if siblingsWereMinimized then correctBounds else window.bounds
                         // Track the margin-shrunk size for this window
                         if this.hasWindowMargin(hwnd) && not topMaximized then
                             marginShrunkSizes.set(marginShrunkSizes.value.Add(hwnd, (correctBounds.width, correctBounds.height)))
@@ -2014,6 +2016,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         // Skip the move if bounds already match - SetWindowPos is expensive and apps that
         // fire EVENT_OBJECT_LOCATIONCHANGE without actually moving (e.g. LibreOffice) would
         // otherwise trigger redundant work and cascading follow-up events.
+        snapRoomBounds.[hwnd] <- bounds
         if window.bounds = bounds then () else
 
 #if DEBUG
@@ -2050,10 +2053,13 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             // Same DPI: move with position and size at once for better performance
             PerfTrace.time "group.follower.move" <| fun () -> window.move(bounds)
 
+        snapRoomBounds.[hwnd] <- window.bounds
+
     // The position-first DPI protocol is retained, but its wait is a timer,
     // not a sleep on the group thread. Tickets prevent an old correction from
     // moving a detached member or overwriting a newer placement.
     member private this.applyBackgroundWindowBounds(hwnd: IntPtr, bounds: Rect) =
+        snapRoomBounds.[hwnd] <- bounds
         sharedPlacementWrites.Remove(hwnd) |> ignore
         let window = this.os.windowFromHwnd(hwnd)
 #if DEBUG
@@ -2535,6 +2541,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 sprintf "follower-target reason=group-placement group=%X hwnd=%X source=%X base=%A target=%A show=%A"
                     (int64 this.hwnd) (int64 hwnd) (int64 placementSource) bounds followerBounds wp.showCmd)
 #endif
+            snapRoomBounds.[hwnd] <- followerBounds
             let mutable nativeBounds = followerBounds.RECT
             let source = zorderCell.value.tryHead
             let canPost =
@@ -2689,6 +2696,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                             reraise()
 
             )
+            if not queuedAsync then snapRoomBounds.[hwnd] <- window.bounds
             // Track the margin-shrunk size for this window
             if this.hasWindowMargin(hwnd) && not targetMaximized then
                 marginShrunkSizes.set(marginShrunkSizes.value.Add(hwnd, (adjustedBounds.width, adjustedBounds.height)))
@@ -2857,6 +2865,17 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             // longer on top (a tab switch mid-drag), nothing is left to hold.
             if not (this.isTop fallbackHwnd) then this.endCaptionDragFallback "tab switched"
         | None -> ()
+
+    // Seeded on attachment and refreshed by our placement writes. Consuming a
+    // settled sample also prevents duplicate notifications from becoming snaps.
+    member this.consumeExternalSnapGeometry(hwnd, bounds: Rect) =
+        let box (r: Rect) = r.x, r.y, r.width, r.height
+        let previous =
+            match snapRoomBounds.TryGetValue hwnd with
+            | true, value -> Some(box value)
+            | _ -> None
+        snapRoomBounds.[hwnd] <- bounds
+        TabEdgeLayout.externalSnapGeometryChanged previous (box bounds)
 
     member this.snapRoomChanged = snapRoomEvent.Publish
     member this.snapRoomStateChanged = snapRoomStateEvent.Publish
@@ -3407,6 +3426,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             use trace = Bemo.Win32.GroupCallTrace.Operation("group.addWindow")
 #endif
             if withDelay then System.Threading.Thread.Sleep(250)
+            snapRoomBounds.[hwnd] <- this.os.windowFromHwnd(hwnd).bounds
             let prepared = FramePlacement.take hwnd
             frameMargins.Attach(hwnd)
             prepared |> Option.iter (fun value ->
@@ -3584,6 +3604,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             this.adjustChildWindows()
 
     member this.removeWindow(hwnd, ?activate: bool) = this.withUpdate <| fun() ->
+        snapRoomBounds.Remove(hwnd) |> ignore
         sharedPlacementWrites.Remove(hwnd) |> ignore
         followerPlacements.Synchronous(hwnd, ignore)
         pendingBackgroundMoves.Remove(hwnd) |> ignore

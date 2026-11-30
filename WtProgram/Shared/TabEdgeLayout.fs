@@ -509,11 +509,16 @@ module TabEdgeLayout =
         near (int64 x + int64 w) (int64 ox + int64 ow) &&
         near (int64 y + int64 h) (int64 oy + int64 oh)
 
+    // Foreground changes and repeated location notices are not geometry changes.
+    // Compare native rectangles for the same member, before DWM conversion.
+    let externalSnapGeometryChanged previous bounds =
+        previous |> Option.exists (fun old -> not (sameSnapRoomBox old bounds))
+
     /// Remember only the last snap, including its work area and written result.
     /// An undo or echo preserves it; another boundary placement replaces it.
     /// An arranged window at the before rectangle bypasses the before latch
     /// only with evidence of a new snap (`released`): a verified release of
-    /// this member, or a member other than the one corrected last. A plain
+    /// this member, or a changed native rectangle for this member. A plain
     /// write-back is not arranged. The written-result echo still wins.
     /// Reason codes: 0 disabled, 1 state, 2 remembered, 3 clear, 4 invalid, 5 apply.
     let externalSnapRoom mode normal moving released arranged (remembered: ExternalSnapRoomMemory option)
