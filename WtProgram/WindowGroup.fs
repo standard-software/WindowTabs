@@ -110,7 +110,7 @@ module FramePlacement =
 #endif
         result
     // Snap-only geometry: ordinary moves and size menus keep their old base.
-    let private snapInsets hwnd (margin: MarginReader) bounds =
+    let snapInsets hwnd (margin: MarginReader) bounds =
         if margin (dpi bounds) <> (0,0,0,0) then (0,0,0,0)
         else
             try

@@ -551,10 +551,12 @@ module TabEdgeLayout =
     // full-height placements have no direction on that axis.
     // A window that already left room for its tabs sits on the reserved
     // area's edge instead of the work area's; both count as that side.
-    let externalSnapDirection ((ax,ay,aw,ah): Box) ((rx,ry,rw,rh): Box) ((x,y,w,h): Box) =
-        let near a b = abs (int64 a - int64 b) <= 1L
-        let left, right = (near x ax || near x rx), (near (x+w) (ax+aw) || near (x+w) (rx+rw))
-        let top, bottom = (near y ay || near y ry), (near (y+h) (ay+ah) || near (y+h) (ry+rh))
+    let externalSnapDirectionWithInsets (mt,ml,mr,mb) ((ax,ay,aw,ah): Box) ((rx,ry,rw,rh): Box) ((x,y,w,h): Box) =
+        // Measured DWM insets are physical pixels, independently per edge.
+        // Keep the existing one-pixel rounding allowance and no global slack.
+        let near inset a b = abs (int64 a - int64 b) <= 1L + int64 (max 0 inset)
+        let left, right = (near ml x ax || near ml x rx), (near mr (x+w) (ax+aw) || near mr (x+w) (rx+rw))
+        let top, bottom = (near mt y ay || near mt y ry), (near mb (y+h) (ay+ah) || near mb (y+h) (ry+rh))
         let horizontal = if left <> right then (if left then "left" else "right") else ""
         let vertical = if top <> bottom then (if top then "top" else "bottom") else ""
         if w <= 0 || h <= 0 || aw <= 0 || ah <= 0 ||
@@ -562,13 +564,19 @@ module TabEdgeLayout =
            (horizontal = "" && vertical = "") then None
         else Some("snap" + vertical + horizontal)
 
+    let externalSnapDirection area reserved bounds =
+        externalSnapDirectionWithInsets (0,0,0,0) area reserved bounds
+
     // Reuse the margin latch and geometry. A detected snap with no reserved
     // margin still gets one alignment pass, without a native placement write.
-    let externalSnapDetection mode normal moving released arranged remembered area reserved bounds =
+    let externalSnapDetectionWithInsets insets mode normal moving released arranged remembered area reserved bounds =
         let memory, reason, target = externalSnapRoom mode normal moving released arranged remembered area reserved bounds
-        if reason = 3 && (externalSnapDirection area reserved bounds).IsSome then
+        if reason = 3 && (externalSnapDirectionWithInsets insets area reserved bounds).IsSome then
             Some {workArea=area; before=bounds; after=bounds}, 5, None
         else memory, reason, target
+
+    let externalSnapDetection mode normal moving released arranged remembered area reserved bounds =
+        externalSnapDetectionWithInsets (0,0,0,0) mode normal moving released arranged remembered area reserved bounds
 
     /// Clamp a popup on all four sides, limiting its size to the work area.
     let fitPopup ((wx, wy, ww, wh): Box) ((x, y, w, h): Box) : Box =

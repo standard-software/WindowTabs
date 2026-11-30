@@ -335,3 +335,21 @@ equal "rounding only" false (externalSnapGeometryChanged (Some nativeBox) (41,30
 equal "picker moved member" true (externalSnapGeometryChanged (Some nativeBox) (0,0,600,500))
 equal "picker resized member" true (externalSnapGeometryChanged (Some nativeBox) (40,30,800,500))
 printfn "External snap geometry: %d checks, 0 failures" checks
+
+// Synthetic geometry with per-edge invisible borders, not a captured placement.
+let directionArea = (0,0,1600,1200)
+let directionReserved = (80,20,1520,1180)
+for inset in [4;7;12] do
+    let borders = (0,inset,inset,inset)
+    let direction = externalSnapDirectionWithInsets borders directionArea directionReserved
+    equal "full height left stays horizontal" (Some "snapleft") (direction (80+inset,20,720-2*inset,1180-inset))
+    equal "full reserved area has no axis" None (direction (80+inset,20,1520-2*inset,1180-inset))
+    equal "top left quarter" (Some "snaptopleft") (direction (inset,0,800-2*inset,600-inset))
+    equal "top right quarter" (Some "snaptopright") (direction (800+inset,0,800-2*inset,600-inset))
+    equal "bottom left quarter" (Some "snapbottomleft") (direction (inset,600,800-2*inset,600-inset))
+    equal "bottom right quarter" (Some "snapbottomright") (direction (800+inset,600,800-2*inset,600-inset))
+    equal "right half" (Some "snapright") (direction (800+inset,0,800-2*inset,1200-inset))
+    equal "beyond measured inset" (Some "snaptopleft") (direction (80+inset,20,720-2*inset,1180-inset-3))
+equal "zero inset keeps direction" (externalSnapDirection directionArea directionReserved (0,0,800,1200))
+    (externalSnapDirectionWithInsets (0,0,0,0) directionArea directionReserved (0,0,800,1200))
+printfn "External snap frame direction: %d checks, 0 failures" checks

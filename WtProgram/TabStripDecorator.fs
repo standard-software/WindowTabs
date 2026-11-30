@@ -2354,6 +2354,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             let area = (this.getCurrentScreenForWindow(window.hwnd)).WorkingArea
             let reserved = this.adjustWorkAreaForTabHeight(area, ofGroup = true)
             let margin = group.snapshotPlacementMargin(window.hwnd)
+            let insets = FramePlacement.snapInsets window.hwnd margin window.bounds
             let bounds = FramePlacement.readSnap window.hwnd margin window.bounds
             let box (r: System.Drawing.Rectangle) = r.X,r.Y,r.Width,r.Height
             // A window with a declared margin is snapped by Windows with its
@@ -2382,12 +2383,12 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             let remembered, reason, target =
                 if not geometryChanged then snapRoomRemembered, 2, None
                 else
-                    TabEdgeLayout.externalSnapDetection SnapTabMarginMode.all true false released arrangedBefore snapRoomRemembered
+                    TabEdgeLayout.externalSnapDetectionWithInsets insets SnapTabMarginMode.all true false released arrangedBefore snapRoomRemembered
                         (box area) (box reserved) before
 
             snapRoomRemembered <- remembered
             if reason = 5 then
-                match TabEdgeLayout.externalSnapDirection (box area) (box reserved) before with
+                match TabEdgeLayout.externalSnapDirectionWithInsets insets (box area) (box reserved) before with
                 | Some direction -> this.applyGroupSnapRealign direction
                 | None ->
                     // No unambiguous work-area edge: the alignment is left as it is.
