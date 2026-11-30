@@ -565,7 +565,7 @@ module TabEdgeLayout =
             Some {workArea=area; before=bounds; after=bounds}, 5, None
         else memory, reason, target
 
-    /// Clamp a popup on all four sides; only new edge popups use this policy.
+    /// Clamp a popup on all four sides, limiting its size to the work area.
     let fitPopup ((wx, wy, ww, wh): Box) ((x, y, w, h): Box) : Box =
         let w, h = min w (max 1 ww), min h (max 1 wh)
         max wx (min x (wx + ww - w)), max wy (min y (wy + wh - h)), w, h

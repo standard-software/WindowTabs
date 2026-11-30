@@ -15,6 +15,15 @@ module TabPreviewPolicy =
                             (min (float (max 1 availableWidth) / float width) (float (max 1 availableHeight) / float height))
             max 1 (int (float width * ratio)), max 1 (int (float height * ratio))
 
+    // Select the first pixel outside the tab on the window's side.
+    // Right and bottom rectangle bounds are exclusive.
+    let monitorPoint edge (left, top, width, height) =
+        match edge with
+        | TabEdges.Edge.Top -> left + width / 2, top + height
+        | TabEdges.Edge.Bottom -> left + width / 2, top - 1
+        | TabEdges.Edge.Left -> left + width, top + height / 2
+        | TabEdges.Edge.Right -> left - 1, top + height / 2
+
     let place left top right bottom width height x y =
         max left (min x (right - width)), max top (min y (bottom - height))
 

@@ -1744,21 +1744,34 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         ignore tooltipHit
 #endif
 
+    member private this.tabMonitorAnchor(tab: Tab) : Pt option =
+        let edge = this.edgeOf tab
+        let at: Pt = this.tabLocation tab
+        this.shownStripRects
+        |> List.tryFind (fun (shownEdge, _, _) -> shownEdge = edge)
+        |> Option.map (fun (_, origin, _) ->
+            let x, y, width, height =
+                match this.acrossOf edge |> Option.bind (fun layout -> layout.rowOf tab) with
+                | Some(_, _, sprite) -> at.y, at.x, sprite.size.width, sprite.size.height
+                | None ->
+                    let ts = this.tsOn edge
+                    let size = (ts.tabSpriteRec tab).size
+                    if TabEdges.runsHorizontally edge then at.x, at.y, size.width, size.height
+                    else
+                        let column = TabEdges.sideTabColumn (this.sideTextClockwise edge) ts.size.height at.y size.height
+                        column, at.x, size.height, size.width
+            let crop = this.addButtonCropOrigin edge
+            let x, y = TabPreviewPolicy.monitorPoint edge
+                            (origin.x + x - crop.x, origin.y + y - crop.y, width, height)
+            Pt(x, y))
+
     member private this.showPreviewWithHit(tab: Tab, tooltipHit: Tab option) =
         this.tracePreview("show", tab, tooltipHit)
         if previewReady && tooltipForm.Visible && shownTooltipTab = Some tab &&
            this.previewEligible tab && tooltipHit = Some tab then
             let (Tab hwnd) = tab
-            let tabLoc: Pt = this.tabLocation tab
             let tabEdge = this.edgeOf tab
-            let strip =
-                this.shownStripRects
-                |> List.tryFind (fun (edge, _, _) -> edge = tabEdge)
-                |> Option.map (fun (_, loc, sz) -> Rect(loc, sz))
-            strip |> Option.iter (fun bounds ->
-                let anchor =
-                    if TabEdges.runsHorizontally tabEdge then Pt(bounds.left + tabLoc.x, bounds.top)
-                    else Pt(bounds.left, bounds.top + tabLoc.x)
+            this.tabMonitorAnchor tab |> Option.iter (fun anchor ->
                 let edge = max 80 (min 1000 (unbox<int>(Services.settings.getValue "tabPreviewSize")))
                 preview.ShowPreview(hwnd, anchor, tabEdge, tooltipForm.Bounds, edge))
             previewWarm <- preview.Visible
@@ -1828,18 +1841,21 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             | Some(_, rect), Some text ->
                 let origin = this.addButtonCropOrigin edge
                 let along = if TabEdges.runsHorizontally edge then rect.Left - origin.x else rect.Top - origin.y
-                this.showTooltipText(text, edge, Pt(along, 0))
+                this.showTooltipText(text, edge, Pt(along, 0), None)
             | _ -> tooltipForm.Visible <- false
 
     member private this.showTextTooltip(tab: Tab) =
-        this.showTooltipText((this.tabInfo tab).text, this.edgeOf tab, this.tabLocation tab)
+        this.showTooltipText((this.tabInfo tab).text, this.edgeOf tab, this.tabLocation tab, this.tabMonitorAnchor tab)
 
-    member private this.showTooltipText(text: string, edge: TabEdges.Edge, tabLoc: Pt) =
+    member private this.showTooltipText(text: string, edge: TabEdges.Edge, tabLoc: Pt, monitorAnchor: Pt option) =
         if text <> "" then
-            // Everything below is device pixels for the strip's OWN monitor.
-            // The font is a pixel-sized copy of the menu font, so MeasureString
-            // returns device pixels whatever DPI this control's DC reports.
-            let scale = this.scaleOn edge
+            // Measure and place title tooltips at the anchor monitor's DPI.
+            // Button tooltips keep the strip's scale when there is no anchor.
+            // The font uses device pixels regardless of the control's DC.
+            let scale =
+                match monitorAnchor with
+                | Some anchor -> Dpi.scaleForPoint anchor
+                | None -> this.scaleOn edge
             let scaled = Dpi.px scale
             let tooltipMaxWidth = scaled tooltipBaseMaxWidth
             let padding = scaled 8
@@ -1895,7 +1911,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             // MonitorFromPoint query) instead of Screen.FromPoint: the WinForms
             // screen cache is process-wide and may hold the virtualized
             // rectangles of the DPI-unaware settings dialog.
-            Mon.nearestFromPoint(Pt(tabScreenX, tabScreenY)) |> Option.iter (fun mon ->
+            // Use the hovered tab's window-facing edge, as the preview does.
+            let anchor = defaultArg monitorAnchor (Pt(tabScreenX, tabScreenY))
+            Mon.nearestFromPoint(anchor) |> Option.iter (fun mon ->
                 let work = mon.workRect
                 let formRight = tooltipForm.Location.X + tooltipForm.Width
                 let formBottom = tooltipForm.Location.Y + tooltipForm.Height
@@ -1903,11 +1921,12 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                     tooltipForm.Location <- new Point(work.right - tooltipForm.Width, tooltipForm.Location.Y)
                 if formBottom > work.bottom then
                     tooltipForm.Location <- new Point(tooltipForm.Location.X, tabScreenY - tooltipForm.Height - scaled 5)
-                if edge <> TabEdges.Edge.Top then
-                    let x, y, w, h = TabEdgeLayout.fitPopup
-                                        (work.location.x, work.location.y, work.size.width, work.size.height)
-                                        (tooltipForm.Left, tooltipForm.Top, tooltipForm.Width, tooltipForm.Height)
-                    tooltipForm.Bounds <- Rectangle(x, y, w, h))
+                // Preserve the preferred position when it fits, including
+                // after flipping above; constrain oversized tooltips too.
+                let x, y, w, h = TabEdgeLayout.fitPopup
+                                    (work.location.x, work.location.y, work.size.width, work.size.height)
+                                    (tooltipForm.Left, tooltipForm.Top, tooltipForm.Width, tooltipForm.Height)
+                tooltipForm.Bounds <- Rectangle(x, y, w, h))
 
             // BringToFront activates top-level forms; preserve the application's focus.
             _os.windowFromHwnd(tooltipForm.Handle).makeTopMost()

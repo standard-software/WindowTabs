@@ -5,6 +5,7 @@
 #load "TabBehaviorPolicy.fs"
 #load "TabEdges.fs"
 #load "TabPreviewPolicy.fs"
+#load "TabEdgeLayout.fs"
 open Bemo
 let check expected actual = if expected <> actual then failwithf "Expected %A, got %A" expected actual
 check (320, 180) (TabPreviewPolicy.fit 1920 1080 320 2000 1000)
@@ -49,4 +50,47 @@ for edge in [TabEdges.Edge.Top; TabEdges.Edge.Bottom; TabEdges.Edge.Left; TabEdg
             | Some(x, y) ->
                 check true (x >= -400 && y >= -200 && x + 120 <= 0 && y + 80 <= 100)
                 check true (x + 120 <= tipX || x >= tipX + 80 || y + 80 <= tipY || y >= tipY + 40)
+// Symbolic three-monitor layout: two above, one centered below.
+let lower = (0, 0, 800, 600)
+let upperLeft = (-400, -600, 400, 0)
+let upperRight = (400, -600, 1200, 0)
+let contains (left, top, right, bottom) (x, y) =
+    x >= left && x < right && y >= top && y < bottom
+// The top strip starts above the lower monitor; each hovered tab's inner
+// edge selects the lower monitor. Side tabs use their own vertical center.
+for edge, rect, expected in
+    [TabEdges.Edge.Top, (500, -8, 120, 24), (560, 16)
+     TabEdges.Edge.Bottom, (500, 584, 120, 24), (560, 583)
+     TabEdges.Edge.Left, (-8, 100, 24, 120), (16, 160)
+     TabEdges.Edge.Right, (784, 100, 24, 120), (783, 160)] do
+    let point = TabPreviewPolicy.monitorPoint edge rect
+    check expected point
+    check true (contains lower point)
+    check false (contains upperLeft point || contains upperRight point)
+check true (contains upperRight (500, -8))
+// The first outside pixel must select the window side of a boundary.
+for edge, rect, expected in
+    [TabEdges.Edge.Top, (500, -24, 120, 24), (560, 0)
+     TabEdges.Edge.Bottom, (500, 600, 120, 24), (560, 599)
+     TabEdges.Edge.Left, (-24, 100, 24, 120), (0, 160)
+     TabEdges.Edge.Right, (800, 100, 24, 120), (799, 160)] do
+    let point = TabPreviewPolicy.monitorPoint edge rect
+    check expected point
+    check true (contains lower point)
+// Moving the hovered tab moves the anchor; it is not the strip's center.
+check (260, 16) (TabPreviewPolicy.monitorPoint TabEdges.Edge.Top (200, -8, 120, 24))
+check (16, 360) (TabPreviewPolicy.monitorPoint TabEdges.Edge.Left (-8, 300, 24, 120))
+// Final tooltip clamping applies to top tabs too, including a left edge
+// on another monitor and an above-tab flip that crosses the work-area top.
+check (0, 20, 120, 40) (TabEdgeLayout.fitPopup (0, 0, 800, 600) (-40, 20, 120, 40))
+check (40, 0, 120, 80) (TabEdgeLayout.fitPopup (0, 0, 800, 600) (40, -60, 120, 80))
+check (0, 0, 800, 600) (TabEdgeLayout.fitPopup (0, 0, 800, 600) (-40, -80, 900, 700))
+// Ordinary positions above and below a tab remain unchanged.
+for rect in [(100, 80, 120, 40); (100, 160, 120, 40)] do
+    check rect (TabEdgeLayout.fitPopup (0, 0, 800, 600) rect)
+// All sides stay within even a work area with a negative origin.
+for x in [-500; -200; 100] do
+    for y in [-300; -100; 200] do
+        let x, y, w, h = TabEdgeLayout.fitPopup (-400, -200, 600, 400) (x, y, 120, 80)
+        check true (x >= -400 && y >= -200 && x + w <= 200 && y + h <= 200)
 printfn "TabPreviewPolicy: PASS"
