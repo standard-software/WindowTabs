@@ -1411,18 +1411,18 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             else Localization.getString("CloseSelectedGroupTabsNoCount")
         let closeItem text targets enabled =
             CmiRegular({ text = text; image = None
-                         flags = if enabled && not (List.isEmpty targets) then List2() else List2([MenuFlags.MF_GRAYED])
+                         flags = List2()
                          click = fun () ->
                              // Never close a window that has since left this group.
                              let current = group.windows.items.list |> Set.ofList
-                             targets |> List.filter current.Contains |> List.iter this.onCloseWindow })
+                             targets |> List.filter current.Contains |> List.iter this.onCloseWindow }), enabled && not (List.isEmpty targets)
         let edgeName edge = Localization.getString(string edge + "TabsInMenu")
         let items =
-            [ closeItem (String.Format(Localization.getString("CloseAllTabsFormat"), windows.Length)) windows true
-              closeItem selectedText selected partialSelection
-              closeItem (String.Format(Localization.getString("CloseUnselectedTabsFormat"), (if retained.IsSome then others.Length else 0)))
-                  (if retained.IsSome then others else []) retained.IsSome ] @
-            (sections |> List.collect (fun (edge, targets, unselected) ->
+            [ [ closeItem (String.Format(Localization.getString("CloseAllTabsFormat"), windows.Length)) windows true
+                closeItem selectedText selected partialSelection
+                closeItem (String.Format(Localization.getString("CloseUnselectedTabsFormat"), (if retained.IsSome then others.Length else 0)))
+                    (if retained.IsSome then others else []) retained.IsSome ] ] @
+            (sections |> List.map (fun (edge, targets, unselected) ->
                 let selected, partialSelection =
                     TabEdges.selectedCloseMenuTargets targets (defaultArg retained Set.empty)
                 let selectionText countKey noCountKey count =
@@ -1430,10 +1430,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                         String.Format(Localization.getString(countKey), edgeName edge, count)
                     else
                         String.Format(Localization.getString(noCountKey), edgeName edge)
-                [ CmiSeparator
-                  closeItem (String.Format(Localization.getString("CloseEdgeTabsFormat"), edgeName edge, targets.Length)) targets true
+                [ closeItem (String.Format(Localization.getString("CloseEdgeTabsFormat"), edgeName edge, targets.Length)) targets true
                   closeItem (selectionText "CloseSelectedEdgeTabsFormat" "CloseSelectedEdgeTabsNoCountFormat" selected.Length) selected partialSelection
                   closeItem (selectionText "CloseUnselectedEdgeTabsFormat" "CloseUnselectedEdgeTabsNoCountFormat" unselected.Length) unselected partialSelection ]))
+            |> TabEdges.closeMenuItems CmiSeparator
         let dark = Services.settings.root.getBool("EnableDarkMode") |> Option.defaultValue false
         group.bb.write("contextMenuVisible", true)
         try Win32Menu.show group.hwnd point (Dpi.scaleForPoint point) (List2(items)) dark

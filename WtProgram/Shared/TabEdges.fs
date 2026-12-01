@@ -53,6 +53,14 @@ module TabEdges =
                 else None)
         others, sections
 
+    /// Hide disabled items and separate only nonempty close-menu sections.
+    let closeMenuItems separator sections =
+        sections
+        |> List.map (List.choose (fun (item, enabled) -> if enabled then Some item else None))
+        |> List.filter (not << List.isEmpty)
+        |> List.mapi (fun index items -> if index = 0 then items else separator :: items)
+        |> List.concat
+
     let rank (edge: Edge) =
         match edge with
         | Edge.Top -> 0
