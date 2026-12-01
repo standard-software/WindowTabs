@@ -317,12 +317,15 @@ namespace Bemo
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool NativeIsWindowArranged(IntPtr hwnd);
 
+        private static volatile bool windowArrangedUnavailable;
+
         // -1 means unavailable, never evidence of a successful release.
         public static int WindowArrangedState(IntPtr hwnd)
         {
+            if (windowArrangedUnavailable) return -1;
             try { return NativeIsWindowArranged(hwnd) ? 1 : 0; }
-            catch (EntryPointNotFoundException) { return -1; }
-            catch (DllNotFoundException) { return -1; }
+            catch (EntryPointNotFoundException) { windowArrangedUnavailable = true; return -1; }
+            catch (DllNotFoundException) { windowArrangedUnavailable = true; return -1; }
         }
 
         // Inverse of RestoreWindowNoActivate's workspace-to-screen conversion.

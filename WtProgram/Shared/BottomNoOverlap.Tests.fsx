@@ -334,6 +334,24 @@ equal "unobserved member" false (externalSnapGeometryChanged None nativeBox)
 equal "rounding only" false (externalSnapGeometryChanged (Some nativeBox) (41,30,599,500))
 equal "picker moved member" true (externalSnapGeometryChanged (Some nativeBox) (0,0,600,500))
 equal "picker resized member" true (externalSnapGeometryChanged (Some nativeBox) (40,30,800,500))
+let acceptedBox = (60, 50, 640, 520)
+let observe pending normal moving arranged previous actual =
+    if acceptInternalSnapGeometry pending normal moving arranged then Some actual else previous
+let accepted = observe true true false 0 (Some nativeBox) acceptedBox
+equal "async corrected bounds become baseline" (Some acceptedBox) accepted
+equal "click after accepted write" false (externalSnapGeometryChanged accepted acceptedBox)
+equal "native picker retains old baseline" (Some nativeBox)
+    (observe true true false 1 (Some nativeBox) acceptedBox)
+equal "native picker after pending write remains changed" true
+    (externalSnapGeometryChanged (observe true true false 1 accepted nativeBox) nativeBox)
+equal "interactive move retains baseline" (Some nativeBox)
+    (observe true true true 0 (Some nativeBox) acceptedBox)
+equal "unknown arranged state retains baseline" (Some nativeBox)
+    (observe true true false -1 (Some nativeBox) acceptedBox)
+equal "minimized restore waits for normal geometry" (Some nativeBox)
+    (observe true false false 0 (Some nativeBox) acceptedBox)
+equal "unowned change retains baseline" (Some nativeBox)
+    (observe false true false 0 (Some nativeBox) acceptedBox)
 printfn "External snap geometry: %d checks, 0 failures" checks
 
 // Synthetic geometry with per-edge invisible borders, not a captured placement.

@@ -223,6 +223,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     let movedEvent = Event<IntPtr*int>()
     // Native front-member geometry signals, delivered on the group thread.
     let snapRoomBounds = System.Collections.Generic.Dictionary<IntPtr, Rect>()
+    let snapRoomPendingWrites = System.Collections.Generic.HashSet<IntPtr>()
     let snapRoomEvent = Event<bool>()
     let snapRoomStateEvent = Event<unit>()
     let removedEvent = Event<_>()
@@ -867,7 +868,9 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                                 if crossesDpi then
                                     this.applyWindowBoundsWithDpiHandling(hwnd, correctBounds,
                                         preserveSharedWrite=true, destinationDpi=uint32 (targetScale * Dpi.BaseDpi))
-                                elif siblingsWereMinimized then window.moveAsync(correctBounds)
+                                elif siblingsWereMinimized then
+                                    snapRoomPendingWrites.Add(hwnd) |> ignore
+                                    window.moveAsync(correctBounds)
                                 else PerfTrace.time "group.follower.secondBounds" <| fun () -> window.move(correctBounds))
                         snapRoomBounds.[hwnd] <- if siblingsWereMinimized then correctBounds else window.bounds
                         // Track the margin-shrunk size for this window
@@ -1904,6 +1907,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             if mode <> perGroupSnapTabMarginMode then
                 perGroupSnapTabMarginMode <- mode
                 // Cancel pending work and forget the previous mode's placement.
+                this.resetExternalSnapGeometry(true)
                 snapRoomEvent.Trigger(true)
 
     // Existing geometry keeps its boolean contract for both enabled modes.
@@ -2010,6 +2014,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     // Common method to apply window bounds with DPI-aware logic
     member private this.applyWindowBoundsWithDpiHandling(hwnd:IntPtr, bounds:Rect,
             ?preserveSharedWrite: bool, ?destinationDpi: uint32) = PerfTrace.time "group.follower.dpiBounds" <| fun () ->
+        snapRoomPendingWrites.Remove(hwnd) |> ignore
         if not (defaultArg preserveSharedWrite false) then sharedPlacementWrites.Remove(hwnd) |> ignore
         let window = this.os.windowFromHwnd(hwnd)
 
@@ -2059,6 +2064,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     // not a sleep on the group thread. Tickets prevent an old correction from
     // moving a detached member or overwriting a newer placement.
     member private this.applyBackgroundWindowBounds(hwnd: IntPtr, bounds: Rect) =
+        snapRoomPendingWrites.Add(hwnd) |> ignore
         snapRoomBounds.[hwnd] <- bounds
         sharedPlacementWrites.Remove(hwnd) |> ignore
         let window = this.os.windowFromHwnd(hwnd)
@@ -2505,6 +2511,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     member private this.adjustWindowPlacementCore(hwnd, backgroundBounds: Rect option) = PerfTrace.time "group.adjustOne" <| fun () ->
         pendingBackgroundMoves.Remove(hwnd) |> ignore
         sharedPlacementWrites.Remove(hwnd) |> ignore
+        snapRoomPendingWrites.Remove(hwnd) |> ignore
         let mutable queuedAsync = false
         let window = this.os.windowFromHwnd(hwnd)
         if not maximizedScreenMove && placement.value.IsSome then
@@ -2565,6 +2572,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                         (int64 this.hwnd) (int64 hwnd) (int64 source.Value) followerBounds)
 #endif
                 queuedAsync <- true
+                snapRoomPendingWrites.Add(hwnd) |> ignore
                 followerPlacements.Post(hwnd, source.Value, this.os.windowFromHwnd(source.Value).bounds,
                     targetMaximized, followerBounds, fun revision ->
                         // Do not hold a strip batch across the fallback. As in
@@ -2614,6 +2622,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                         // Un-minimize and reposition asynchronously so busy apps do
                         // not stall the strip. Keep transitions disabled until the
                         // queued operations have had time to run.
+                        queuedAsync <- true
+                        snapRoomPendingWrites.Add(hwnd) |> ignore
                         this.disableTransitions(hwnd)
                         let registerEcho = this.windows.contains(hwnd)
                         try
@@ -2866,9 +2876,33 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             if not (this.isTop fallbackHwnd) then this.endCaptionDragFallback "tab switched"
         | None -> ()
 
+    member this.recordInternalSnapGeometry(hwnd) =
+        snapRoomPendingWrites.Remove(hwnd) |> ignore
+        if this.windows.contains(hwnd) then
+            snapRoomBounds.[hwnd] <- this.os.windowFromHwnd(hwnd).bounds
+
+    member this.resetExternalSnapGeometry(refreshBounds: bool) =
+        snapRoomPendingWrites.Clear()
+        if refreshBounds then
+            this.windows.items.iter this.recordInternalSnapGeometry
+
+    // Queued writes can be constrained by the target application. Read accepted
+    // bounds on location notices and at consumption, never merely on activation.
+    member private this.refreshInternalSnapGeometry(hwnd) =
+        if snapRoomPendingWrites.Contains(hwnd) && this.windows.contains(hwnd) then
+            let window = this.os.windowFromHwnd(hwnd)
+            let moving = inMoveSize.value || window.isInMoveSize
+            let arranged = Win32Helper.WindowArrangedState(hwnd)
+            if moving || arranged = 1 then snapRoomPendingWrites.Remove(hwnd) |> ignore
+            elif TabEdgeLayout.acceptInternalSnapGeometry true
+                    (window.isWindow && not window.isMinimized && not window.isMaximized) moving arranged then
+                snapRoomBounds.[hwnd] <- window.bounds
+
     // Seeded on attachment and refreshed by our placement writes. Consuming a
     // settled sample also prevents duplicate notifications from becoming snaps.
     member this.consumeExternalSnapGeometry(hwnd, bounds: Rect) =
+        this.refreshInternalSnapGeometry(hwnd)
+        snapRoomPendingWrites.Remove(hwnd) |> ignore
         let box (r: Rect) = r.x, r.y, r.width, r.height
         let previous =
             match snapRoomBounds.TryGetValue hwnd with
@@ -3069,6 +3103,10 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     member private this.dispatchEvent(hwnd, evt, fallbackPress) = this.invokeAsync <| fun() -> this.ts.withContentSource(PerfTrace.label (fun () -> string evt), fun () -> this.dispatchStripEvent(hwnd, evt, fallbackPress))
 
     member private this.dispatchStripEvent(hwnd, evt, fallbackPress) = this.withUpdate <| fun() -> PerfTrace.timeNamed (fun () -> sprintf "group.%O" evt) <| fun () ->
+        if evt = WinEvent.EVENT_SYSTEM_MOVESIZESTART then
+            snapRoomPendingWrites.Remove(hwnd) |> ignore
+        elif evt = WinEvent.EVENT_OBJECT_LOCATIONCHANGE then
+            this.refreshInternalSnapGeometry(hwnd)
         // A non-shared observation invalidates the old shared write even if
         // this event will not reach followSharedWindow.
         if evt = WinEvent.EVENT_OBJECT_LOCATIONCHANGE && sharedPlacementWrites.ContainsKey(hwnd) &&
@@ -3605,6 +3643,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 
     member this.removeWindow(hwnd, ?activate: bool) = this.withUpdate <| fun() ->
         snapRoomBounds.Remove(hwnd) |> ignore
+        snapRoomPendingWrites.Remove(hwnd) |> ignore
         sharedPlacementWrites.Remove(hwnd) |> ignore
         followerPlacements.Synchronous(hwnd, ignore)
         pendingBackgroundMoves.Remove(hwnd) |> ignore

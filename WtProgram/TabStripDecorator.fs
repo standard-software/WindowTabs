@@ -2227,6 +2227,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         this.cancelExternalSnapCandidate(reason)
         snapRoomRemembered <- None
         snapRoomReleased <- Map.empty
+        // A delayed move-start notice must preserve the pre-snap bounds.
+        group.resetExternalSnapGeometry(reason <> "reset")
 
     member private this.externalSnapDetectionEnabled() =
         Services.settings.getValue "snapDetectionMode" |> unbox<string> |> SnapTabMarginMode.externalEnabled
@@ -2682,6 +2684,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         if newX <> bounds.location.x || newY <> bounds.location.y then
             let baseBounds = Rect(Pt(newX,newY),bounds.size)
             window.move(FramePlacement.target activeHwnd margin baseBounds)
+            group.recordInternalSnapGeometry(activeHwnd)
 
         position |> Option.iter this.applyGroupSnapRealign
 
@@ -2780,6 +2783,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                         (int64 activeHwnd) moveBounds finalBounds)
 #endif
             window.move(finalBounds)
+            group.recordInternalSnapGeometry(activeHwnd)
             if group.hasWindowMargin(activeHwnd) then
                 group.recordMarginApplied(activeHwnd, finalBounds.width, finalBounds.height)
 
@@ -2917,15 +2921,19 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             let finalBounds = FramePlacement.target activeHwnd margin (Rect(Pt(x, y), Sz(w, h)))
             // Moving the front member uses the same group propagation as snapping.
             window.move(finalBounds)
+            group.recordInternalSnapGeometry(activeHwnd)
             if group.hasWindowMargin(activeHwnd) then
                 group.recordMarginApplied(activeHwnd, finalBounds.width, finalBounds.height)
 
     member private this.writeGroupSnap(window: Window, bounds: Rect) =
-        if group.hasWindowMargin(window.hwnd) then
-            let wanted = group.applyWindowMarginForWrite(window.hwnd, bounds)
-            window.move(wanted)
-            wanted
-        else FramePlacement.moveSnap window (fun _ -> (0,0,0,0)) bounds
+        let written =
+            if group.hasWindowMargin(window.hwnd) then
+                let wanted = group.applyWindowMarginForWrite(window.hwnd, bounds)
+                window.move(wanted)
+                wanted
+            else FramePlacement.moveSnap window (fun _ -> (0,0,0,0)) bounds
+        group.recordInternalSnapGeometry(window.hwnd)
+        written
 
     member this.moveTabGroupToSnap(hwnd: IntPtr, snapDirection: string) =
         // Move the entire tab group to snap position (resize and position)

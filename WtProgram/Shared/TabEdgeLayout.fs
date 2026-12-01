@@ -514,6 +514,11 @@ module TabEdgeLayout =
     let externalSnapGeometryChanged previous bounds =
         previous |> Option.exists (fun old -> not (sameSnapRoomBox old bounds))
 
+    // Only a known internal write may adopt an asynchronous accepted rectangle.
+    // Native snaps and interactive moves retain their pre-operation baseline.
+    let acceptInternalSnapGeometry pending normal moving arranged =
+        pending && normal && not moving && arranged = 0
+
     /// Remember only the last snap, including its work area and written result.
     /// An undo or echo preserves it; another boundary placement replaces it.
     /// An arranged window at the before rectangle bypasses the before latch
