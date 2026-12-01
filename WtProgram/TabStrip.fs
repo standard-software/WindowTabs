@@ -616,6 +616,18 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             | None -> 0
         else size.height - 1
 
+    // The default rounded tab's visible end inset supplies the spacing unit.
+    // Keep it independent of the selected shape and of compressed tab widths.
+    member private this.buttonGap (edge: TabEdges.Edge) =
+        TabShape.boxInset (Dpi.px (this.scaleOn edge) TabShape.edgeBand) |> AddTabButton.gap
+
+    member private this.buttonLayout (edge: TabEdges.Edge) =
+        let size = this.logicalSizeOf edge
+        let hasTabs = not (this.bandOf edge).isEmpty
+        AddTabButton.layout (this.buttonWanted edge size) size.width hasTabs
+            (this.addButtonsEnabledOn edge) (hasTabs && this.hasCloseAllOn edge && this.closeAllAtStart edge)
+            (hasTabs && this.hasCloseAllOn edge && this.closeAllAtEnd edge) (this.buttonGap edge)
+
     // One button's place at the button's end of `bounds`, the place of an
     // edge's strip: as wide as the button too on a left or right edge - a
     // strip written across is wider than a button - and against the
@@ -686,6 +698,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     member private this.closeButtonEnds (edge: TabEdges.Edge) =
         if not (this.hasCloseAllOn edge) || ((this.bandOf edge).isEmpty && not (this.closeAloneOn edge)) then []
+        elif not (this.closeAloneOn edge) then (this.buttonLayout edge).closeEnds
         else
             let size = this.logicalSizeOf edge
             let wanted =
@@ -699,12 +712,15 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 (this.closeAllAtStart edge) (this.closeAllAtEnd edge)
 
     member private this.closeButtonLength (edge: TabEdges.Edge) : int =
-        this.closeButtonEnds edge |> List.sumBy (fun (_, _, length) -> length)
+        if this.closeAloneOn edge then this.closeButtonEnds edge |> List.sumBy (fun (_, _, length) -> length)
+        else (this.buttonLayout edge).closeReservation
 
     // How far along its strip an edge's layout starts in the strip's
     // window: past the close-all button's place where that is at the start.
     member private this.tabAreaStart (edge: TabEdges.Edge) : int =
-        this.closeButtonEnds edge |> List.tryPick (fun (atStart, _, length) -> if atStart then Some length else None) |> Option.defaultValue 0
+        if this.closeAloneOn edge then
+            this.closeButtonEnds edge |> List.tryPick (fun (atStart, _, length) -> if atStart then Some length else None) |> Option.defaultValue 0
+        else (this.buttonLayout edge).tabStart
 
     // A point of an edge's window, as the strip's layout has it.
     member private this.tabAreaPoint (edge: TabEdges.Edge) (pt: Pt) : Pt =
@@ -1295,12 +1311,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // strip, a row written across included. Nothing where the edge shows no
     // button or the strip is too short for one.
     member private this.addButtonLength (edge: TabEdges.Edge) : int =
-        if not (this.addButtonsEnabledOn edge) || (this.bandOf edge).isEmpty then 0
-        else
-            let size = this.logicalSizeOf edge
-            // The strip the add-tab button's place is kept in is the one
-            // without the close-all button's place.
-            AddTabButton.length (this.buttonWanted edge size) (size.width - this.closeButtonLength edge)
+        (this.buttonLayout edge).addLength
 
     // The length an edge's tabs are laid out along, and the strip's width
     // across: the strip less the places kept for the add-tab button at its
@@ -3650,7 +3661,4 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // (A point of the top strip's window: taken into the layout where the
     // close-all button keeps a place at the strip's start.)
     member this.tryHit(pt: Pt) : Option<_> =
-        let start = this.tabAreaStart TabEdges.Edge.Top
-        if start = 0 then this.ts.tryHit(pt)
-        elif pt.x < start then None
-        else this.ts.tryHit(Pt(pt.x - start, pt.y))
+        this.hitOn TabEdges.Edge.Top pt

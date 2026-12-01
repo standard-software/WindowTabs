@@ -36,6 +36,31 @@ module AddTabButton =
         [ if atStart && size > 0 then yield true, 0, size
           if atEnd && size > 0 then yield false, stripLength - size, size ]
 
+    /// One and a half times the existing scaled tab-outline inset, rounded up.
+    let gap (tabInset: int) = (3 * max 0 tabInset + 1) / 2
+
+    type Layout = {
+        closeEnds: (bool * int * int) list
+        closeReservation: int
+        tabStart: int
+        tabLength: int
+        addLength: int
+    }
+
+    /// Reserve the add/close gap only if the add button fits.
+    /// Keep close buttons at the original ends of the strip.
+    let layout wanted stripLength hasTabs showAdd atStart atEnd spacing =
+        let total = max 0 stripLength
+        let spacing = max 0 spacing
+        let ends = closeEnds wanted total hasTabs atStart atEnd
+        let reserved = ends |> List.sumBy (fun (_, _, size) -> size)
+        let between = if ends |> List.exists (fun (start, _, _) -> not start) then spacing else 0
+        let add = if hasTabs && showAdd then length wanted (total - reserved - between) else 0
+        let reserved = reserved + (if add > 0 then between else 0)
+        let start = ends |> List.tryPick (fun (start, _, size) -> if start then Some size else None) |> Option.defaultValue 0
+        { closeEnds = ends; closeReservation = reserved; tabStart = start
+          tabLength = total - reserved - add; addLength = add }
+
     /// The place of the close-all button standing alone on an edge with no
     /// tabs, cut out of the rectangle (x, y, width, height) a strip would
     /// have there: one button (`wanted`) along the edge at the chosen end
