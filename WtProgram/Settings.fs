@@ -453,7 +453,7 @@ type Settings(isStandAlone) as this =
             // Keep the existing refusal path unchanged for untrusted settings.
             let toSave =
                 if settingsUntrusted then settingsJson
-                else RemovedSettings.remove settingsJson
+                else RemovedSettings.remove settingsJson |> TabEdgeSettings.normalizeCloseAllForSave
             this.settingsString <- Some(toSave.ToString())
 
     member this.defaultTabAppearance =
@@ -915,7 +915,6 @@ type Settings(isStandAlone) as this =
                         snapDetectionMode =
                             SnapTabMarginMode.detection snapMarginMode (settingsJson.getString("SnapDetectionMode"))
                         snapTabMarginDelayMilliseconds = readWait "SnapTabMarginDelayMilliseconds" 3000
-                        snapButtonOnlyMargin = settingsJson.getBool("SnapButtonOnlyMargin").def(true)
                         changeTabPositionOnSnap = settingsJson.getString("ChangeTabPositionOnSnap").def("change")
                         snapOnDragDetach = settingsJson.getBool("SnapOnDragDetach").def(false)
                         version = settingsJson.getString("Version").def(String.Empty)
@@ -988,7 +987,6 @@ type Settings(isStandAlone) as this =
                         snapTabMarginMode = if this.fileExists then SnapTabMarginMode.none else SnapTabMarginMode.windowTabs
                         snapDetectionMode = SnapTabMarginMode.windowTabs
                         snapTabMarginDelayMilliseconds = 3000
-                        snapButtonOnlyMargin = true
                         changeTabPositionOnSnap = if this.fileExists then "change" else "nochange"
                         snapOnDragDetach = false
                         version = String.Empty
@@ -1040,7 +1038,6 @@ type Settings(isStandAlone) as this =
             settingsJson.setString("SnapTabMarginMode", SnapTabMarginMode.normalize settings.snapTabMarginMode)
             settingsJson.setString("SnapDetectionMode", settings.snapDetectionMode)
             settingsJson.setInt32("SnapTabMarginDelayMilliseconds", max 100 (min 10000 settings.snapTabMarginDelayMilliseconds))
-            settingsJson.setBool("SnapButtonOnlyMargin", settings.snapButtonOnlyMargin)
             settingsJson.setString("ChangeTabPositionOnSnap", settings.changeTabPositionOnSnap)
             settingsJson.setBool("SnapOnDragDetach", settings.snapOnDragDetach)
             settingsJson.setStringArray("IncludedPaths", settings.includedPaths.items)

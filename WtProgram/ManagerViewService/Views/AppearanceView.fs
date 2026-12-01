@@ -230,7 +230,7 @@ type AppearanceView() as this =
         EdgeRows.pageHeader (edgeChecks |> List.find (fun (edge, _) -> edge = TabEdges.Edge.Top) |> snd)
             "ApplySameSettingsToBottomEdge" (fun () -> this.copyToBottom())
     let panel = createPage 1
-    let topEdgePanel = createPage 5
+    let topEdgePanel = createPage 4
     do
         // Only the outer Appearance page scrolls; the tab grows to its content.
         topEdgePanel.AutoScroll <- false
@@ -785,9 +785,6 @@ type AppearanceView() as this =
     let topAddButton, refreshTopAddButton, topAddButtonRow = EdgeRows.addTabButton TabEdges.Edge.Top writeEdge
     do placementRefreshers.Add refreshTopAddButton
     do topEdgePanel.Controls.Add(topAddButtonRow, 0, 3)
-    let refreshTopCloseButtons, topCloseButtonsRow = EdgeRows.closeAllButtons TabEdges.Edge.Top writeEdge
-    do placementRefreshers.Add refreshTopCloseButtons
-    do topEdgePanel.Controls.Add(topCloseButtonsRow, 0, 4)
 
     // ---- "Tab position" and the edges' pages (8) ----
 

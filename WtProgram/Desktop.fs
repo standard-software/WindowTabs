@@ -224,13 +224,7 @@ type Desktop(notify:IDesktopNotification) as this =
         // Use the same destination edges for margins, alignment and insertion.
         let area =
             let root = match previewRoot with Some root -> root | None -> Services.settings.root
-            let buttonEdges =
-                if Services.settings.getValue "snapButtonOnlyMargin" |> unbox<bool> then
-                    TabEdgeSettings.closeAllSettings root |> Map.toList
-                    |> List.choose (fun (edge, value) ->
-                        if TabEdgeSettings.closeAllVisible (edges |> Map.exists (fun _ e -> e = edge)) value then Some edge else None)
-                else []
-            let inUse = ((edges |> Map.toList |> List.map snd) @ buttonEdges) |> List.distinct
+            let inUse = edges |> Map.toList |> List.map snd |> List.distinct
             if inUse = [TabEdges.Edge.Top] then
                 let tabHeight =
                     if TabBehaviorPolicy.reserveTopMargin (SnapTabMarginMode.enabled dragInfo.sourceSnapTabMarginMode) (Services.settings.getValue("tabVerticalDirection") :?> string) then

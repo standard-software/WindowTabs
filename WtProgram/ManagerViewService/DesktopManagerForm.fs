@@ -223,7 +223,7 @@ type DesktopManagerForm() =
         // The window's size in 96-dpi design units. Used twice below - to build
         // the window in design units, and to register what every later scale is
         // computed from - so the two cannot drift apart.
-        let designSize = Sz(800, 630)
+        let designSize = Sz(800, 600)
         tabs.iter <| fun view ->
             let page = TabPage(view.title)
             let control = view.control

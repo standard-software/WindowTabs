@@ -324,19 +324,12 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     let insideHideEdgesExport = Cell.export <| fun() ->
         if TabEdges.isTopOnly allowedEdgesCell.value then
-            TabEdges.priority
-            |> List.filter (fun edge ->
-                not (TabEdges.isAllowed allowedEdgesCell.value edge)
-                && this.closeStandsAloneOn edge && this.isInsideOn edge)
-            |> Set.ofList
+            Set.empty
         else
-            // An edge with tabs, and the edge the close-all button stands
-            // alone on: it is hidden as that edge's tabs would be.
             TabEdges.priority
             |> List.filter (fun edge ->
                 this.isInsideOn edge &&
-                ((TabEdges.isAllowed allowedEdgesCell.value edge && not (this.bandOf edge).isEmpty)
-                 || this.closeStandsAloneOn edge))
+                (TabEdges.isAllowed allowedEdgesCell.value edge && not (this.bandOf edge).isEmpty))
             |> Set.ofList
 
     let addEvent(evt,handler) =
@@ -480,13 +473,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member private this.ptScreen = this.window.ptToScreen(this.pt)
     member private this.setPt = ptCell.set
 
-    // The top strip's size and place as the decorator set them - or, while
-    // the close-all button stands alone on the top edge, the button's own
-    // (closeAloneOn): there is no strip then, and the window is the button.
-    member private this.size : Sz =
-        match this.topAloneRect with
-        | Some(r) -> r.size
-        | None -> sizeCell.value
+    member private this.size : Sz = sizeCell.value
 
     member this.showInside = showInsideCell.value
 
@@ -550,23 +537,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     // ----- the close-all button (AddTabButton.CloseAll) -----
     //
-    // Independent buttons at either end of each edge; an edge tabs
-    // may not use included. It is one more button of the add-tab buttons'
-    // kind: drawn, hovered, pressed and given its tooltip by the same code.
-    //
-    // On an edge with tabs the strip keeps one button's place at that end
-    // and lays its tabs - with their add-tab buttons - out in the rest: the
-    // layout, the hit test and the drop position work in a strip that much
-    // shorter. Where the place is at the strip's start, a point of the
-    // window is that far along from the same point of the layout
-    // (tabAreaStart).
-    //
-    // On an edge with no tabs there is no strip. The edge's window shows the
-    // button alone, in one button's place at that corner (closeAloneOn),
-    // cut out of the place the decorator gave the edge. While a tab is
-    // dragged the button is neither drawn nor hit, as an add-tab button is
-    // not, and an edge with no tabs is what it is without the button: the
-    // thin strip to drop on along the whole edge, or nothing.
+    // The close-all button shares drawing and input with add-tab buttons.
+    // Its place is reserved outside the tab layout on the selected edge.
 
     /// Per-edge visibility and ends; tab-dependent visibility follows bandOf.
     member this.setCloseAll(place: Map<TabEdges.Edge, TabEdgeSettings.CloseAllEdge>) =
@@ -583,10 +555,6 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             | _ -> ()
             Cell.endUpdate()
 
-    member this.hasCloseAllWithoutTabsOn (edge: TabEdges.Edge) : bool =
-        closeAllCell.value |> Map.tryFind edge
-        |> Option.exists (TabEdgeSettings.closeAllVisible false)
-
     member this.hasCloseAllOn (edge: TabEdges.Edge) : bool =
         closeAllCell.value |> Map.tryFind edge
         |> Option.exists (TabEdgeSettings.closeAllVisible (not (this.bandOf edge).isEmpty))
@@ -596,15 +564,6 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     member private this.closeAllAtEnd (edge: TabEdges.Edge) : bool =
         this.hasCloseAllOn edge && (closeAllCell.value |> Map.tryFind edge |> Option.exists (fun value -> value.atEnd))
-
-    /// Whether the close-all button's edge has no tabs: the button stands
-    /// there alone, whatever a drag makes of it for the moment.
-    member this.closeStandsAloneOn (edge: TabEdges.Edge) : bool =
-        this.hasCloseAllOn edge && (this.bandOf edge).isEmpty && not visualOrderCell.value.isEmpty
-
-    // The same, as it is shown now: not while a tab is dragged.
-    member private this.closeAloneOn (edge: TabEdges.Edge) : bool =
-        this.closeStandsAloneOn edge && slideCell.value.IsNone && not receivingCell.value
 
     // How long a button of an edge's strip wants to be: as long as the
     // strip's tabs are high - a square on every strip, a row written across
@@ -628,99 +587,20 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             (this.addButtonsEnabledOn edge) (hasTabs && this.hasCloseAllOn edge && this.closeAllAtStart edge)
             (hasTabs && this.hasCloseAllOn edge && this.closeAllAtEnd edge) (this.buttonGap edge)
 
-    // One button's place at the button's end of `bounds`, the place of an
-    // edge's strip: as wide as the button too on a left or right edge - a
-    // strip written across is wider than a button - and against the
-    // window's frame there (AddTabButton.aloneBounds).
-    member private this.aloneRectAt (edge: TabEdges.Edge) (atStart: bool) (bounds: Rect) : Rect =
-        let horizontal = TabEdges.runsHorizontally edge
-        let across = if horizontal then bounds.size.height else bounds.size.width
-        let count = (if this.closeAllAtStart edge then 1 else 0) + (if this.closeAllAtEnd edge then 1 else 0)
-        let along = if horizontal then bounds.size.width else bounds.size.height
-        let wanted = min (this.buttonWanted edge (Sz(0, across))) (along / max 1 count)
-        let thickness =
-            if this.isAcross edge then min wanted (AddTabButton.closeLength wanted bounds.size.height false)
-            else across
-        let frameOnRight = (edge = TabEdges.Edge.Left) <> (this.edgeDraw edge).inside
-        let x, y, w, h =
-            AddTabButton.aloneBounds wanted thickness horizontal frameOnRight atStart
-                (bounds.location.x, bounds.location.y, bounds.size.width, bounds.size.height)
-        // Remove the normal strip's hairline, retaining the button's exact
-        // screen rectangle. Across-text strips already have no extra pixel.
-        let offset = match this.directionOn edge with TabUp -> 0 | TabDown -> 1
-        if horizontal then Rect(Pt(x, y + offset), Sz(w, max 0 (h - 1)))
-        elif this.isAcross edge then Rect(Pt(x, y), Sz(w, h))
-        else
-            let width = max 0 (w - 1)
-            let column = TabEdges.sideTabColumn (this.sideTextClockwise edge) w offset width
-            Rect(Pt(x + column, y), Sz(width, h))
-
-    member private this.aloneRects (edge: TabEdges.Edge) (bounds: Rect) =
-        [ if this.closeAllAtStart edge then yield this.aloneRectAt edge true bounds
-          if this.closeAllAtEnd edge then yield this.aloneRectAt edge false bounds ]
-
-    member private this.aloneRect (edge: TabEdges.Edge) (bounds: Rect) =
-        match this.aloneRects edge bounds with
-        | [] -> bounds
-        | first :: rest ->
-            rest |> List.fold (fun (a: Rect) (b: Rect) ->
-                let x = min a.location.x b.location.x
-                let y = min a.location.y b.location.y
-                let right = max (a.location.x + a.size.width) (b.location.x + b.size.width)
-                let bottom = max (a.location.y + a.size.height) (b.location.y + b.size.height)
-                Rect(Pt(x, y), Sz(right - x, bottom - y))) first
-
-    member private this.topAloneRect : Rect option =
-        if this.closeAloneOn TabEdges.Edge.Top then
-            Some(this.aloneRect TabEdges.Edge.Top (Rect(locationCell.value, sizeCell.value)))
-        else None
-
-    // Where an edge's strip is and what it is drawn with, of an edge other
-    // than the top: as the decorator placed it (setEdgePlacement) - or,
-    // while the close-all button stands alone there, the button's place.
-    // The thin strip to drop on reads the decorator's value itself.
+    // Use the decorator placement for both tabs and empty-edge drop targets.
     member private this.placementOf (edge: TabEdges.Edge) : (Rect * TabAppearanceInfo * float) option =
-        match edgePlacementCell.value.TryFind(edge) with
-        | Some((bounds, a, scale)) when this.closeAloneOn edge -> Some(this.aloneRect edge bounds, a, scale)
-        | placed -> placed
-
-    /// The place on the screen of the close-all button standing alone on an
-    /// edge, which takes the corners a strip there would; empty where it does
-    /// not stand alone. Keep this reservation while a drag hides the picture.
-    member this.closeAloneBounds (edge: TabEdges.Edge) : Rect list =
-        if not (this.closeStandsAloneOn edge) then []
-        elif edge = TabEdges.Edge.Top then
-            this.aloneRects edge (Rect(locationCell.value, sizeCell.value))
-        else
-            edgePlacementCell.value.TryFind(edge)
-            |> Option.map (fun (bounds, _, _) -> this.aloneRects edge bounds)
-            |> Option.defaultValue []
+        edgePlacementCell.value.TryFind(edge)
 
     member private this.closeButtonEnds (edge: TabEdges.Edge) =
-        if not (this.hasCloseAllOn edge) || ((this.bandOf edge).isEmpty && not (this.closeAloneOn edge)) then []
-        elif not (this.closeAloneOn edge) then (this.buttonLayout edge).closeEnds
-        else
-            let size = this.logicalSizeOf edge
-            let wanted =
-                if this.closeAloneOn edge then
-                    this.closeAloneBounds edge
-                    |> List.tryHead
-                    |> Option.map (fun bounds -> if TabEdges.runsHorizontally edge then bounds.size.width else bounds.size.height)
-                    |> Option.defaultValue 0
-                else this.buttonWanted edge size
-            AddTabButton.closeEnds wanted size.width (not (this.closeAloneOn edge))
-                (this.closeAllAtStart edge) (this.closeAllAtEnd edge)
+        (this.buttonLayout edge).closeEnds
 
     member private this.closeButtonLength (edge: TabEdges.Edge) : int =
-        if this.closeAloneOn edge then this.closeButtonEnds edge |> List.sumBy (fun (_, _, length) -> length)
-        else (this.buttonLayout edge).closeReservation
+        (this.buttonLayout edge).closeReservation
 
     // How far along its strip an edge's layout starts in the strip's
     // window: past the close-all button's place where that is at the start.
     member private this.tabAreaStart (edge: TabEdges.Edge) : int =
-        if this.closeAloneOn edge then
-            this.closeButtonEnds edge |> List.tryPick (fun (atStart, _, length) -> if atStart then Some length else None) |> Option.defaultValue 0
-        else (this.buttonLayout edge).tabStart
+        (this.buttonLayout edge).tabStart
 
     // A point of an edge's window, as the strip's layout has it.
     member private this.tabAreaPoint (edge: TabEdges.Edge) (pt: Pt) : Pt =
@@ -1323,49 +1203,51 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let button = this.addButtonLength edge + this.closeButtonLength edge
         if button <= 0 then size else Sz(size.width - button, size.height)
 
-    // The add-tab buttons of an edge's strip, each with its rectangle in the
-    // strip's layout (the strip less the close-all button's place, before a
-    // shrunk strip is cropped). Read from the layout the tabs are drawn with.
+    // Shared positions follow the extents used to draw tabs, including animation.
+    // A hidden add button can supply the same anchor for the trailing close button.
+    member private this.buttonPositionsOn (edge: TabEdges.Edge) button =
+        let area = (this.tabAreaSizeOf edge).width
+        match this.acrossOf edge with
+        | Some(layout) ->
+            let band = (this.bandOf edge).list
+            let isStart t = this.getTabAlign(t) = TopLeft
+            let startRows = layout.placed |> List.filter (fun (t, _, _, _) -> isStart t)
+            let endRows = layout.placed |> List.filter (fun (t, _, _, _) -> not (isStart t))
+            // Rows that scroll leave no free space between the groups.
+            let startEnd =
+                if layout.viewStart > 0 then float area
+                elif startRows.IsEmpty then 0.0
+                else startRows |> List.map (fun (_, _, y, _) -> float (y + layout.rows.length)) |> List.max
+            let endStart =
+                if endRows.IsEmpty then float area
+                else endRows |> List.map (fun (_, _, y, _) -> float y) |> List.min
+            AddTabButton.positions area button (List.exists isStart band) (List.exists (isStart >> not) band) startEnd endStart
+        | None ->
+            let startEnd, endStart, hasStart, hasEnd = (this.tsOn edge).groupExtents
+            AddTabButton.positions area button hasStart hasEnd startEnd endStart
+
+    // Rectangles are relative to the tab area, before its leading offset.
     member private this.plusButtonsOn (edge: TabEdges.Edge) : (AddTabButton.Slot * Rectangle) list =
         let button = this.addButtonLength edge
         if button <= 0 || slideCell.value.IsSome then []
         else
             let full = this.logicalSizeOf edge
-            let area = full.width - button - this.closeButtonLength edge
-            match this.acrossOf edge with
-            | Some(layout) ->
-                let band = (this.bandOf edge).list
-                let isStart t = this.getTabAlign(t) = TopLeft
-                let startRows = layout.placed |> List.filter (fun (t, _, _, _) -> isStart t)
-                let endRows = layout.placed |> List.filter (fun (t, _, _, _) -> not (isStart t))
-                // Rows that scroll leave no free space between the groups.
-                let startEnd =
-                    if layout.viewStart > 0 then float area
-                    elif startRows.IsEmpty then 0.0
-                    else startRows |> List.map (fun (_, _, y, _) -> float (y + layout.rows.length)) |> List.max
-                let endStart =
-                    if endRows.IsEmpty then float area
-                    else endRows |> List.map (fun (_, _, y, _) -> float y) |> List.min
-                AddTabButton.positions area button (List.exists isStart band) (List.exists (isStart >> not) band) startEnd endStart
-                |> List.map (fun (slot, at) ->
+            this.buttonPositionsOn edge button |> List.map (fun (slot, at) ->
+                if this.isAcross edge then
                     let standsOnRight = (edge = TabEdges.Edge.Left) <> (this.edgeDraw edge).inside
                     let width = min button full.height
                     let column = TabEdges.sideTabColumn standsOnRight full.height 0 width
-                    slot, Rectangle(column, at, width, button))
-            | None ->
-                let ts = this.tsOn edge
-                let startEnd, endStart, hasStart, hasEnd = ts.groupExtents
-                // The one-pixel hairline is on the window's side (tabYOffset).
-                let offset = match ts.direction with TabUp -> 0 | TabDown -> 1
-                AddTabButton.positions area button hasStart hasEnd startEnd endStart
-                |> List.map (fun (slot, at) ->
+                    slot, Rectangle(column, at, width, button)
+                else
+                    // The one-pixel hairline is on the window's side (tabYOffset).
+                    let offset = match this.directionOn edge with TabUp -> 0 | TabDown -> 1
                     if TabEdges.runsHorizontally edge then slot, Rectangle(at, offset, button, full.height - 1)
                     else
                         let column = TabEdges.sideTabColumn (this.sideTextClockwise edge) full.height offset (full.height - 1)
                         slot, Rectangle(column, at, full.height - 1, button))
 
     // The close-all button's rectangle in an edge's window, where it shows
-    // one: a square at its end of the strip, placed across the strip as an
+    // one: following the tabs at the trailing end, placed across the strip as an
     // add-tab button is (against the window's frame on a strip written
     // across).
     member private this.closeButtonOn (edge: TabEdges.Edge) : (AddTabButton.Slot * Rectangle) list =
@@ -1373,12 +1255,15 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         else
             let full = this.logicalSizeOf edge
             let offset = match this.directionOn edge with TabUp -> 0 | TabDown -> 1
-            this.closeButtonEnds edge |> List.map (fun (atStart, at, length) ->
+            let ends =
+                let layout = this.buttonLayout edge
+                let anchorLength =
+                    if layout.addLength > 0 then layout.addLength
+                    else layout.closeEnds |> List.tryPick (fun (first, _, size) -> if first then None else Some size) |> Option.defaultValue 0
+                AddTabButton.followingCloseEnds layout (this.buttonGap edge) (this.buttonPositionsOn edge anchorLength)
+            ends |> List.map (fun (atStart, at, length) ->
                 let rect =
-                    if this.closeAloneOn edge then
-                        if TabEdges.runsHorizontally edge then Rectangle(at, 0, length, full.height)
-                        else Rectangle(0, at, full.height, length)
-                    elif TabEdges.runsHorizontally edge then Rectangle(at, offset, length, full.height - 1)
+                    if TabEdges.runsHorizontally edge then Rectangle(at, offset, length, full.height - 1)
                     elif this.isAcross edge then
                         let standsOnRight = (edge = TabEdges.Edge.Left) <> (this.edgeDraw edge).inside
                         let width = min length full.height
@@ -1475,7 +1360,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                     try
                         use g = img.graphics
                         g.CompositingMode <- CompositingMode.SourceCopy
-                        let bg = if this.transparent || this.closeAloneOn edge then Color.FromArgb(0, 0, 0, 0) else Color.FromArgb(1, 1, 1, 1)
+                        let bg = if this.transparent then Color.FromArgb(0, 0, 0, 0) else Color.FromArgb(1, 1, 1, 1)
                         use brush = new SolidBrush(bg)
                         if close <= 0 then
                             g.DrawImageUnscaled(tabs.bitmap, 0, 0)
@@ -1669,12 +1554,12 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 edgeWindows.Keys
                 |> Seq.choose (fun edge ->
                     match this.placementOf edge with
-                    | Some((bounds, _, _)) when not (this.bandOf edge).isEmpty || this.closeAloneOn edge ->
+                    | Some((bounds, _, _)) when not (this.bandOf edge).isEmpty ->
                         let crop, at = this.edgePresentation(edge, bounds)
                         Some(edge, at, crop.size)
                     | _ -> None)
                 |> List.ofSeq
-            (if this.topShows || this.closeAloneOn TabEdges.Edge.Top then top else []) @ others
+            (if this.topShows then top else []) @ others
 
     member private this.cursorOutsideStrips (c: System.Drawing.Point) =
         this.shownStripRects |> List.forall (fun (_, loc, sz) ->
@@ -2236,9 +2121,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member private this.isEmpty = this.visualOrder.isEmpty
     member private this.contentOffset = this.appearance.tabHeightOffset
     member private this.location : Pt =
-        match this.topAloneRect with
-        | Some(r) -> r.location
-        | None -> locationCell.value
+        locationCell.value
     
     member this.withContentSource<'a>(source: string, f: unit -> 'a) =
 #if DEBUG
@@ -2306,9 +2189,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             TabGlass.refresh()
         let glassGeneration = TabGlass.generation()
         if destroyed then ()
-        // (The close-all button standing alone on the top edge is drawn as a
-        // strip with no tabs, one button long: this.size, this.location.)
-        elif this.visible && (not this.topBandEmpty || this.closeAloneOn TabEdges.Edge.Top) then
+        elif this.visible && not this.topBandEmpty then
             // Read the complete sprite input on every listener pass, even on a
             // cache hit, so Cell retains all dependencies after move-only work.
             let rendered =
@@ -2450,11 +2331,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         for kv in edgeWindows do
             let edge = kv.Key
             let window = _os.windowFromHwnd(kv.Value.hwnd)
-            // The strip's place, or the close-all button's own where it
-            // stands alone on this edge: then the window shows the button.
             match this.placementOf edge with
             | Some((bounds, _, _)) when this.visible && not bounds.size.isEmptyArea ->
-                if not (this.bandOf edge).isEmpty || this.closeAloneOn edge then
+                if not (this.bandOf edge).isEmpty then
                     PerfTrace.time "stripRender" (fun () ->
                         let generation = TabGlass.generation()
                         let img, location = this.presentEdge edge bounds
@@ -2503,8 +2382,6 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // The thin strip to drop on (2-5): along the side of the strip's place
     // that touches the window, eight pixels at 100%.
     member private this.receiverRect (edge: TabEdges.Edge) : Rect =
-        // The strip's place as the decorator set it: the close-all button
-        // standing alone on the edge is not shown while this strip is.
         let bounds, scale =
             if edge = TabEdges.Edge.Top then Rect(locationCell.value, sizeCell.value), this.scale
             else
@@ -2557,9 +2434,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     /// (for the strip window, and for pictures made without one).
     member this.renderEdge (edge: TabEdges.Edge) : Img =
         let tabs =
-            // No tabs to draw where the close-all button stands alone.
-            if this.closeAloneOn edge then Img(Sz(1, 1))
-            elif TabEdges.runsHorizontally edge then
+            if TabEdges.runsHorizontally edge then
                 try this.renderBand (this.tsOn edge) with _ -> Img(Sz(1, 1))
             elif this.isAcross edge then
                 try this.renderAcross edge with _ -> Img(Sz(1, 1))

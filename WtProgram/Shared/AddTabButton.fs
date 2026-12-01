@@ -11,9 +11,9 @@ module AddTabButton =
     /// The group of tabs a button belongs to: the one against the start of
     /// the strip (left, or top on a left or right strip) or against its end.
     ///
-    /// CloseAll identifies one of the group's independent close buttons ([x]). It looks and is pressed like an add-tab
-    /// button and belongs to no group of tabs: it keeps a place of its own
-    /// at its end of the strip, outside the place the add-tab buttons use.
+    /// CloseAll identifies the group's single close-all button ([x]). It looks and is pressed like an add-tab
+    /// button and belongs to no group of tabs. At the trailing end it follows
+    /// the last add-tab button, or the last tab when add buttons are hidden.
     type Slot =
         | AtStart
         | AtEnd
@@ -24,15 +24,9 @@ module AddTabButton =
     let length (wanted: int) (stripLength: int) =
         if wanted > 0 && stripLength >= 2 * wanted then wanted else 0
 
-    /// How long the close-all button is along its edge. Beside tabs it
-    /// follows the add-tab button's rule; standing alone on an edge with no
-    /// tabs it is `wanted`, cut to the length of the edge.
-    let closeLength (wanted: int) (stripLength: int) (hasTabs: bool) =
-        if hasTabs then length wanted stripLength else max 0 (min wanted stripLength)
-
-    let closeEnds (wanted: int) (stripLength: int) hasTabs atStart atEnd =
+    let closeEnds (wanted: int) (stripLength: int) atStart atEnd =
         let count = (if atStart then 1 else 0) + (if atEnd then 1 else 0)
-        let size = if count = 0 then 0 else closeLength wanted (stripLength / count) hasTabs
+        let size = if count = 0 then 0 else length wanted (stripLength / count)
         [ if atStart && size > 0 then yield true, 0, size
           if atEnd && size > 0 then yield false, stripLength - size, size ]
 
@@ -48,34 +42,20 @@ module AddTabButton =
     }
 
     /// Reserve the add/close gap only if the add button fits.
-    /// Keep close buttons at the original ends of the strip.
+    /// Keep the leading placement and reserve an outer gap after a trailing close button.
     let layout wanted stripLength hasTabs showAdd atStart atEnd spacing =
         let total = max 0 stripLength
         let spacing = max 0 spacing
-        let ends = closeEnds wanted total hasTabs atStart atEnd
-        let reserved = ends |> List.sumBy (fun (_, _, size) -> size)
+        let available = if atEnd then max 0 (total - spacing) else total
+        let ends = if hasTabs then closeEnds wanted available atStart atEnd else []
+        let outer = if ends |> List.exists (fun (start, _, _) -> not start) then spacing else 0
+        let reserved = outer + (ends |> List.sumBy (fun (_, _, size) -> size))
         let between = if ends |> List.exists (fun (start, _, _) -> not start) then spacing else 0
         let add = if hasTabs && showAdd then length wanted (total - reserved - between) else 0
         let reserved = reserved + (if add > 0 then between else 0)
         let start = ends |> List.tryPick (fun (start, _, size) -> if start then Some size else None) |> Option.defaultValue 0
         { closeEnds = ends; closeReservation = reserved; tabStart = start
           tabLength = total - reserved - add; addLength = add }
-
-    /// The place of the close-all button standing alone on an edge with no
-    /// tabs, cut out of the rectangle (x, y, width, height) a strip would
-    /// have there: one button (`wanted`) along the edge at the chosen end
-    /// and, on a left or right edge, no wider than `thickness`, against the
-    /// side of the rectangle the window's frame is on. A top or bottom edge
-    /// keeps the rectangle's height.
-    let aloneBounds (wanted: int) (thickness: int) (horizontal: bool) (frameOnRight: bool) (atStart: bool)
-                    ((x, y, w, h): int * int * int * int) : int * int * int * int =
-        if horizontal then
-            let length = closeLength wanted w false
-            (if atStart then x else x + w - length), y, length, h
-        else
-            let length = closeLength wanted h false
-            let width = max 0 (min thickness w)
-            (if frameOnRight then x + w - width else x), (if atStart then y else y + h - length), width, length
 
     /// Show a button only for an alignment group containing real tabs.
     let slots (hasStart: bool) (hasEnd: bool) =
@@ -102,6 +82,17 @@ module AddTabButton =
                     if not hasEnd then Some(AtStart, min at area)
                     elif float (at + button) <= floor endStart then Some(AtStart, at)
                     else None)
+
+    /// Move the trailing close button with the last add position. Without an
+    /// add button, use the same position with the close button's own length.
+    /// The reserved end remains the upper bound when tabs fill the strip.
+    let followingCloseEnds (layout: Layout) spacing (positions: (Slot * int) list) =
+        layout.closeEnds |> List.map (fun (atStart, at, size) ->
+            if atStart || List.isEmpty positions then atStart, at, size
+            else
+                let last = positions |> List.map snd |> List.max
+                let afterAdd = if layout.addLength > 0 then layout.addLength + max 0 spacing else 0
+                false, min at (layout.tabStart + last + afterAdd), size)
 
     /// A press on a button and the release that makes it a click: the state
     /// after a mouse button went down or up, and the pressed button when the

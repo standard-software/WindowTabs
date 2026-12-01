@@ -235,7 +235,6 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     // same. The edge is not added to the edges tabs may use, and no tab can
     // be put on it. None with no button on such an edge, and then nothing
     // below differs.
-    let mutable closeEdgeValues : Map<TabEdges.Edge, TabEdgeSettings.EdgeValues> = Map.empty
     // The windows of the other edges as registered for drops and files,
     // taken off again as the strip destroys them.
     let mutable edgeRegistrations : (IntPtr * OleDropTarget option) list = []
@@ -910,14 +909,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             TabEdges.edgesOf allowed
             |> List.filter (fun edge -> try TabEdgeSettings.addTabButton root edge with _ -> false)
             |> Set.ofList)
-        // Button-only edges use their own appearance even when tabs are disabled.
         let closeAll = try TabEdgeSettings.closeAllSettings root with _ -> Map.empty
-        closeEdgeValues <-
-            closeAll |> Map.toList |> List.choose (fun (edge, value) ->
-                if TabEdgeSettings.closeAllVisible false value then Some edge else None)
-            |> List.filter (fun edge -> edge <> TabEdges.Edge.Top && not (edgeValues.ContainsKey edge))
-            |> List.map (fun edge -> edge, (try TabEdgeSettings.valuesOf root edge with _ -> TabEdgeSettings.noValues))
-            |> Map.ofList
         this.ts.setCloseAll(closeAll)
 
     // A window for each allowed edge other than the top that has none yet,
@@ -925,20 +917,11 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     member private this.addEdgeWindows() =
         for edge in edgeValues |> Map.toList |> List.map fst do
             let hwnd = this.ts.addEdge(edge)
-            // Every window made here is registered as it is made. The one
-            // made below for the close-all button alone is not, until tabs
-            // may use its edge: so the test is the registration itself.
             if not (edgeRegistrations |> List.exists (fun (registered, _) -> registered = hwnd)) then
                 Services.dragDrop.registerTarget(hwnd, this.edgeDropTarget edge)
                 // Files dropped on a tab of this strip, as on the top strip's.
                 let ole = try Some(OleDropTarget(this.ts, hwnd, (fun pt -> this.ts.tryHitOn(edge, pt)), group.prepareUserTabActivation)) with _ -> None
                 edgeRegistrations <- edgeRegistrations @ [ hwnd, ole ]
-        // The close-all button on an edge tabs may not use stands in that
-        // edge's window. No tab can be dropped there, so the window is not
-        // registered as a place to drop on. When the button moves away the
-        // window stays, empty and hidden, as an unchecked edge's does.
-        closeEdgeValues |> Map.iter (fun edge _ -> this.ts.addEdge(edge) |> ignore)
-
     // The dialog changed the edges (TabEdgeSettings.changed); on this
     // group's thread. A newly checked edge gets its strip; the tabs of an
     // edge no longer checked go to the first checked edge in priority order,
@@ -1034,7 +1017,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 // WindowGroup is the single owner of visibility policy. Keeping
                 // placement updates on the same decision prevents move-state races.
                 this.ts.visible <- group.shouldShowTabs
-                if TabEdges.isTopOnly this.ts.allowedEdges && closeEdgeValues.IsEmpty then group.repairStripZorder("placement")
+                if TabEdges.isTopOnly this.ts.allowedEdges then group.repairStripZorder("placement")
 
                 // The strips of the other edges (none while the top edge is the
                 // only one): placed from the same window rectangle, and kept in
@@ -1045,9 +1028,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             this.updateTopEdgeGuard()
         )
         // Rendering and side placement must finish before repairing the stack.
-        // (Also with the top edge alone, when the close-all button is shown
-        // in another edge's window.)
-        if not (TabEdges.isTopOnly this.ts.allowedEdges && closeEdgeValues.IsEmpty) then group.repairStripZorder("placement")
+        if not (TabEdges.isTopOnly this.ts.allowedEdges) then group.repairStripZorder("placement")
 
     // The scale of the display an edge's side of the frame is on.
     static member private sideScale (edge: TabEdges.Edge) ((fx, fy, fw, fh): TabEdgeLayout.Box) (fallback: float) =
@@ -1176,25 +1157,14 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 TabEdgeLayout.placementMonitors false
                     (Mon.fromHwnd(hwnd) |> Option.map (fun m -> box m.workRect))
                     (Mon.all.list |> List.map (fun m -> box m.workRect))
-            // The close-all button standing alone on the top or the bottom
-            // edge takes its corner as a strip there would: one button's.
-            let closeCorner edge =
-                this.ts.closeAloneBounds edge |> List.map box
             let topCorner =
                 if this.ts.topShows then
                     let b = top.bounds
                     [ b.location.x, b.location.y, b.size.width, b.size.height ]
-                else closeCorner TabEdges.Edge.Top
+                else []
             let mutable bottomCorner = []
             for edge in [ TabEdges.Edge.Bottom; TabEdges.Edge.Left; TabEdges.Edge.Right ] do
-                // An edge tabs may use, or the one the close-all button
-                // stands on although they may not.
-                let values =
-                    match edgeValues.TryFind(edge), closeEdgeValues.TryFind(edge) with
-                    | Some(values), _ -> Some(values)
-                    | None, Some(values) -> Some(values)
-                    | None, _ -> None
-                match values with
+                match edgeValues.TryFind(edge) with
                 | Some(values) ->
                     let scale = TabStripDecorator.sideScale edge frame top.scale
                     let spec, appearance = this.edgeSpec edge values scale
@@ -1205,7 +1175,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                              { inside = placed.inside; across = spec.across })
                     if edge = TabEdges.Edge.Bottom then
                         if not (this.ts.bandOf edge).isEmpty then bottomCorner <- [ placed.rect ]
-                        else bottomCorner <- closeCorner edge
+                        else bottomCorner <- []
                 | None -> ()
         | _ -> ()
 
@@ -2146,11 +2116,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 let scale =
                     try Dpi.scaleForRect(Rect(Pt(workArea.X, workArea.Y), Sz(max 1 workArea.Width, max 1 workArea.Height)))
                     with _ -> this.ts.scale
-                let values =
-                    if Services.settings.getValue "snapButtonOnlyMargin" |> unbox<bool> then
-                        closeEdgeValues |> Map.fold (fun values edge settings -> Map.add edge settings values) edgeValues
-                    else edgeValues
-                TabStripDecorator.snapReserveAt(edges, values, group.tabAppearanceRaw,
+                TabStripDecorator.snapReserveAt(edges, edgeValues, group.tabAppearanceRaw,
                                                 Services.program.defaultTabAppearanceInfo, scale, true,
                                                 Services.settings.getValue("tabVerticalDirection") :?> string)
         with _ -> TabEdgeLayout.noReserve
@@ -2165,18 +2131,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             elif ofGroup then this.ts.edgesInUse
             else defaultArg detachedEdges [ TabEdges.firstAllowed allowed ]
                  |> List.map (TabEdges.fallback allowed)
-        // Optionally reserve room even when only a button occupies the edge.
-        let buttonEdges =
-            if Services.settings.getValue "snapButtonOnlyMargin" |> unbox<bool> then
-                TabEdges.priority |> List.filter this.ts.hasCloseAllWithoutTabsOn
-            else []
-        (tabEdges @ buttonEdges) |> List.distinct
+        tabEdges |> List.distinct
 
     member private this.useTopOnlySnap(ofGroup: bool) =
-        let hasSideButton =
-            (Services.settings.getValue "snapButtonOnlyMargin" |> unbox<bool>) &&
-            (TabEdges.priority |> List.exists (fun edge -> edge <> TabEdges.Edge.Top && this.ts.hasCloseAllWithoutTabsOn edge))
-        not hasSideButton && TabEdges.useTopOnlySnap this.ts.allowedEdges this.ts.edgesInUse ofGroup
+        TabEdges.useTopOnlySnap this.ts.allowedEdges this.ts.edgesInUse ofGroup
 
     member private this.adjustWorkAreaForTabHeight(workArea: System.Drawing.Rectangle, ?ofGroup: bool, ?detachedEdges: TabEdges.Edge list) =
         let (x, y, width, height) =
@@ -4648,15 +4606,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 if this.ts.isShrunk then this.ts.isShrunk <- false
                 updateEdges()
             else
-                if not closeEdgeValues.IsEmpty then
-                    // Only the OFF-edge button joins the per-edge hide path.
-                    // The legacy top-strip state and timer below stay unchanged.
-                    updateEdges()
-                else
-                    for edge in TabEdges.priority do
-                        cancelEdge edge
-                        this.ts.setShrunkOn(edge, false)
-                    edgeIconProtection.Clear()
+                for edge in TabEdges.priority do
+                    cancelEdge edge
+                    this.ts.setShrunkOn(edge, false)
+                edgeIconProtection.Clear()
                 // Update isWindowInside based on current tab position: any strip
                 // inside the window, on any edge ("hide inside tabs", 5-3) - the
                 // top strip's direction alone while the top edge is the only one.

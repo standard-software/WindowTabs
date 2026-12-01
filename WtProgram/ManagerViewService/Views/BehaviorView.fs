@@ -68,15 +68,7 @@ type InteractionView() =
     let refreshCloseAll, closeAllControls =
         let modes = TabEdgeSettings.closeAllModeChoices
         let combo = EdgeRows.choice (["CloseAllButtonConfirm"; "CloseAllButtonImmediate"] |> List.map Localization.getString)
-        // Disabled controls do not receive mouse messages. Their enabled parent
-        // owns the tooltip over the same area instead.
         let host = BehaviorControls.row [1.0f] [combo]
-        let hint = new ToolTip(ShowAlways = true)
-        let refreshHint () =
-            hint.Active <- not combo.Enabled
-            hint.SetToolTip(host, if combo.Enabled then "" else Localization.getString "CloseAllButtonDisabledHint")
-        combo.EnabledChanged.Add(fun _ -> refreshHint())
-        host.Disposed.Add(fun _ -> hint.Dispose())
         let mutable refreshingMode = false
         let refresh () =
             refreshingMode <- true
@@ -86,7 +78,6 @@ type InteractionView() =
                 combo.Enabled <- not (List.isEmpty (TabEdgeSettings.closeAllPositions Services.settings.root))
             finally refreshingMode <- false
         refresh()
-        refreshHint()
         combo.SelectedIndexChanged.Add(fun _ ->
             if not refreshingMode && combo.SelectedIndex >= 0 then
                 writeEdge (fun root -> TabEdgeSettings.writeCloseAllMode root (snd modes.[combo.SelectedIndex])))
@@ -94,6 +85,28 @@ type InteractionView() =
         combo.Disposed.Add(fun _ -> subscription.Dispose())
         refresh, host
     do refreshers.Add refreshCloseAll
+
+    let closeAllPositionControl =
+        let choices = TabEdgeSettings.closeAllChoices
+        let keys = ["CloseAllShowHidden"; "CloseAllTopStart"; "CloseAllTopEnd";
+                    "CloseAllLeftStart"; "CloseAllLeftEnd"; "CloseAllRightStart";
+                    "CloseAllRightEnd"; "CloseAllBottomStart"; "CloseAllBottomEnd"]
+        let combo = EdgeRows.choice (keys |> List.map Localization.getString)
+        let fit() = EdgeRows.fitChoiceWidth combo
+        fit()
+        combo.FontChanged.Add(fun _ -> fit())
+        combo.DropDown.Add(fun _ -> fit())
+        let mutable updating = false
+        let refresh() =
+            updating <- true
+            try combo.SelectedIndex <- choices |> List.findIndex (fun (_, value) -> value = TabEdgeSettings.closeAllPosition Services.settings.root)
+            finally updating <- false
+        refresh()
+        refreshers.Add refresh
+        combo.SelectedIndexChanged.Add(fun _ ->
+            if not updating && combo.SelectedIndex >= 0 then
+                writeEdge (fun root -> TabEdgeSettings.writeCloseAllPosition root (snd choices.[combo.SelectedIndex])))
+        combo :> Control
 
     let settingsProperty name =
         {
@@ -170,20 +183,15 @@ type InteractionView() =
         fitSnapMarginChoice()
         snapMarginChoice.FontChanged.Add(fun _ -> fitSnapMarginChoice())
         snapMarginChoice.DropDown.Add(fun _ -> fitSnapMarginChoice())
-        let buttonOnlyMarginChoice = EdgeRows.choice (["SnapButtonOnlyMarginNone"; "SnapButtonOnlyMarginAll"] |> List.map Localization.getString)
         let snapMarginDelay = BehaviorControls.labelled "HideTabsDelayMilliseconds" 0 (previewNumber "snapTabMarginDelayMilliseconds" 100 10000 3000)
         let mutable refreshingMargin = false
         let refreshMargin() =
             refreshingMargin <- true
             try
-                let mode = Services.settings.getValue "snapTabMarginMode" |> unbox<string>
                 let preferred = Services.settings.getValue "snapDetectionMode" |> unbox<string>
                 let selected = preferred
                 snapMarginChoice.SelectedIndex <- SnapTabMarginMode.choices |> List.findIndex (fun (value, _) -> value = selected)
-                buttonOnlyMarginChoice.SelectedIndex <- if Services.settings.getValue "snapButtonOnlyMargin" |> unbox<bool> then 1 else 0
-                let enabled = SnapTabMarginMode.enabled mode
                 snapMarginChoice.Enabled <- true
-                buttonOnlyMarginChoice.Enabled <- enabled
                 snapMarginDelay.Enabled <- SnapTabMarginMode.externalEnabled selected
             finally refreshingMargin <- false
         refreshMargin()
@@ -194,9 +202,6 @@ type InteractionView() =
                 let selected = fst SnapTabMarginMode.choices.[snapMarginChoice.SelectedIndex]
                 save "snapDetectionMode" (box selected)
                 refreshMargin())
-        buttonOnlyMarginChoice.SelectedIndexChanged.Add(fun _ ->
-            if not refreshingMargin && not refreshing && buttonOnlyMarginChoice.SelectedIndex >= 0 then
-                save "snapButtonOnlyMargin" (box (buttonOnlyMarginChoice.SelectedIndex = 1)))
         let snapMarginControls = BehaviorControls.row [3.0f; 2.0f] [snapMarginChoice; snapMarginDelay]
         do
             // Reserve the complete wait caption and a five-digit numeric field.
@@ -213,10 +218,11 @@ type InteractionView() =
             ("TabCloseButton", buttonModeChoice "tabCloseButton" ["TabCloseActiveOnly"; "TabCloseAll"; "TabCloseNone"])
             ("TabPinButton", buttonModeChoice "tabPinButton" ["TabPinActiveOnly"; "TabPinAll"; "TabPinNone"])
             ("CloseAllTabsButtonBehavior", closeAllControls :> Control)
+            ("CloseAllTabsButtonDisplay", closeAllPositionControl)
             ("", new Panel() :> Control)
             ("SnapDetectionMode", snapMarginControls)
             ("ChangeTabPositionOnSnap", snapChangeTabPositionChoice)
-            ("SnapTabMarginMode", BehaviorControls.row [1.0f; 1.0f] [snapMarginEnabled; buttonOnlyMarginChoice])
+            ("SnapTabMarginMode", snapMarginEnabled)
             ("SnapOnDragDetach", settingsCheckbox "snapOnDragDetach")
             ("", new Panel() :> Control)
             ("EnableHoverActivate", settingsCheckbox "enableHoverActivate")
@@ -243,7 +249,7 @@ type InteractionView() =
             formPanel.RowStyles.[row].Height <- float32 UIHelper.settingsRowHeightPx
 
         // Empty half-row gaps use the same layout as the System page.
-        for gapRow in [3; 8; 11] do
+        for gapRow in [4; 9; 12] do
             for column in 0 .. 1 do
                 let control = formPanel.GetControlFromPosition(column, gapRow)
                 formPanel.Controls.Remove(control)
