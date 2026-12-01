@@ -592,17 +592,22 @@ type AppearanceView() as this =
             combo.Items.Add(Localization.getString(tabShapeCaption shape)) |> ignore)
         combo.IntegralHeight <- false
         combo.MaxDropDownItems <- TabShape.all.Length
+        let mutable nameColumnWidth = 0
         let fitDropDown() =
             // Recalculate on every opening, including after a monitor DPI change.
             let rowsHeight =
                 [0 .. combo.Items.Count - 1]
                 |> List.sumBy (fun index -> max (SettingsDpi.px 30) (combo.GetItemHeight(index)))
             combo.DropDownHeight <- rowsHeight + SettingsDpi.px 4
-            let textWidth =
+            use graphics = combo.CreateGraphics()
+            nameColumnWidth <-
                 combo.Items |> Seq.cast<obj>
-                |> Seq.map (fun item -> TextRenderer.MeasureText(string item, combo.Font).Width)
+                |> Seq.map (fun item -> SettingsField.measurePreviewName graphics combo.Font (string item))
                 |> Seq.fold max 0
-            combo.DropDownWidth <- max combo.Width (textWidth + SettingsDpi.px 140)
+            let height = SettingsDpi.px 30
+            let previewHeight = max 4 (height - 2 * max 2 (height / 6) - 1)
+            let previewWidth = EdgeRows.tabShapePreviewWidth TabEdges.Edge.Top None previewHeight 2 (editedTabOverlap ())
+            combo.DropDownWidth <- max combo.Width (nameColumnWidth + previewWidth + SettingsDpi.px 16 + SystemInformation.VerticalScrollBarWidth)
         combo.DropDown.Add(fun _ -> fitDropDown())
         fitDropDown()
         combo.SelectedIndex <- 0
@@ -628,16 +633,22 @@ type AppearanceView() as this =
                 // The closed box is a plain drop-down's height: one small
                 // tab as a reminder. The open list: two tabs as they meet.
                 let isEdit = (e.State &&& DrawItemState.ComboBoxEdit) <> DrawItemState.None
-                let previewWidth =
-                    EdgeRows.drawTabShapePreview TabEdges.Edge.Top None
-                        false e.Graphics TabShape.all.[e.Index] (e.Bounds.Left + pad + 2) (e.Bounds.Top + pad) previewHeight
-                        (if isEdit then 1 else 2) (editedTabOverlap ()) textColor background
-                let textBounds =
-                    Rectangle(e.Bounds.Left + pad + 2 + previewWidth + pad * 2, e.Bounds.Top,
-                              max 0 (e.Bounds.Width - previewWidth - pad * 4 - 2), e.Bounds.Height)
+                let count = if isEdit then 1 else 2
+                let previewWidth = EdgeRows.tabShapePreviewWidth TabEdges.Edge.Top None previewHeight count (editedTabOverlap ())
+                let padding = SettingsDpi.px 4
+                let gap = SettingsField.previewNameGap ()
+                let text = combo.Items.[e.Index].ToString()
+                let measuredWidth = SettingsField.measurePreviewName e.Graphics e.Font text
+                let nameWidth =
+                    if isEdit then min measuredWidth (max 0 (e.Bounds.Width - previewWidth - gap - 2 * padding))
+                    else nameColumnWidth
+                EdgeRows.drawTabShapePreview TabEdges.Edge.Top None
+                    false e.Graphics TabShape.all.[e.Index] (e.Bounds.Left + padding + nameWidth + gap) (e.Bounds.Top + pad) previewHeight
+                    count (editedTabOverlap ()) textColor background |> ignore
+                let textBounds = Rectangle(e.Bounds.Left + padding, e.Bounds.Top, min nameWidth measuredWidth, e.Bounds.Height)
                 TextRenderer.DrawText(
-                    e.Graphics, combo.Items.[e.Index].ToString(), e.Font, textBounds, textColor,
-                    TextFormatFlags.Left ||| TextFormatFlags.VerticalCenter ||| TextFormatFlags.EndEllipsis)
+                    e.Graphics, text, e.Font, textBounds, textColor,
+                    SettingsField.previewNameFlags ||| TextFormatFlags.Left ||| TextFormatFlags.VerticalCenter ||| TextFormatFlags.EndEllipsis)
             e.DrawFocusRectangle()
         upperPanel.Controls.Add(combo)
         upperPanel.SetRow(combo, tabShapeRow)
@@ -1487,11 +1498,9 @@ type AppearanceView() as this =
         | Preset name | CustomTheme name -> name
         | UnsavedCustom -> "Custom"
 
-    let themeNameFlags = TextFormatFlags.NoPrefix ||| TextFormatFlags.SingleLine
+    let themeNameFlags = SettingsField.previewNameFlags
 
-    let measureThemeName (graphics: Graphics) (font: Font) (text: string) =
-        let capped = if text.Length > 25 then text.Substring(0, 25) else text
-        TextRenderer.MeasureText(graphics, capped, font, Size(Int32.MaxValue, Int32.MaxValue), themeNameFlags).Width
+    let measureThemeName = SettingsField.measurePreviewName
 
     let themePreviewWidth (graphics: Graphics) (font: Font) =
         max (SettingsDpi.px 76) (int (ceil (graphics.MeasureString("Normal", font).Width)) + SettingsDpi.px 24)
@@ -1555,7 +1564,7 @@ type AppearanceView() as this =
                 use brush = new SolidBrush(textColor)
                 let isEdit = (e.State &&& DrawItemState.ComboBoxEdit) <> DrawItemState.None
                 let padding = SettingsDpi.px 4
-                let gap = SettingsDpi.px 8
+                let gap = SettingsField.previewNameGap ()
                 let preferredWidth = themePreviewWidth e.Graphics e.Font
                 let width =
                     if isEdit then min preferredWidth (max 4 ((e.Bounds.Width - 2 * padding - gap + SettingsDpi.px TabShape.edgeBand) / 2))

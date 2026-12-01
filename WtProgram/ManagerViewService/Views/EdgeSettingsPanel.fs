@@ -251,9 +251,7 @@ module EdgeRows =
             let bottom, top = if pointsDown then -1.0f, height - 1.0f else height, 0.0f
             TabShape.outline shape width bottom top band
 
-    /// Uniformly fit the physical strip into the item height. Do not stretch
-    /// its corners or reuse a rotated top outline for horizontal side tabs.
-    let drawTabShapePreview edge orientation inside (g: Graphics) (shape: string) (x: int) (y: int) (height: int) (count: int) (overlap: int) (color: Color) (background: Color) =
+    let private previewGeometry edge orientation height count overlap =
         let unit = float32 height / 24.0f
         let band = float32 TabShape.edgeBand * unit
         let h = float32 height
@@ -272,6 +270,18 @@ module EdgeRows =
         let step = along - effectiveOverlap
         let total = float32 (count - 1) * step + along
         let fit = if sideways then h / total else 1.0f
+        w, h, band, sideways, across, physicalWidth, total, fit, step
+
+    let tabShapePreviewWidth edge orientation height count overlap =
+        let _, _, _, sideways, _, physicalWidth, total, fit, _ = previewGeometry edge orientation height count overlap
+        int (ceil ((if sideways then physicalWidth else total) * fit)) + 2
+
+    /// Uniformly fit the physical strip into the item height. Do not stretch
+    /// its corners or reuse a rotated top outline for horizontal side tabs.
+    let drawTabShapePreview edge orientation inside (g: Graphics) (shape: string) (x: int) (y: int) (height: int) (count: int) (overlap: int) (color: Color) (background: Color) =
+        let w, h, band, sideways, across, physicalWidth, total, fit, step = previewGeometry edge orientation height count overlap
+        let before, after = TabShape.sideMargins (int w) (int band)
+        let rowLength = h + float32 (before + after)
         let state = g.Save()
         g.SmoothingMode <- Drawing2D.SmoothingMode.AntiAlias
         g.TranslateTransform(float32 x, float32 y)
@@ -326,6 +336,13 @@ module EdgeRows =
         let listItemHeight () = SettingsDpi.px 30
         combo.MeasureItem.Add <| fun e -> e.ItemHeight <- listItemHeight ()
         combo.IntegralHeight <- false
+        let mutable nameColumnWidth = 0
+        let previewLayout orientation height isEdit =
+            let pad = max 2 (height / 6)
+            let across = sideways && orientation = Some TabEdges.SideText.Horizontal
+            let previewEdge = if sideways && not across then TabEdges.Edge.Top else edge
+            let grow = if across then 1 else 0
+            previewEdge, pad, grow, max 4 (height - 2 * pad - 1) + 2 * grow, (if isEdit || across then 1 else 2)
         let fitDropDown() =
             // Recalculate on every opening, including after a monitor DPI change.
             combo.MaxDropDownItems <- max 1 combo.Items.Count
@@ -333,11 +350,17 @@ module EdgeRows =
                 [0 .. combo.Items.Count - 1]
                 |> List.sumBy (fun index -> max (listItemHeight ()) (combo.GetItemHeight(index)))
             combo.DropDownHeight <- rowsHeight + SettingsDpi.px 4
-            let textWidth =
+            use graphics = combo.CreateGraphics()
+            nameColumnWidth <-
                 combo.Items |> Seq.cast<obj>
-                |> Seq.map (fun item -> TextRenderer.MeasureText(string item, combo.Font).Width)
+                |> Seq.map (fun item -> SettingsField.measurePreviewName graphics combo.Font (string item))
                 |> Seq.fold max 0
-            combo.DropDownWidth <- max combo.Width (textWidth + SettingsDpi.px 140)
+            let previewWidth =
+                shapes () |> List.map (fun (orientation, _) ->
+                    let previewEdge, _, _, height, count = previewLayout orientation (listItemHeight ()) false
+                    tabShapePreviewWidth previewEdge orientation height count (overlap ()))
+                |> List.fold max 0
+            combo.DropDownWidth <- max combo.Width (nameColumnWidth + previewWidth + SettingsDpi.px 16 + SystemInformation.VerticalScrollBarWidth)
         combo.DropDown.Add(fun _ -> fitDropDown())
         combo.Anchor <- AnchorStyles.Left ||| AnchorStyles.Right
         combo.Margin <- Padding(0, marginPx, 0, marginPx)
@@ -357,28 +380,24 @@ module EdgeRows =
             let listed = shapes ()
             if e.Index >= 0 && e.Index < listed.Length && e.Index < combo.Items.Count then
                 let textColor = if darkOn then DarkMode.comboBoxTextColor combo else e.ForeColor
-                let pad = max 2 (e.Bounds.Height / 6)
-                let previewHeight = max 4 (e.Bounds.Height - 2 * pad - 1)
-                // Every list uses the top tab's item height. Rows written across
-                // show one tab per item; the other lists show two neighbours.
                 let isEdit = (e.State &&& DrawItemState.ComboBoxEdit) <> DrawItemState.None
-                let previewWidth =
-                    let orientation, shape = listed.[e.Index]
-                    let across = sideways && orientation = Some TabEdges.SideText.Horizontal
-                    let asTop = sideways && not across
-                    // A row written across is shrunk to fit its end margins, so it
-                    // gets one more pixel above and below.
-                    let grow = if across then 1 else 0
-                    drawTabShapePreview (if asTop then TabEdges.Edge.Top else edge) orientation
-                        false e.Graphics shape
-                        (e.Bounds.Left + pad + 2) (e.Bounds.Top + pad - grow) (previewHeight + 2 * grow)
-                        (if isEdit || across then 1 else 2) (overlap ()) textColor background
-                let textBounds =
-                    Rectangle(e.Bounds.Left + pad + 2 + previewWidth + pad * 2, e.Bounds.Top,
-                              max 0 (e.Bounds.Width - previewWidth - pad * 4 - 2), e.Bounds.Height)
+                let orientation, shape = listed.[e.Index]
+                let previewEdge, pad, grow, height, count = previewLayout orientation e.Bounds.Height isEdit
+                let previewWidth = tabShapePreviewWidth previewEdge orientation height count (overlap ())
+                let padding = SettingsDpi.px 4
+                let gap = SettingsField.previewNameGap ()
+                let text = combo.Items.[e.Index].ToString()
+                let measuredWidth = SettingsField.measurePreviewName e.Graphics e.Font text
+                let nameWidth =
+                    if isEdit then min measuredWidth (max 0 (e.Bounds.Width - previewWidth - gap - 2 * padding))
+                    else nameColumnWidth
+                drawTabShapePreview previewEdge orientation false e.Graphics shape
+                    (e.Bounds.Left + padding + nameWidth + gap) (e.Bounds.Top + pad - grow) height
+                    count (overlap ()) textColor background |> ignore
+                let textBounds = Rectangle(e.Bounds.Left + padding, e.Bounds.Top, min nameWidth measuredWidth, e.Bounds.Height)
                 TextRenderer.DrawText(
-                    e.Graphics, combo.Items.[e.Index].ToString(), e.Font, textBounds, textColor,
-                    TextFormatFlags.Left ||| TextFormatFlags.VerticalCenter ||| TextFormatFlags.EndEllipsis)
+                    e.Graphics, text, e.Font, textBounds, textColor,
+                    SettingsField.previewNameFlags ||| TextFormatFlags.Left ||| TextFormatFlags.VerticalCenter ||| TextFormatFlags.EndEllipsis)
             e.DrawFocusRectangle()
         combo, fitDropDown
 

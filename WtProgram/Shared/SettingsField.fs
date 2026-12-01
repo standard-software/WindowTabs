@@ -10,6 +10,14 @@ open System.Windows.Forms
 module SettingsField =
     open System.Runtime.InteropServices
 
+    let previewNameFlags = TextFormatFlags.NoPrefix ||| TextFormatFlags.SingleLine
+
+    let measurePreviewName (graphics: Graphics) (font: Font) (text: string) =
+        let capped = if text.Length > 25 then text.Substring(0, 25) else text
+        TextRenderer.MeasureText(graphics, capped, font, Size(Int32.MaxValue, Int32.MaxValue), previewNameFlags).Width
+
+    let previewNameGap () = SettingsDpi.px 8
+
     [<StructLayout(LayoutKind.Sequential)>]
     type private RECT =
         struct
