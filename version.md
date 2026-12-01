@@ -2,6 +2,22 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.11.29_next2
+
+- Added colors for the add-tab button and the close-all-tabs button
+  - Set on the Color page; saved with the tab color themes
+- Added twenty tab color themes (ten light, ten dark)
+  - Dark themes got borders that show on a dark background
+- The tab color theme list shows each theme as tabs after its name
+- The tab style lists show the name first, then the preview
+- Renamed the "Inactive" color state to "Normal"
+  - Settings, saved themes and copied colors with the old name
+    are still read
+- The close-all-tabs button [x] is now one per group
+  - Its edge and end are chosen from one list on the Interaction page
+  - At the trailing end it follows the tabs, after the [+] button
+  - Its menu hides the items that cannot be used
+
 ## version ss_2026.11.29_next1
 
 - Fixed a tab click sometimes being reverted to another tab (#41)
