@@ -8,6 +8,8 @@
   - Happened when switching tabs right after restoring a minimized window
 - Fixed the tab preview showing on another screen (#43)
   - Happened with a maximized window when a screen is placed above it
+- Fixed a crash when a tab closed while its tooltip was about to show
+  - Seen when opening and closing Store app windows such as Sticky Notes
 
 ## version ss_2026.11.29
 
