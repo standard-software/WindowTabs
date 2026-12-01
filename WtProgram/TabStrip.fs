@@ -1721,7 +1721,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     member private this.previewEligible(tab: Tab) =
         let (Tab hwnd) = tab
-        TabPreviewPolicy.eligible
+        this.tabs.contains tab && TabPreviewPolicy.eligible
             (unbox<bool>(Services.settings.getValue "enableTabPreview"))
             (unbox<bool>(Services.settings.getValue "enableHoverActivate"))
             (capturedCell.value.IsSome || slideCell.value.IsSome) visibleCell.value
@@ -1819,7 +1819,12 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member private this.updateTooltipWithHit(tab: Tab, tooltipHit: Tab option) =
         preview.Dismiss()
         shownTooltipTab <- None
-        this.showTextTooltip tab
+        // Timer targets can outlive their tab's membership in this strip.
+        if this.tabs.contains tab then this.showTextTooltip tab
+        else
+            lastToolTipTab := None
+            dismissPreview()
+            tooltipForm.Visible <- false
         if tooltipForm.Visible then
             shownTooltipTab <- Some tab
             // Keep the tooltip delay unchanged even when the preview is ready first.
@@ -2653,6 +2658,12 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     member this.removeTab tab =
         if previewTab = Some tab then dismissPreview()
+        if !pendingTooltipTab = Some(Choice1Of2 tab) || shownTooltipTab = Some tab then
+            tooltipTimer.Stop()
+            pendingTooltipTab := None
+            lastToolTipTab := None
+            shownTooltipTab <- None
+            tooltipForm.Visible <- false
         // The scaled-icon cache is keyed by source HICON, and Windows recycles
         // icon handles once the window that owned them is gone. Dropping the
         // cache whenever a tab leaves a strip is the cheap, coarse way to make
