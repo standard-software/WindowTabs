@@ -10,6 +10,8 @@
   - Happened with a maximized window when a screen is placed above it
 - Fixed a crash when a tab closed while its tooltip was about to show
   - Seen when opening and closing Store app windows such as Sticky Notes
+- Fixed a tab click changing the alignment of side tabs
+  - Happened when a window placed by a Windows snap became the front tab
 
 ## version ss_2026.11.29
 
