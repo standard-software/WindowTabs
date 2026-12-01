@@ -387,6 +387,26 @@ type TabSprite<'id> = {
                 else normal
         new SolidBrush(color)
 
+    // Settings previews reuse the production outline and state color resolution.
+    // Omit window icons/buttons and center the fixed sample label instead.
+    member this.drawColorPreview(g: Graphics, location: Point) =
+        let state = g.Save()
+        try
+            g.TranslateTransform(float32 location.X, float32 location.Y)
+            g.SetClip(Rectangle(0, 0, this.size.width, this.size.height), CombineMode.Intersect)
+            g.SmoothingMode <- SmoothingMode.AntiAlias
+            use path = this.borderPath
+            use fill = this.bgBrush
+            use border = this.borderPen
+            use text = this.tabTextBrush
+            use format = new StringFormat(Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center)
+            g.FillPath(fill, path)
+            g.DrawString(this.displayInfo.text, this.displayInfo.textFont, text,
+                         RectangleF(0.0f, 0.0f, float32 this.size.width, float32 this.size.height), format)
+            g.DrawPath(border, path)
+        finally
+            g.Restore(state)
+
     member private this.fullImage = PerfTrace.time "sprite.tab" <| fun () ->
             let img = Img(this.size)
             use g = img.graphics

@@ -1184,15 +1184,15 @@ type AppearanceView() as this =
 
     // Color theme ComboBox with owner-draw for separator lines
     let colorThemeComboBox =
-        let combo = new ComboBox()
+        let combo = new DarkMode.PreviewComboBox()
         combo.DropDownStyle <- ComboBoxStyle.DropDownList
         combo.DrawMode <- DrawMode.OwnerDrawVariable
         combo.ItemHeight <- SettingsField.comboItemHeightPx
         combo.Margin <- Padding(0, 0, 3, 0)  // Remove left margin, small right margin
         combo.IntegralHeight <- false
-        // Show every built-in theme without scrolling; a long custom list still scrolls.
+        // Keep the popup bounded; additional themes remain scrollable.
         combo.DropDown.Add(fun _ ->
-            let rows = min 16 combo.Items.Count
+            let rows = min 10 combo.Items.Count
             combo.DropDownHeight <-
                 ([0 .. rows - 1] |> List.sumBy combo.GetItemHeight) + SettingsDpi.px 4)
         combo
@@ -1480,14 +1480,42 @@ type AppearanceView() as this =
         finally
             suppressEvents <- previous
 
-    // Set up ComboBox measure event - all items have same height
+    let themePreviewHeight (font: Font) = max (SettingsDpi.px 20) (font.Height + SettingsDpi.px 4)
+
+    let themeDisplayName item =
+        match item with
+        | Preset name | CustomTheme name -> name
+        | UnsavedCustom -> "Custom"
+
+    let themeNameFlags = TextFormatFlags.NoPrefix ||| TextFormatFlags.SingleLine
+
+    let measureThemeName (graphics: Graphics) (font: Font) (text: string) =
+        let capped = if text.Length > 25 then text.Substring(0, 25) else text
+        TextRenderer.MeasureText(graphics, capped, font, Size(Int32.MaxValue, Int32.MaxValue), themeNameFlags).Width
+
+    let themePreviewWidth (graphics: Graphics) (font: Font) =
+        max (SettingsDpi.px 76) (int (ceil (graphics.MeasureString("Normal", font).Width)) + SettingsDpi.px 24)
+
+    let mutable themeNameColumnWidth = 0
+
+    do
+        colorThemeComboBox.DropDown.Add(fun _ ->
+            use graphics = colorThemeComboBox.CreateGraphics()
+            themeNameColumnWidth <-
+                themeItems |> List.map (themeDisplayName >> measureThemeName graphics colorThemeComboBox.Font) |> List.fold max 0
+            let previews = 2 * themePreviewWidth graphics colorThemeComboBox.Font - SettingsDpi.px TabShape.edgeBand
+            colorThemeComboBox.DropDownWidth <-
+                max colorThemeComboBox.Width (themeNameColumnWidth + previews + SettingsDpi.px 16 + SystemInformation.VerticalScrollBarWidth))
+
+    let previewColors item =
+        match item with
+        | Preset name -> Some(getPresetColors name)
+        | CustomTheme name -> customThemes |> List.tryFind (fun theme -> theme.name = name)
+        | UnsavedCustom -> Some(defaultArg savedCustomColors (getPresetColors "Light"))
+
     do
         colorThemeComboBox.MeasureItem.Add <| fun e ->
-            // Owner-draw item heights are outside Bounds, so Control.Scale
-            // never sees them. The ComboBox's own ItemHeight above is scaled
-            // by SettingsDpi's fixups from the 20 it is built with; this
-            // handler computes the same number from the current scale.
-            e.ItemHeight <- SettingsDpi.px 20
+            e.ItemHeight <- themePreviewHeight colorThemeComboBox.Font + SettingsDpi.px 4
 
     // Helper to check if separator should be drawn below an item
     let shouldDrawSeparatorBelow (index: int) =
@@ -1520,21 +1548,52 @@ type AppearanceView() as this =
             else
                 e.DrawBackground()
             if e.Index >= 0 && e.Index < themeItems.Length then
-                let text =
-                    match themeItems.[e.Index] with
-                    | Preset name | CustomTheme name -> name
-                    | UnsavedCustom -> "Custom"
+                let text = themeDisplayName themeItems.[e.Index]
                 let textColor =
                     if darkOn then DarkMode.comboBoxTextColor colorThemeComboBox
                     else e.ForeColor
                 use brush = new SolidBrush(textColor)
-                // Calculate vertical center position for text
-                let textSize = e.Graphics.MeasureString(text, e.Font)
-                let y = float32 e.Bounds.Top + (float32 e.Bounds.Height - textSize.Height) / 2.0f
-                e.Graphics.DrawString(text, e.Font, brush, float32 e.Bounds.Left + 2.0f, y)
-                // Draw separator line below if needed (only at category
-                // boundaries — see shouldDrawSeparatorBelow).
-                if shouldDrawSeparatorBelow e.Index then
+                let isEdit = (e.State &&& DrawItemState.ComboBoxEdit) <> DrawItemState.None
+                let padding = SettingsDpi.px 4
+                let gap = SettingsDpi.px 8
+                let preferredWidth = themePreviewWidth e.Graphics e.Font
+                let width =
+                    if isEdit then min preferredWidth (max 4 ((e.Bounds.Width - 2 * padding - gap + SettingsDpi.px TabShape.edgeBand) / 2))
+                    else preferredWidth
+                let colors = previewColors themeItems.[e.Index]
+                let previewWidth = if Option.isSome colors then 2 * width - SettingsDpi.px TabShape.edgeBand else 0
+                let measuredNameWidth = measureThemeName e.Graphics e.Font text
+                let nameWidth =
+                    if isEdit then min measuredNameWidth (max 0 (e.Bounds.Width - previewWidth - gap - 2 * padding))
+                    else themeNameColumnWidth
+                let previewLeft = e.Bounds.Left + padding + nameWidth + gap
+                match colors with
+                | Some theme ->
+                    let rgb value = Color.FromArgb(255, Color.FromArgb(value))
+                    let appearance = { Services.program.defaultTabAppearanceInfo with
+                                        tabShape = Services.program.tabAppearanceInfo.tabShape
+                                        tabNormalTabColor = rgb theme.normalTabColor
+                                        tabNormalTextColor = rgb theme.normalTextColor
+                                        tabNormalBorderColor = rgb theme.normalBorderColor
+                                        tabActiveTabColor = rgb theme.activeTabColor
+                                        tabActiveTextColor = rgb theme.activeTextColor
+                                        tabActiveBorderColor = rgb theme.activeBorderColor }
+                    let height = max 4 (min (themePreviewHeight e.Font) (e.Bounds.Height - SettingsDpi.px 2))
+                    for active in [false; true] do
+                        let info = { bgColor=None; fillColor=None; underlineColor=None; borderColor=None;
+                                     text=(if active then "Active" else "Normal"); textFont=e.Font; textBrush=brush; icon=null }
+                        let sprite = { TabSprite.id=0; isTop=active; isSelected=false; buttonModes=("none", "none");
+                                       appearance=appearance; displayInfo=info; size=Sz(width, height); onlyIcon=false;
+                                       isPinned=false; dimmed=false; direction=TabUp; hover=None; captured=None; scale=SettingsDpi.current() }
+                        let x = previewLeft + (if active then width - SettingsDpi.px TabShape.edgeBand else 0)
+                        sprite.drawColorPreview(e.Graphics, Point(x, e.Bounds.Top + (e.Bounds.Height - height) / 2))
+                | None -> ()
+                let textWidth = if text.Length > 25 then min nameWidth measuredNameWidth else nameWidth
+                let textBounds = Rectangle(e.Bounds.Left + padding, e.Bounds.Top, textWidth, e.Bounds.Height)
+                TextRenderer.DrawText(e.Graphics, text, e.Font, textBounds, textColor,
+                    TextFormatFlags.Left ||| TextFormatFlags.VerticalCenter ||| TextFormatFlags.EndEllipsis ||| themeNameFlags)
+                // Category boundaries belong to the popup, not the closed field.
+                if not isEdit && shouldDrawSeparatorBelow e.Index then
                     let lineY = e.Bounds.Bottom - 1
                     let penColor =
                         if darkOn then Color.FromArgb(120, 120, 120)
@@ -1991,15 +2050,15 @@ type AppearanceView() as this =
         label.Margin <- Padding(0)
         label
 
-    // Color Theme dropdown and Save/Rename button (placed in colorPanel column 1)
+    // Color Theme controls share columns 1 through 3 with localized actions.
     // Simple FlowLayoutPanel for ComboBox and buttons
     let themePanel =
         let container = new FlowLayoutPanel()
         container.FlowDirection <- FlowDirection.LeftToRight
         container.AutoSize <- true
         container.WrapContents <- false
-        // Centred in the row, on the same line as the theme caption.
-        container.Anchor <- AnchorStyles.Left
+        // Reserve one line for the preview and all visible actions.
+        container.Anchor <- AnchorStyles.Left ||| AnchorStyles.Right
         container.Margin <- Padding(0)
         container.Padding <- Padding(0, 0, 0, 0)
 
@@ -2170,31 +2229,34 @@ type AppearanceView() as this =
         container.Controls.Add(editBtn)
         container.Controls.Add(upBtn)
         container.Controls.Add(downBtn)
+        clipboardDropdownBtn.Margin <- Padding(3, 0, 0, 0)
+        container.Controls.Add(clipboardDropdownBtn)
+        container.Layout.Add(fun _ ->
+            let actionsWidth =
+                [saveBtn; editBtn; upBtn; downBtn]
+                |> List.filter (fun button -> button.Visible)
+                |> List.sumBy (fun button -> button.GetPreferredSize(Size.Empty).Width + button.Margin.Horizontal)
+            let available = container.ClientSize.Width - colorThemeComboBox.Margin.Horizontal
+            let clipboardWidth = clipboardDropdownBtn.Width
+            let width = max 1 (min (container.ClientSize.Width * 2 / 3 - colorThemeComboBox.Margin.Horizontal)
+                                   (available - actionsWidth - clipboardWidth - SettingsDpi.px 3))
+            if colorThemeComboBox.Width <> width then colorThemeComboBox.Width <- width
+            let gap = max (SettingsDpi.px 3) (available - width - actionsWidth - clipboardWidth)
+            if clipboardDropdownBtn.Margin.Left <> gap then
+                clipboardDropdownBtn.Margin <- Padding(gap, 0, 0, 0))
 
         container
 
     do
-        // Increase theme row height to prevent ComboBox from being cut off
-        colorPanel.RowStyles.[themeRow].Height <- float32 UIHelper.settingsRowHeightPx
-
         // Add theme controls to colorPanel (row 0)
-        // themeLabel in column 0
         colorPanel.Controls.Add(themeLabel)
         colorPanel.SetRow(themeLabel, themeRow)
         colorPanel.SetColumn(themeLabel, 0)
-        // themePanel (ComboBox + buttons) in columns 1-2 (Tab Color + Text Color columns)
+        // The preview shares a single row with right-aligned clipboard actions.
         colorPanel.Controls.Add(themePanel)
         colorPanel.SetRow(themePanel, themeRow)
         colorPanel.SetColumn(themePanel, 1)
-        colorPanel.SetColumnSpan(themePanel, 2)  // Span Tab Color and Text Color columns
-        // clipboardDropdownBtn in column 3 (Border Color column).
-        // Anchor.Right so it sits at the right edge of the cell — visually
-        // pinned to the rightmost column boundary instead of floating mid-row.
-        clipboardDropdownBtn.Anchor <- AnchorStyles.Right ||| AnchorStyles.Top
-        clipboardDropdownBtn.Margin <- Padding(0, UIHelper.settingsRowMarginPx, 0, UIHelper.settingsRowMarginPx)
-        colorPanel.Controls.Add(clipboardDropdownBtn)
-        colorPanel.SetRow(clipboardDropdownBtn, themeRow)
-        colorPanel.SetColumn(clipboardDropdownBtn, 3)
+        colorPanel.SetColumnSpan(themePanel, 3)
 
         // Initialize editor values and set up change handlers
         setEditorValues appearance
