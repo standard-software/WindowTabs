@@ -1942,6 +1942,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 window.releaseCapture()
                 clicked |> Option.iter (fun (e, slot, button) -> this.addTabClicked(e, slot, button, pt))
             let tabHit = if releasesPress then None else this.hitWithAddButton edge pt addHit
+            if action = MouseUp && tabHit.IsNone then capturedCell.set(None)
             tabHit.iter <| fun(hitTab, hitPart) ->
                 match action with
                 | MouseDown ->
@@ -2003,8 +2004,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             | _ ->
                 this.setAddTabHover (addHit |> Option.map (fun slot -> edge, slot))
 
-    // A press on an add-tab button ends with the capture, however it is lost.
-    member private this.addTabCaptureLost (msg: Win32Message) =
+    // Tab and button presses end with the capture, however it is lost.
+    member private this.captureLost (msg: Win32Message) =
+        capturedCell.set(None)
         if msg.msg = WindowMessages.WM_CANCELMODE && addTabPress.IsSome then
             addTabPress <- None
             (this.os.windowFromHwnd(msg.hwnd) : Window).releaseCapture()
@@ -2068,7 +2070,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             msg.def()
         | WindowMessages.WM_CAPTURECHANGED
         | WindowMessages.WM_CANCELMODE ->
-            this.addTabCaptureLost msg
+            this.captureLost msg
             msg.def()
         | WindowMessages.WM_MOUSEACTIVATE ->
             MouseActivateReturnCodes.MA_NOACTIVATE
@@ -2115,7 +2117,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             msg.def()
         | WindowMessages.WM_CAPTURECHANGED
         | WindowMessages.WM_CANCELMODE ->
-            this.addTabCaptureLost msg
+            this.captureLost msg
             msg.def()
         | WindowMessages.WM_MOUSEWHEEL when this.isAcross edge ->
             let delta = int (int16 ((int64 msg.wParam >>> 16) &&& 0xFFFFL))
@@ -3485,6 +3487,11 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         and set(value) =
             if value.IsSome then dismissTooltip()
             slideCell.set(value)
+
+    // Drag capture belongs to another window, so this strip may miss MouseUp.
+    member this.endDragCapture() =
+        tooltipDragActive <- false
+        capturedCell.set(None)
 
     member this.tooltipDragging
         with get() = tooltipDragActive
