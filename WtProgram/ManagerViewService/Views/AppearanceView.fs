@@ -966,6 +966,14 @@ type AppearanceView() as this =
         ("closeAllTabsButtonMouseOverBorderColor", "CloseAllTabsButtonMouseOverBorderColor")
     ]
 
+    // All legacy theme formats share the same fifteen-color compatibility rule.
+    let completeThemeButtons hasColor (theme: ColorThemeData) =
+        let themeKey (key: string) = Char.ToLowerInvariant(key.[3]).ToString() + key.Substring(4)
+        TabColorThemes.fallbackButtons (fun key -> Serialize.readField theme (themeKey key) :?> int)
+        |> List.fold (fun current (key, rgb) ->
+            if hasColor key then current
+            else Serialize.writeField current key (box rgb) :?> ColorThemeData) theme
+
     // Load custom themes from settings
     let loadCustomThemes() : ColorThemeData list =
         try
@@ -987,7 +995,7 @@ type AppearanceView() as this =
                             let g = (((a >>> 8) &&& 0xFF) + ((b >>> 8) &&& 0xFF)) / 2
                             let bl = ((a &&& 0xFF) + (b &&& 0xFF)) / 2
                             (r <<< 16) ||| (g <<< 8) ||| bl
-                        Some {
+                        Some ({
                             name = item.getString("name") |> Option.defaultValue ""
                             inactiveTextColor = inactiveText
                             selectedTextColor = item.getInt32("selectedTextColor") |> Option.defaultValue inactiveText
@@ -1016,7 +1024,7 @@ type AppearanceView() as this =
                             closeAllTabsButtonMouseOverTabColor = item.getInt32("closeAllTabsButtonMouseOverTabColor") |> Option.defaultValue (item.getInt32("mouseOverTabColor") |> Option.defaultValue 0)
                             closeAllTabsButtonMouseOverTextColor = item.getInt32("closeAllTabsButtonMouseOverTextColor") |> Option.defaultValue (item.getInt32("mouseOverTextColor") |> Option.defaultValue 0)
                             closeAllTabsButtonMouseOverBorderColor = item.getInt32("closeAllTabsButtonMouseOverBorderColor") |> Option.defaultValue (item.getInt32("mouseOverBorderColor") |> Option.defaultValue 0)
-                        }
+                        } |> completeThemeButtons (fun key -> item.getInt32(key).IsSome))
                     with | _ -> None
                 )
             | None -> []
@@ -1064,7 +1072,7 @@ type AppearanceView() as this =
     let mutable customThemes = loadCustomThemes()
 
     // Preset themes (built-in)
-    let presetThemes = ["Light"; "Light Mono"; "Dark"; "Dark Blue"; "Dark Mono 1"; "Dark Mono 2"; "Dark Mono 3"; "Night Horizon"; "Dark Red Frame"]
+    let presetThemes = TabColorThemes.names
 
     // Load saved Custom theme colors from settings
     let loadSavedCustomColors() : ColorThemeData option =
@@ -1084,7 +1092,7 @@ type AppearanceView() as this =
                         let g = (((a >>> 8) &&& 0xFF) + ((b >>> 8) &&& 0xFF)) / 2
                         let bl = ((a &&& 0xFF) + (b &&& 0xFF)) / 2
                         (r <<< 16) ||| (g <<< 8) ||| bl
-                    Some {
+                    Some ({
                         name = "Custom"
                         inactiveTextColor = inactiveText
                         selectedTextColor = item.getInt32("selectedTextColor") |> Option.defaultValue inactiveText
@@ -1113,7 +1121,7 @@ type AppearanceView() as this =
                         closeAllTabsButtonMouseOverTabColor = item.getInt32("closeAllTabsButtonMouseOverTabColor") |> Option.defaultValue (item.getInt32("mouseOverTabColor") |> Option.defaultValue 0)
                         closeAllTabsButtonMouseOverTextColor = item.getInt32("closeAllTabsButtonMouseOverTextColor") |> Option.defaultValue (item.getInt32("mouseOverTextColor") |> Option.defaultValue 0)
                         closeAllTabsButtonMouseOverBorderColor = item.getInt32("closeAllTabsButtonMouseOverBorderColor") |> Option.defaultValue (item.getInt32("mouseOverBorderColor") |> Option.defaultValue 0)
-                    }
+                    } |> completeThemeButtons (fun key -> item.getInt32(key).IsSome))
                 | None -> None
             | None -> None
         with | _ -> None
@@ -1284,18 +1292,7 @@ type AppearanceView() as this =
 
     // Get preset theme colors
     let getPresetColors (name: string) =
-        let appearance =
-            match name with
-            | "Light" -> Services.program.defaultTabAppearanceInfo
-            | "Light Mono" -> Services.program.lightMonoTabAppearanceInfo
-            | "Dark" -> Services.program.darkModeTabAppearanceInfo
-            | "Dark Blue" -> Services.program.darkModeBlueTabAppearanceInfo
-            | "Dark Mono 1" -> Services.program.darkMonoTabAppearanceInfo
-            | "Dark Mono 2" -> Services.program.darkMono2TabAppearanceInfo
-            | "Dark Mono 3" -> Services.program.darkMono3TabAppearanceInfo
-            | "Night Horizon" -> Services.program.nightHorizonTabAppearanceInfo
-            | "Dark Red Frame" -> Services.program.darkRedFrameTabAppearanceInfo
-            | _ -> Services.program.defaultTabAppearanceInfo
+        let appearance = TabColorThemes.apply name Services.program.defaultTabAppearanceInfo
         {
             name = name
             inactiveTextColor = appearance.tabInactiveTextColor.ToArgb() &&& 0xFFFFFF
@@ -1498,7 +1495,7 @@ type AppearanceView() as this =
         if index < 0 || index >= themeItems.Length then false
         else
             match themeItems.[index] with
-            | Preset "Dark Red Frame" -> true  // Always draw separator after Dark Red Frame
+            | Preset name -> TabColorThemes.endsGroup name
             | CustomTheme _ ->
                 // Draw separator after last custom theme (before UnsavedCustom)
                 if index + 1 < themeItems.Length then
@@ -1554,25 +1551,8 @@ type AppearanceView() as this =
                 let currentIndex = colorThemeComboBox.SelectedIndex
                 if currentIndex >= 0 && currentIndex < themeItems.Length then
                     match themeItems.[currentIndex] with
-                    | Preset "Light" ->
-                        applyColorPreset(Services.program.defaultTabAppearanceInfo)
-                    | Preset "Light Mono" ->
-                        applyColorPreset(Services.program.lightMonoTabAppearanceInfo)
-                    | Preset "Dark" ->
-                        applyColorPreset(Services.program.darkModeTabAppearanceInfo)
-                    | Preset "Dark Blue" ->
-                        applyColorPreset(Services.program.darkModeBlueTabAppearanceInfo)
-                    | Preset "Dark Mono 1" ->
-                        applyColorPreset(Services.program.darkMonoTabAppearanceInfo)
-                    | Preset "Dark Mono 2" ->
-                        applyColorPreset(Services.program.darkMono2TabAppearanceInfo)
-                    | Preset "Dark Mono 3" ->
-                        applyColorPreset(Services.program.darkMono3TabAppearanceInfo)
-                    | Preset "Night Horizon" ->
-                        applyColorPreset(Services.program.nightHorizonTabAppearanceInfo)
-                    | Preset "Dark Red Frame" ->
-                        applyColorPreset(Services.program.darkRedFrameTabAppearanceInfo)
-                    | Preset _ -> ()
+                    | Preset name ->
+                        applyColorPreset(TabColorThemes.apply name Services.program.defaultTabAppearanceInfo)
                     | CustomTheme name ->
                         match customThemes |> List.tryFind (fun t -> t.name = name) with
                         | Some theme -> applyCustomTheme theme
@@ -1693,7 +1673,14 @@ type AppearanceView() as this =
             closeAllTabsButtonMouseOverBorderColor = parseColor "CloseAllTabsButtonMouseOverBorderColor" (parseColor "MouseOverBorderColor" baseColors.mouseOverBorderColor)
         }
 
-        newTheme
+        newTheme |> completeThemeButtons (fun key ->
+            let jsonKey = Char.ToUpperInvariant(key.[0]).ToString() + key.Substring(1)
+            match jObj.getString(jsonKey) with
+            | Some hex when hex.StartsWith("#") && hex.Length = 7 ->
+                match System.Int32.TryParse(hex.Substring(1), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture) with
+                | true, _ -> true
+                | _ -> false
+            | _ -> false)
 
     // Helper function to convert theme to JSON object string
     let themeToJsonObject (theme: ColorThemeData) =
