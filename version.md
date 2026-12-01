@@ -6,6 +6,8 @@
 
 - Fixed a tab click sometimes being reverted to another tab (#41)
   - Happened when switching tabs right after restoring a minimized window
+- Fixed the tab preview showing on another screen (#43)
+  - Happened with a maximized window when a screen is placed above it
 
 ## version ss_2026.11.29
 
