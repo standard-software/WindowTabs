@@ -10,6 +10,34 @@ module JObjectHelper =
         member this.GetValue(key) =
             if this.ContainsKey(key) then Some(this.Item(key)) else None
 
+    // Read legacy color names until coexistence with older versions is no longer needed.
+    // Remove this compatibility function and its calls when retiring those names.
+    let rec normalizeColorNames (source: JObject) =
+        let result = source.DeepClone() :?> JObject
+        for prefix in [""; "tab"; "addTabButton"; "closeAllTabsButton"] do
+            for suffix in ["TabColor"; "TextColor"; "BorderColor"] do
+                let oldName = prefix + (if prefix = "" then "inactive" else "Inactive") + suffix
+                let newName = prefix + (if prefix = "" then "normal" else "Normal") + suffix
+                let find name = result.Properties() |> Seq.tryFind (fun p -> String.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))
+                match find oldName with
+                | Some oldProperty ->
+                    if (find newName).IsNone then result.[newName] <- oldProperty.Value.DeepClone()
+                    result.Properties()
+                    |> Seq.filter (fun p -> String.Equals(p.Name, oldName, StringComparison.OrdinalIgnoreCase))
+                    |> Seq.toList |> List.iter (fun p -> p.Remove())
+                | None -> ()
+        for property in result.Properties() |> Seq.toList do
+            match property.Name.ToLowerInvariant(), property.Value with
+            | ("tabappearance" | "savedcustomcolors"), (:? JObject as item) ->
+                property.Value <- normalizeColorNames item
+            | "customcolorthemes", (:? JArray as items) ->
+                for i in 0 .. items.Count - 1 do
+                    match items.[i] with
+                    | :? JObject as item -> items.[i] <- normalizeColorNames item
+                    | _ -> ()
+            | _ -> ()
+        result
+
     type JObject with
         member this.items = List2(this:>IDictionary<_,_>).map(fun pair -> pair.Key,pair.Value)
         member this.getValueCI(key:string) : JToken option =

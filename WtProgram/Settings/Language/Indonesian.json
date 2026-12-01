@@ -105,7 +105,7 @@
   "TabColor": "Warna Latar",
   "TextColor": "Warna Teks",
   "BorderColor": "Warna Batas",
-  "Inactive": "Tidak Aktif",
+  "Normal": "Normal",
   "Selected": "Dipilih",
   "MouseOver": "Mouse di Atas",
   "Active": "Aktif",

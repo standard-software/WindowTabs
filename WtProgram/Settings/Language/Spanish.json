@@ -105,7 +105,7 @@
   "TabColor": "Color de fondo",
   "TextColor": "Color del texto",
   "BorderColor": "Color del borde",
-  "Inactive": "Inactiva",
+  "Normal": "Normal",
   "Selected": "Seleccionada",
   "MouseOver": "Cursor encima",
   "Active": "Activa",

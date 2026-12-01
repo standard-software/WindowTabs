@@ -1311,7 +1311,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member private this.setAddTabHover (value: (TabEdges.Edge * AddTabButton.Slot) option) =
         if addTabHoverCell.value <> value then addTabHoverCell.set(value)
 
-    // The button as it is drawn: an inactive tab's colours (the mouse-over
+    // The button as it is drawn: a normal tab's colours (the mouse-over
     // ones under the pointer), a one-pixel border and a plus sign - or, the
     // close-all button, the same sign turned to a cross: its two strokes are
     // as long as the plus sign's.
@@ -1319,9 +1319,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let state = g.Save()
         try
             g.SmoothingMode <- SmoothingMode.None
-            use fill = new SolidBrush(if cross then (if hover then a.closeAllTabsButtonMouseOverTabColor else a.closeAllTabsButtonInactiveTabColor) else (if hover then a.addTabButtonMouseOverTabColor else a.addTabButtonInactiveTabColor))
-            use border = new Pen((if cross then (if hover then a.closeAllTabsButtonMouseOverBorderColor else a.closeAllTabsButtonInactiveBorderColor) else (if hover then a.addTabButtonMouseOverBorderColor else a.addTabButtonInactiveBorderColor)), 1.0f)
-            use plus = new Pen((if cross then (if hover then a.closeAllTabsButtonMouseOverTextColor else a.closeAllTabsButtonInactiveTextColor) else (if hover then a.addTabButtonMouseOverTextColor else a.addTabButtonInactiveTextColor)), Dpi.pxf scale 1.7f)
+            use fill = new SolidBrush(if cross then (if hover then a.closeAllTabsButtonMouseOverTabColor else a.closeAllTabsButtonNormalTabColor) else (if hover then a.addTabButtonMouseOverTabColor else a.addTabButtonNormalTabColor))
+            use border = new Pen((if cross then (if hover then a.closeAllTabsButtonMouseOverBorderColor else a.closeAllTabsButtonNormalBorderColor) else (if hover then a.addTabButtonMouseOverBorderColor else a.addTabButtonNormalBorderColor)), 1.0f)
+            use plus = new Pen((if cross then (if hover then a.closeAllTabsButtonMouseOverTextColor else a.closeAllTabsButtonNormalTextColor) else (if hover then a.addTabButtonMouseOverTextColor else a.addTabButtonNormalTextColor)), Dpi.pxf scale 1.7f)
             g.FillRectangle(fill, r)
             g.DrawRectangle(border, r.X, r.Y, r.Width - 1, r.Height - 1)
             let cx = float32 r.X + float32 (r.Width - 1) / 2.0f
@@ -1466,16 +1466,16 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 let x = 0
                 let drawButton (y: int) (towardsFirst: bool) (hidden: int) =
                     let rect = Rectangle(x, y, column - 1, max 1 (layout.button - 1))
-                    use fill = new SolidBrush(a.tabInactiveTabColor)
+                    use fill = new SolidBrush(a.tabNormalTabColor)
                     g.FillRectangle(fill, rect)
-                    use pen = new Pen(a.tabInactiveBorderColor, 1.0f)
+                    use pen = new Pen(a.tabNormalBorderColor, 1.0f)
                     g.DrawRectangle(pen, rect)
                     let cx = float32 rect.X + float32 rect.Width / 2.0f
                     let cy = float32 rect.Y + float32 rect.Height / 2.0f
                     let half = float32 (Dpi.px scale 4)
                     let rise = if towardsFirst then -half / 2.0f else half / 2.0f
                     let arrow = [| PointF(cx - half, cy - rise); PointF(cx + half, cy - rise); PointF(cx, cy + rise) |]
-                    let c = a.tabInactiveTextColor
+                    let c = a.tabNormalTextColor
                     use arrowBrush = new SolidBrush(if hidden > 0 then c else Color.FromArgb(0x60, int c.R, int c.G, int c.B))
                     g.SmoothingMode <- Drawing2D.SmoothingMode.AntiAlias
                     g.FillPolygon(arrowBrush, arrow)

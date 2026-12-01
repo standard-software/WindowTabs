@@ -105,7 +105,7 @@
   "TabColor": "Arka Plan Rengi",
   "TextColor": "Metin Rengi",
   "BorderColor": "Kenarlık Rengi",
-  "Inactive": "Etkin Değil",
+  "Normal": "Normal",
   "Selected": "Seçili",
   "MouseOver": "Fare Üzerinde",
   "Active": "Etkin",

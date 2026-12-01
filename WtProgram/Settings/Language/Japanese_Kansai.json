@@ -105,7 +105,7 @@
   "TabColor": "背景色",
   "TextColor": "文字色",
   "BorderColor": "枠線色",
-  "Inactive": "非アクティブ時",
+  "Normal": "ふだん",
   "Selected": "選択時",
   "MouseOver": "マウスオーバー時",
   "Active": "アクティブ時",

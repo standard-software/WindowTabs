@@ -24,30 +24,30 @@ and AppearancePropertyType =
 // Custom theme type for storage
 type ColorThemeData = {
     name: string
-    inactiveTextColor: int
+    normalTextColor: int
     selectedTextColor: int
     mouseOverTextColor: int
     activeTextColor: int
     flashTextColor: int
-    inactiveTabColor: int
+    normalTabColor: int
     selectedTabColor: int
     mouseOverTabColor: int
     activeTabColor: int
     flashTabColor: int
-    inactiveBorderColor: int
+    normalBorderColor: int
     selectedBorderColor: int
     mouseOverBorderColor: int
     activeBorderColor: int
     flashBorderColor: int
-    addTabButtonInactiveTabColor: int
-    addTabButtonInactiveTextColor: int
-    addTabButtonInactiveBorderColor: int
+    addTabButtonNormalTabColor: int
+    addTabButtonNormalTextColor: int
+    addTabButtonNormalBorderColor: int
     addTabButtonMouseOverTabColor: int
     addTabButtonMouseOverTextColor: int
     addTabButtonMouseOverBorderColor: int
-    closeAllTabsButtonInactiveTabColor: int
-    closeAllTabsButtonInactiveTextColor: int
-    closeAllTabsButtonInactiveBorderColor: int
+    closeAllTabsButtonNormalTabColor: int
+    closeAllTabsButtonNormalTextColor: int
+    closeAllTabsButtonNormalBorderColor: int
     closeAllTabsButtonMouseOverTabColor: int
     closeAllTabsButtonMouseOverTextColor: int
     closeAllTabsButtonMouseOverBorderColor: int
@@ -162,7 +162,7 @@ type AppearanceView() as this =
     // Color properties organized by state (for new grid layout)
     // Each state has: TabColor, TextColor, BorderColor (in that order for columns)
     let colorStateRows = [
-        ("Inactive", [("tabInactiveTabColor", "TabColor"); ("tabInactiveTextColor", "TextColor"); ("tabInactiveBorderColor", "BorderColor")])
+        ("Normal", [("tabNormalTabColor", "TabColor"); ("tabNormalTextColor", "TextColor"); ("tabNormalBorderColor", "BorderColor")])
         ("Selected", [("tabSelectedTabColor", "TabColor"); ("tabSelectedTextColor", "TextColor"); ("tabSelectedBorderColor", "BorderColor")])
         ("MouseOver", [("tabMouseOverTabColor", "TabColor"); ("tabMouseOverTextColor", "TextColor"); ("tabMouseOverBorderColor", "BorderColor")])
         ("Active", [("tabActiveTabColor", "TabColor"); ("tabActiveTextColor", "TextColor"); ("tabActiveBorderColor", "BorderColor")])
@@ -170,9 +170,9 @@ type AppearanceView() as this =
     ]
 
     let buttonColorRows = [
-        ("Inactive", [("addTabButtonInactiveTabColor", "TabColor"); ("addTabButtonInactiveTextColor", "TextColor"); ("addTabButtonInactiveBorderColor", "BorderColor")])
+        ("Normal", [("addTabButtonNormalTabColor", "TabColor"); ("addTabButtonNormalTextColor", "TextColor"); ("addTabButtonNormalBorderColor", "BorderColor")])
         ("MouseOver", [("addTabButtonMouseOverTabColor", "TabColor"); ("addTabButtonMouseOverTextColor", "TextColor"); ("addTabButtonMouseOverBorderColor", "BorderColor")])
-        ("Inactive", [("closeAllTabsButtonInactiveTabColor", "TabColor"); ("closeAllTabsButtonInactiveTextColor", "TextColor"); ("closeAllTabsButtonInactiveBorderColor", "BorderColor")])
+        ("Normal", [("closeAllTabsButtonNormalTabColor", "TabColor"); ("closeAllTabsButtonNormalTextColor", "TextColor"); ("closeAllTabsButtonNormalBorderColor", "BorderColor")])
         ("MouseOver", [("closeAllTabsButtonMouseOverTabColor", "TabColor"); ("closeAllTabsButtonMouseOverTextColor", "TextColor"); ("closeAllTabsButtonMouseOverBorderColor", "BorderColor")])
     ]
 
@@ -934,30 +934,30 @@ type AppearanceView() as this =
 
     // Color key mapping for clipboard operations
     let colorKeyMap = [
-        ("tabInactiveTextColor", "InactiveTextColor")
+        ("tabNormalTextColor", "NormalTextColor")
         ("tabSelectedTextColor", "SelectedTextColor")
         ("tabMouseOverTextColor", "MouseOverTextColor")
         ("tabActiveTextColor", "ActiveTextColor")
         ("tabFlashTextColor", "FlashTextColor")
-        ("tabInactiveTabColor", "InactiveTabColor")
+        ("tabNormalTabColor", "NormalTabColor")
         ("tabSelectedTabColor", "SelectedTabColor")
         ("tabMouseOverTabColor", "MouseOverTabColor")
         ("tabActiveTabColor", "ActiveTabColor")
         ("tabFlashTabColor", "FlashTabColor")
-        ("tabInactiveBorderColor", "InactiveBorderColor")
+        ("tabNormalBorderColor", "NormalBorderColor")
         ("tabSelectedBorderColor", "SelectedBorderColor")
         ("tabMouseOverBorderColor", "MouseOverBorderColor")
         ("tabActiveBorderColor", "ActiveBorderColor")
         ("tabFlashBorderColor", "FlashBorderColor")
-        ("addTabButtonInactiveTabColor", "AddTabButtonInactiveTabColor")
-        ("addTabButtonInactiveTextColor", "AddTabButtonInactiveTextColor")
-        ("addTabButtonInactiveBorderColor", "AddTabButtonInactiveBorderColor")
+        ("addTabButtonNormalTabColor", "AddTabButtonNormalTabColor")
+        ("addTabButtonNormalTextColor", "AddTabButtonNormalTextColor")
+        ("addTabButtonNormalBorderColor", "AddTabButtonNormalBorderColor")
         ("addTabButtonMouseOverTabColor", "AddTabButtonMouseOverTabColor")
         ("addTabButtonMouseOverTextColor", "AddTabButtonMouseOverTextColor")
         ("addTabButtonMouseOverBorderColor", "AddTabButtonMouseOverBorderColor")
-        ("closeAllTabsButtonInactiveTabColor", "CloseAllTabsButtonInactiveTabColor")
-        ("closeAllTabsButtonInactiveTextColor", "CloseAllTabsButtonInactiveTextColor")
-        ("closeAllTabsButtonInactiveBorderColor", "CloseAllTabsButtonInactiveBorderColor")
+        ("closeAllTabsButtonNormalTabColor", "CloseAllTabsButtonNormalTabColor")
+        ("closeAllTabsButtonNormalTextColor", "CloseAllTabsButtonNormalTextColor")
+        ("closeAllTabsButtonNormalBorderColor", "CloseAllTabsButtonNormalBorderColor")
         ("closeAllTabsButtonMouseOverTabColor", "CloseAllTabsButtonMouseOverTabColor")
         ("closeAllTabsButtonMouseOverTextColor", "CloseAllTabsButtonMouseOverTextColor")
         ("closeAllTabsButtonMouseOverBorderColor", "CloseAllTabsButtonMouseOverBorderColor")
@@ -979,14 +979,15 @@ type AppearanceView() as this =
             | Some(arr) ->
                 arr.list |> List.choose (fun item ->
                     try
+                        let item = normalizeColorNames item
                         // Selected colors were added later. For older saved themes
                         // missing the field, derive a sensible default: tab color
-                        // is the midpoint of Inactive ↔ MouseOver, text and border
-                        // colors fall back to Inactive's values.
-                        let inactiveTab = item.getInt32("inactiveTabColor") |> Option.defaultValue 0
+                        // is the midpoint of Normal ↔ MouseOver, text and border
+                        // colors fall back to Normal's values.
+                        let normalTab = item.getInt32("normalTabColor") |> Option.defaultValue 0
                         let mouseOverTab = item.getInt32("mouseOverTabColor") |> Option.defaultValue 0
-                        let inactiveText = item.getInt32("inactiveTextColor") |> Option.defaultValue 0
-                        let inactiveBorder = item.getInt32("inactiveBorderColor") |> Option.defaultValue 0
+                        let normalText = item.getInt32("normalTextColor") |> Option.defaultValue 0
+                        let normalBorder = item.getInt32("normalBorderColor") |> Option.defaultValue 0
                         let midpointInt (a: int) (b: int) =
                             let r = (((a >>> 16) &&& 0xFF) + ((b >>> 16) &&& 0xFF)) / 2
                             let g = (((a >>> 8) &&& 0xFF) + ((b >>> 8) &&& 0xFF)) / 2
@@ -994,30 +995,30 @@ type AppearanceView() as this =
                             (r <<< 16) ||| (g <<< 8) ||| bl
                         Some ({
                             name = item.getString("name") |> Option.defaultValue ""
-                            inactiveTextColor = inactiveText
-                            selectedTextColor = item.getInt32("selectedTextColor") |> Option.defaultValue inactiveText
+                            normalTextColor = normalText
+                            selectedTextColor = item.getInt32("selectedTextColor") |> Option.defaultValue normalText
                             mouseOverTextColor = item.getInt32("mouseOverTextColor") |> Option.defaultValue 0
                             activeTextColor = item.getInt32("activeTextColor") |> Option.defaultValue 0
                             flashTextColor = item.getInt32("flashTextColor") |> Option.defaultValue 0
-                            inactiveTabColor = inactiveTab
-                            selectedTabColor = item.getInt32("selectedTabColor") |> Option.defaultValue (midpointInt inactiveTab mouseOverTab)
+                            normalTabColor = normalTab
+                            selectedTabColor = item.getInt32("selectedTabColor") |> Option.defaultValue (midpointInt normalTab mouseOverTab)
                             mouseOverTabColor = mouseOverTab
                             activeTabColor = item.getInt32("activeTabColor") |> Option.defaultValue 0
                             flashTabColor = item.getInt32("flashTabColor") |> Option.defaultValue 0
-                            inactiveBorderColor = inactiveBorder
-                            selectedBorderColor = item.getInt32("selectedBorderColor") |> Option.defaultValue inactiveBorder
+                            normalBorderColor = normalBorder
+                            selectedBorderColor = item.getInt32("selectedBorderColor") |> Option.defaultValue normalBorder
                             mouseOverBorderColor = item.getInt32("mouseOverBorderColor") |> Option.defaultValue 0
                             activeBorderColor = item.getInt32("activeBorderColor") |> Option.defaultValue 0
                             flashBorderColor = item.getInt32("flashBorderColor") |> Option.defaultValue 0
-                            addTabButtonInactiveTabColor = item.getInt32("addTabButtonInactiveTabColor") |> Option.defaultValue (item.getInt32("inactiveTabColor") |> Option.defaultValue 0)
-                            addTabButtonInactiveTextColor = item.getInt32("addTabButtonInactiveTextColor") |> Option.defaultValue (item.getInt32("inactiveTextColor") |> Option.defaultValue 0)
-                            addTabButtonInactiveBorderColor = item.getInt32("addTabButtonInactiveBorderColor") |> Option.defaultValue (item.getInt32("inactiveBorderColor") |> Option.defaultValue 0)
+                            addTabButtonNormalTabColor = item.getInt32("addTabButtonNormalTabColor") |> Option.defaultValue (item.getInt32("normalTabColor") |> Option.defaultValue 0)
+                            addTabButtonNormalTextColor = item.getInt32("addTabButtonNormalTextColor") |> Option.defaultValue (item.getInt32("normalTextColor") |> Option.defaultValue 0)
+                            addTabButtonNormalBorderColor = item.getInt32("addTabButtonNormalBorderColor") |> Option.defaultValue (item.getInt32("normalBorderColor") |> Option.defaultValue 0)
                             addTabButtonMouseOverTabColor = item.getInt32("addTabButtonMouseOverTabColor") |> Option.defaultValue (item.getInt32("mouseOverTabColor") |> Option.defaultValue 0)
                             addTabButtonMouseOverTextColor = item.getInt32("addTabButtonMouseOverTextColor") |> Option.defaultValue (item.getInt32("mouseOverTextColor") |> Option.defaultValue 0)
                             addTabButtonMouseOverBorderColor = item.getInt32("addTabButtonMouseOverBorderColor") |> Option.defaultValue (item.getInt32("mouseOverBorderColor") |> Option.defaultValue 0)
-                            closeAllTabsButtonInactiveTabColor = item.getInt32("closeAllTabsButtonInactiveTabColor") |> Option.defaultValue (item.getInt32("inactiveTabColor") |> Option.defaultValue 0)
-                            closeAllTabsButtonInactiveTextColor = item.getInt32("closeAllTabsButtonInactiveTextColor") |> Option.defaultValue (item.getInt32("inactiveTextColor") |> Option.defaultValue 0)
-                            closeAllTabsButtonInactiveBorderColor = item.getInt32("closeAllTabsButtonInactiveBorderColor") |> Option.defaultValue (item.getInt32("inactiveBorderColor") |> Option.defaultValue 0)
+                            closeAllTabsButtonNormalTabColor = item.getInt32("closeAllTabsButtonNormalTabColor") |> Option.defaultValue (item.getInt32("normalTabColor") |> Option.defaultValue 0)
+                            closeAllTabsButtonNormalTextColor = item.getInt32("closeAllTabsButtonNormalTextColor") |> Option.defaultValue (item.getInt32("normalTextColor") |> Option.defaultValue 0)
+                            closeAllTabsButtonNormalBorderColor = item.getInt32("closeAllTabsButtonNormalBorderColor") |> Option.defaultValue (item.getInt32("normalBorderColor") |> Option.defaultValue 0)
                             closeAllTabsButtonMouseOverTabColor = item.getInt32("closeAllTabsButtonMouseOverTabColor") |> Option.defaultValue (item.getInt32("mouseOverTabColor") |> Option.defaultValue 0)
                             closeAllTabsButtonMouseOverTextColor = item.getInt32("closeAllTabsButtonMouseOverTextColor") |> Option.defaultValue (item.getInt32("mouseOverTextColor") |> Option.defaultValue 0)
                             closeAllTabsButtonMouseOverBorderColor = item.getInt32("closeAllTabsButtonMouseOverBorderColor") |> Option.defaultValue (item.getInt32("mouseOverBorderColor") |> Option.defaultValue 0)
@@ -1033,30 +1034,30 @@ type AppearanceView() as this =
         let arr = themes |> List.map (fun t ->
             let item = JObject()
             item.setString("name", t.name)
-            item.setInt32("inactiveTextColor", t.inactiveTextColor)
+            item.setInt32("normalTextColor", t.normalTextColor)
             item.setInt32("selectedTextColor", t.selectedTextColor)
             item.setInt32("mouseOverTextColor", t.mouseOverTextColor)
             item.setInt32("activeTextColor", t.activeTextColor)
             item.setInt32("flashTextColor", t.flashTextColor)
-            item.setInt32("inactiveTabColor", t.inactiveTabColor)
+            item.setInt32("normalTabColor", t.normalTabColor)
             item.setInt32("selectedTabColor", t.selectedTabColor)
             item.setInt32("mouseOverTabColor", t.mouseOverTabColor)
             item.setInt32("activeTabColor", t.activeTabColor)
             item.setInt32("flashTabColor", t.flashTabColor)
-            item.setInt32("inactiveBorderColor", t.inactiveBorderColor)
+            item.setInt32("normalBorderColor", t.normalBorderColor)
             item.setInt32("selectedBorderColor", t.selectedBorderColor)
             item.setInt32("mouseOverBorderColor", t.mouseOverBorderColor)
             item.setInt32("activeBorderColor", t.activeBorderColor)
             item.setInt32("flashBorderColor", t.flashBorderColor)
-            item.setInt32("addTabButtonInactiveTabColor", t.addTabButtonInactiveTabColor)
-            item.setInt32("addTabButtonInactiveTextColor", t.addTabButtonInactiveTextColor)
-            item.setInt32("addTabButtonInactiveBorderColor", t.addTabButtonInactiveBorderColor)
+            item.setInt32("addTabButtonNormalTabColor", t.addTabButtonNormalTabColor)
+            item.setInt32("addTabButtonNormalTextColor", t.addTabButtonNormalTextColor)
+            item.setInt32("addTabButtonNormalBorderColor", t.addTabButtonNormalBorderColor)
             item.setInt32("addTabButtonMouseOverTabColor", t.addTabButtonMouseOverTabColor)
             item.setInt32("addTabButtonMouseOverTextColor", t.addTabButtonMouseOverTextColor)
             item.setInt32("addTabButtonMouseOverBorderColor", t.addTabButtonMouseOverBorderColor)
-            item.setInt32("closeAllTabsButtonInactiveTabColor", t.closeAllTabsButtonInactiveTabColor)
-            item.setInt32("closeAllTabsButtonInactiveTextColor", t.closeAllTabsButtonInactiveTextColor)
-            item.setInt32("closeAllTabsButtonInactiveBorderColor", t.closeAllTabsButtonInactiveBorderColor)
+            item.setInt32("closeAllTabsButtonNormalTabColor", t.closeAllTabsButtonNormalTabColor)
+            item.setInt32("closeAllTabsButtonNormalTextColor", t.closeAllTabsButtonNormalTextColor)
+            item.setInt32("closeAllTabsButtonNormalBorderColor", t.closeAllTabsButtonNormalBorderColor)
             item.setInt32("closeAllTabsButtonMouseOverTabColor", t.closeAllTabsButtonMouseOverTabColor)
             item.setInt32("closeAllTabsButtonMouseOverTextColor", t.closeAllTabsButtonMouseOverTextColor)
             item.setInt32("closeAllTabsButtonMouseOverBorderColor", t.closeAllTabsButtonMouseOverBorderColor)
@@ -1077,13 +1078,14 @@ type AppearanceView() as this =
             let json = Services.settings.root
             match json.getObject("SavedCustomColors") with
             | Some(item) ->
+                let item = normalizeColorNames item
                 // Check if item has required fields
-                match item.getInt32("inactiveTextColor") with
+                match item.getInt32("normalTextColor") with
                 | Some _ ->
-                    let inactiveTab = item.getInt32("inactiveTabColor") |> Option.defaultValue 0
+                    let normalTab = item.getInt32("normalTabColor") |> Option.defaultValue 0
                     let mouseOverTab = item.getInt32("mouseOverTabColor") |> Option.defaultValue 0
-                    let inactiveText = item.getInt32("inactiveTextColor") |> Option.defaultValue 0
-                    let inactiveBorder = item.getInt32("inactiveBorderColor") |> Option.defaultValue 0
+                    let normalText = item.getInt32("normalTextColor") |> Option.defaultValue 0
+                    let normalBorder = item.getInt32("normalBorderColor") |> Option.defaultValue 0
                     let midpointInt (a: int) (b: int) =
                         let r = (((a >>> 16) &&& 0xFF) + ((b >>> 16) &&& 0xFF)) / 2
                         let g = (((a >>> 8) &&& 0xFF) + ((b >>> 8) &&& 0xFF)) / 2
@@ -1091,30 +1093,30 @@ type AppearanceView() as this =
                         (r <<< 16) ||| (g <<< 8) ||| bl
                     Some ({
                         name = "Custom"
-                        inactiveTextColor = inactiveText
-                        selectedTextColor = item.getInt32("selectedTextColor") |> Option.defaultValue inactiveText
+                        normalTextColor = normalText
+                        selectedTextColor = item.getInt32("selectedTextColor") |> Option.defaultValue normalText
                         mouseOverTextColor = item.getInt32("mouseOverTextColor") |> Option.defaultValue 0
                         activeTextColor = item.getInt32("activeTextColor") |> Option.defaultValue 0
                         flashTextColor = item.getInt32("flashTextColor") |> Option.defaultValue 0
-                        inactiveTabColor = inactiveTab
-                        selectedTabColor = item.getInt32("selectedTabColor") |> Option.defaultValue (midpointInt inactiveTab mouseOverTab)
+                        normalTabColor = normalTab
+                        selectedTabColor = item.getInt32("selectedTabColor") |> Option.defaultValue (midpointInt normalTab mouseOverTab)
                         mouseOverTabColor = mouseOverTab
                         activeTabColor = item.getInt32("activeTabColor") |> Option.defaultValue 0
                         flashTabColor = item.getInt32("flashTabColor") |> Option.defaultValue 0
-                        inactiveBorderColor = inactiveBorder
-                        selectedBorderColor = item.getInt32("selectedBorderColor") |> Option.defaultValue inactiveBorder
+                        normalBorderColor = normalBorder
+                        selectedBorderColor = item.getInt32("selectedBorderColor") |> Option.defaultValue normalBorder
                         mouseOverBorderColor = item.getInt32("mouseOverBorderColor") |> Option.defaultValue 0
                         activeBorderColor = item.getInt32("activeBorderColor") |> Option.defaultValue 0
                         flashBorderColor = item.getInt32("flashBorderColor") |> Option.defaultValue 0
-                        addTabButtonInactiveTabColor = item.getInt32("addTabButtonInactiveTabColor") |> Option.defaultValue (item.getInt32("inactiveTabColor") |> Option.defaultValue 0)
-                        addTabButtonInactiveTextColor = item.getInt32("addTabButtonInactiveTextColor") |> Option.defaultValue (item.getInt32("inactiveTextColor") |> Option.defaultValue 0)
-                        addTabButtonInactiveBorderColor = item.getInt32("addTabButtonInactiveBorderColor") |> Option.defaultValue (item.getInt32("inactiveBorderColor") |> Option.defaultValue 0)
+                        addTabButtonNormalTabColor = item.getInt32("addTabButtonNormalTabColor") |> Option.defaultValue (item.getInt32("normalTabColor") |> Option.defaultValue 0)
+                        addTabButtonNormalTextColor = item.getInt32("addTabButtonNormalTextColor") |> Option.defaultValue (item.getInt32("normalTextColor") |> Option.defaultValue 0)
+                        addTabButtonNormalBorderColor = item.getInt32("addTabButtonNormalBorderColor") |> Option.defaultValue (item.getInt32("normalBorderColor") |> Option.defaultValue 0)
                         addTabButtonMouseOverTabColor = item.getInt32("addTabButtonMouseOverTabColor") |> Option.defaultValue (item.getInt32("mouseOverTabColor") |> Option.defaultValue 0)
                         addTabButtonMouseOverTextColor = item.getInt32("addTabButtonMouseOverTextColor") |> Option.defaultValue (item.getInt32("mouseOverTextColor") |> Option.defaultValue 0)
                         addTabButtonMouseOverBorderColor = item.getInt32("addTabButtonMouseOverBorderColor") |> Option.defaultValue (item.getInt32("mouseOverBorderColor") |> Option.defaultValue 0)
-                        closeAllTabsButtonInactiveTabColor = item.getInt32("closeAllTabsButtonInactiveTabColor") |> Option.defaultValue (item.getInt32("inactiveTabColor") |> Option.defaultValue 0)
-                        closeAllTabsButtonInactiveTextColor = item.getInt32("closeAllTabsButtonInactiveTextColor") |> Option.defaultValue (item.getInt32("inactiveTextColor") |> Option.defaultValue 0)
-                        closeAllTabsButtonInactiveBorderColor = item.getInt32("closeAllTabsButtonInactiveBorderColor") |> Option.defaultValue (item.getInt32("inactiveBorderColor") |> Option.defaultValue 0)
+                        closeAllTabsButtonNormalTabColor = item.getInt32("closeAllTabsButtonNormalTabColor") |> Option.defaultValue (item.getInt32("normalTabColor") |> Option.defaultValue 0)
+                        closeAllTabsButtonNormalTextColor = item.getInt32("closeAllTabsButtonNormalTextColor") |> Option.defaultValue (item.getInt32("normalTextColor") |> Option.defaultValue 0)
+                        closeAllTabsButtonNormalBorderColor = item.getInt32("closeAllTabsButtonNormalBorderColor") |> Option.defaultValue (item.getInt32("normalBorderColor") |> Option.defaultValue 0)
                         closeAllTabsButtonMouseOverTabColor = item.getInt32("closeAllTabsButtonMouseOverTabColor") |> Option.defaultValue (item.getInt32("mouseOverTabColor") |> Option.defaultValue 0)
                         closeAllTabsButtonMouseOverTextColor = item.getInt32("closeAllTabsButtonMouseOverTextColor") |> Option.defaultValue (item.getInt32("mouseOverTextColor") |> Option.defaultValue 0)
                         closeAllTabsButtonMouseOverBorderColor = item.getInt32("closeAllTabsButtonMouseOverBorderColor") |> Option.defaultValue (item.getInt32("mouseOverBorderColor") |> Option.defaultValue 0)
@@ -1129,30 +1131,30 @@ type AppearanceView() as this =
         match colors with
         | Some c ->
             let item = JObject()
-            item.setInt32("inactiveTextColor", c.inactiveTextColor)
+            item.setInt32("normalTextColor", c.normalTextColor)
             item.setInt32("selectedTextColor", c.selectedTextColor)
             item.setInt32("mouseOverTextColor", c.mouseOverTextColor)
             item.setInt32("activeTextColor", c.activeTextColor)
             item.setInt32("flashTextColor", c.flashTextColor)
-            item.setInt32("inactiveTabColor", c.inactiveTabColor)
+            item.setInt32("normalTabColor", c.normalTabColor)
             item.setInt32("selectedTabColor", c.selectedTabColor)
             item.setInt32("mouseOverTabColor", c.mouseOverTabColor)
             item.setInt32("activeTabColor", c.activeTabColor)
             item.setInt32("flashTabColor", c.flashTabColor)
-            item.setInt32("inactiveBorderColor", c.inactiveBorderColor)
+            item.setInt32("normalBorderColor", c.normalBorderColor)
             item.setInt32("selectedBorderColor", c.selectedBorderColor)
             item.setInt32("mouseOverBorderColor", c.mouseOverBorderColor)
             item.setInt32("activeBorderColor", c.activeBorderColor)
             item.setInt32("flashBorderColor", c.flashBorderColor)
-            item.setInt32("addTabButtonInactiveTabColor", c.addTabButtonInactiveTabColor)
-            item.setInt32("addTabButtonInactiveTextColor", c.addTabButtonInactiveTextColor)
-            item.setInt32("addTabButtonInactiveBorderColor", c.addTabButtonInactiveBorderColor)
+            item.setInt32("addTabButtonNormalTabColor", c.addTabButtonNormalTabColor)
+            item.setInt32("addTabButtonNormalTextColor", c.addTabButtonNormalTextColor)
+            item.setInt32("addTabButtonNormalBorderColor", c.addTabButtonNormalBorderColor)
             item.setInt32("addTabButtonMouseOverTabColor", c.addTabButtonMouseOverTabColor)
             item.setInt32("addTabButtonMouseOverTextColor", c.addTabButtonMouseOverTextColor)
             item.setInt32("addTabButtonMouseOverBorderColor", c.addTabButtonMouseOverBorderColor)
-            item.setInt32("closeAllTabsButtonInactiveTabColor", c.closeAllTabsButtonInactiveTabColor)
-            item.setInt32("closeAllTabsButtonInactiveTextColor", c.closeAllTabsButtonInactiveTextColor)
-            item.setInt32("closeAllTabsButtonInactiveBorderColor", c.closeAllTabsButtonInactiveBorderColor)
+            item.setInt32("closeAllTabsButtonNormalTabColor", c.closeAllTabsButtonNormalTabColor)
+            item.setInt32("closeAllTabsButtonNormalTextColor", c.closeAllTabsButtonNormalTextColor)
+            item.setInt32("closeAllTabsButtonNormalBorderColor", c.closeAllTabsButtonNormalBorderColor)
             item.setInt32("closeAllTabsButtonMouseOverTabColor", c.closeAllTabsButtonMouseOverTabColor)
             item.setInt32("closeAllTabsButtonMouseOverTextColor", c.closeAllTabsButtonMouseOverTextColor)
             item.setInt32("closeAllTabsButtonMouseOverBorderColor", c.closeAllTabsButtonMouseOverBorderColor)
@@ -1228,30 +1230,30 @@ type AppearanceView() as this =
             c.ToArgb() &&& 0xFFFFFF
         {
             name = ""
-            inactiveTextColor = getColor "tabInactiveTextColor"
+            normalTextColor = getColor "tabNormalTextColor"
             selectedTextColor = getColor "tabSelectedTextColor"
             mouseOverTextColor = getColor "tabMouseOverTextColor"
             activeTextColor = getColor "tabActiveTextColor"
             flashTextColor = getColor "tabFlashTextColor"
-            inactiveTabColor = getColor "tabInactiveTabColor"
+            normalTabColor = getColor "tabNormalTabColor"
             selectedTabColor = getColor "tabSelectedTabColor"
             mouseOverTabColor = getColor "tabMouseOverTabColor"
             activeTabColor = getColor "tabActiveTabColor"
             flashTabColor = getColor "tabFlashTabColor"
-            inactiveBorderColor = getColor "tabInactiveBorderColor"
+            normalBorderColor = getColor "tabNormalBorderColor"
             selectedBorderColor = getColor "tabSelectedBorderColor"
             mouseOverBorderColor = getColor "tabMouseOverBorderColor"
             activeBorderColor = getColor "tabActiveBorderColor"
             flashBorderColor = getColor "tabFlashBorderColor"
-            addTabButtonInactiveTabColor = getColor "addTabButtonInactiveTabColor"
-            addTabButtonInactiveTextColor = getColor "addTabButtonInactiveTextColor"
-            addTabButtonInactiveBorderColor = getColor "addTabButtonInactiveBorderColor"
+            addTabButtonNormalTabColor = getColor "addTabButtonNormalTabColor"
+            addTabButtonNormalTextColor = getColor "addTabButtonNormalTextColor"
+            addTabButtonNormalBorderColor = getColor "addTabButtonNormalBorderColor"
             addTabButtonMouseOverTabColor = getColor "addTabButtonMouseOverTabColor"
             addTabButtonMouseOverTextColor = getColor "addTabButtonMouseOverTextColor"
             addTabButtonMouseOverBorderColor = getColor "addTabButtonMouseOverBorderColor"
-            closeAllTabsButtonInactiveTabColor = getColor "closeAllTabsButtonInactiveTabColor"
-            closeAllTabsButtonInactiveTextColor = getColor "closeAllTabsButtonInactiveTextColor"
-            closeAllTabsButtonInactiveBorderColor = getColor "closeAllTabsButtonInactiveBorderColor"
+            closeAllTabsButtonNormalTabColor = getColor "closeAllTabsButtonNormalTabColor"
+            closeAllTabsButtonNormalTextColor = getColor "closeAllTabsButtonNormalTextColor"
+            closeAllTabsButtonNormalBorderColor = getColor "closeAllTabsButtonNormalBorderColor"
             closeAllTabsButtonMouseOverTabColor = getColor "closeAllTabsButtonMouseOverTabColor"
             closeAllTabsButtonMouseOverTextColor = getColor "closeAllTabsButtonMouseOverTextColor"
             closeAllTabsButtonMouseOverBorderColor = getColor "closeAllTabsButtonMouseOverBorderColor"
@@ -1259,30 +1261,30 @@ type AppearanceView() as this =
 
     // Check if colors match a theme
     let colorsMatch (theme: ColorThemeData) (current: ColorThemeData) =
-        theme.inactiveTextColor = current.inactiveTextColor &&
+        theme.normalTextColor = current.normalTextColor &&
         theme.selectedTextColor = current.selectedTextColor &&
         theme.mouseOverTextColor = current.mouseOverTextColor &&
         theme.activeTextColor = current.activeTextColor &&
         theme.flashTextColor = current.flashTextColor &&
-        theme.inactiveTabColor = current.inactiveTabColor &&
+        theme.normalTabColor = current.normalTabColor &&
         theme.selectedTabColor = current.selectedTabColor &&
         theme.mouseOverTabColor = current.mouseOverTabColor &&
         theme.activeTabColor = current.activeTabColor &&
         theme.flashTabColor = current.flashTabColor &&
-        theme.inactiveBorderColor = current.inactiveBorderColor &&
+        theme.normalBorderColor = current.normalBorderColor &&
         theme.selectedBorderColor = current.selectedBorderColor &&
         theme.mouseOverBorderColor = current.mouseOverBorderColor &&
         theme.activeBorderColor = current.activeBorderColor &&
         theme.flashBorderColor = current.flashBorderColor &&
-        theme.addTabButtonInactiveTabColor = current.addTabButtonInactiveTabColor &&
-        theme.addTabButtonInactiveTextColor = current.addTabButtonInactiveTextColor &&
-        theme.addTabButtonInactiveBorderColor = current.addTabButtonInactiveBorderColor &&
+        theme.addTabButtonNormalTabColor = current.addTabButtonNormalTabColor &&
+        theme.addTabButtonNormalTextColor = current.addTabButtonNormalTextColor &&
+        theme.addTabButtonNormalBorderColor = current.addTabButtonNormalBorderColor &&
         theme.addTabButtonMouseOverTabColor = current.addTabButtonMouseOverTabColor &&
         theme.addTabButtonMouseOverTextColor = current.addTabButtonMouseOverTextColor &&
         theme.addTabButtonMouseOverBorderColor = current.addTabButtonMouseOverBorderColor &&
-        theme.closeAllTabsButtonInactiveTabColor = current.closeAllTabsButtonInactiveTabColor &&
-        theme.closeAllTabsButtonInactiveTextColor = current.closeAllTabsButtonInactiveTextColor &&
-        theme.closeAllTabsButtonInactiveBorderColor = current.closeAllTabsButtonInactiveBorderColor &&
+        theme.closeAllTabsButtonNormalTabColor = current.closeAllTabsButtonNormalTabColor &&
+        theme.closeAllTabsButtonNormalTextColor = current.closeAllTabsButtonNormalTextColor &&
+        theme.closeAllTabsButtonNormalBorderColor = current.closeAllTabsButtonNormalBorderColor &&
         theme.closeAllTabsButtonMouseOverTabColor = current.closeAllTabsButtonMouseOverTabColor &&
         theme.closeAllTabsButtonMouseOverTextColor = current.closeAllTabsButtonMouseOverTextColor &&
         theme.closeAllTabsButtonMouseOverBorderColor = current.closeAllTabsButtonMouseOverBorderColor
@@ -1292,30 +1294,30 @@ type AppearanceView() as this =
         let appearance = TabColorThemes.apply name Services.program.defaultTabAppearanceInfo
         {
             name = name
-            inactiveTextColor = appearance.tabInactiveTextColor.ToArgb() &&& 0xFFFFFF
+            normalTextColor = appearance.tabNormalTextColor.ToArgb() &&& 0xFFFFFF
             selectedTextColor = appearance.tabSelectedTextColor.ToArgb() &&& 0xFFFFFF
             mouseOverTextColor = appearance.tabMouseOverTextColor.ToArgb() &&& 0xFFFFFF
             activeTextColor = appearance.tabActiveTextColor.ToArgb() &&& 0xFFFFFF
             flashTextColor = appearance.tabFlashTextColor.ToArgb() &&& 0xFFFFFF
-            inactiveTabColor = appearance.tabInactiveTabColor.ToArgb() &&& 0xFFFFFF
+            normalTabColor = appearance.tabNormalTabColor.ToArgb() &&& 0xFFFFFF
             selectedTabColor = appearance.tabSelectedTabColor.ToArgb() &&& 0xFFFFFF
             mouseOverTabColor = appearance.tabMouseOverTabColor.ToArgb() &&& 0xFFFFFF
             activeTabColor = appearance.tabActiveTabColor.ToArgb() &&& 0xFFFFFF
             flashTabColor = appearance.tabFlashTabColor.ToArgb() &&& 0xFFFFFF
-            inactiveBorderColor = appearance.tabInactiveBorderColor.ToArgb() &&& 0xFFFFFF
+            normalBorderColor = appearance.tabNormalBorderColor.ToArgb() &&& 0xFFFFFF
             selectedBorderColor = appearance.tabSelectedBorderColor.ToArgb() &&& 0xFFFFFF
             mouseOverBorderColor = appearance.tabMouseOverBorderColor.ToArgb() &&& 0xFFFFFF
             activeBorderColor = appearance.tabActiveBorderColor.ToArgb() &&& 0xFFFFFF
             flashBorderColor = appearance.tabFlashBorderColor.ToArgb() &&& 0xFFFFFF
-            addTabButtonInactiveTabColor = appearance.addTabButtonInactiveTabColor.ToArgb() &&& 0xFFFFFF
-            addTabButtonInactiveTextColor = appearance.addTabButtonInactiveTextColor.ToArgb() &&& 0xFFFFFF
-            addTabButtonInactiveBorderColor = appearance.addTabButtonInactiveBorderColor.ToArgb() &&& 0xFFFFFF
+            addTabButtonNormalTabColor = appearance.addTabButtonNormalTabColor.ToArgb() &&& 0xFFFFFF
+            addTabButtonNormalTextColor = appearance.addTabButtonNormalTextColor.ToArgb() &&& 0xFFFFFF
+            addTabButtonNormalBorderColor = appearance.addTabButtonNormalBorderColor.ToArgb() &&& 0xFFFFFF
             addTabButtonMouseOverTabColor = appearance.addTabButtonMouseOverTabColor.ToArgb() &&& 0xFFFFFF
             addTabButtonMouseOverTextColor = appearance.addTabButtonMouseOverTextColor.ToArgb() &&& 0xFFFFFF
             addTabButtonMouseOverBorderColor = appearance.addTabButtonMouseOverBorderColor.ToArgb() &&& 0xFFFFFF
-            closeAllTabsButtonInactiveTabColor = appearance.closeAllTabsButtonInactiveTabColor.ToArgb() &&& 0xFFFFFF
-            closeAllTabsButtonInactiveTextColor = appearance.closeAllTabsButtonInactiveTextColor.ToArgb() &&& 0xFFFFFF
-            closeAllTabsButtonInactiveBorderColor = appearance.closeAllTabsButtonInactiveBorderColor.ToArgb() &&& 0xFFFFFF
+            closeAllTabsButtonNormalTabColor = appearance.closeAllTabsButtonNormalTabColor.ToArgb() &&& 0xFFFFFF
+            closeAllTabsButtonNormalTextColor = appearance.closeAllTabsButtonNormalTextColor.ToArgb() &&& 0xFFFFFF
+            closeAllTabsButtonNormalBorderColor = appearance.closeAllTabsButtonNormalBorderColor.ToArgb() &&& 0xFFFFFF
             closeAllTabsButtonMouseOverTabColor = appearance.closeAllTabsButtonMouseOverTabColor.ToArgb() &&& 0xFFFFFF
             closeAllTabsButtonMouseOverTextColor = appearance.closeAllTabsButtonMouseOverTextColor.ToArgb() &&& 0xFFFFFF
             closeAllTabsButtonMouseOverBorderColor = appearance.closeAllTabsButtonMouseOverBorderColor.ToArgb() &&& 0xFFFFFF
@@ -1392,30 +1394,30 @@ type AppearanceView() as this =
                 tabIndentFlippedRight = currentAppearance.tabIndentFlippedRight
                 tabIndentNormal = currentAppearance.tabIndentNormal
                 tabIndentNormalRight = currentAppearance.tabIndentNormalRight
-                tabInactiveTextColor = presetAppearance.tabInactiveTextColor
+                tabNormalTextColor = presetAppearance.tabNormalTextColor
                 tabSelectedTextColor = presetAppearance.tabSelectedTextColor
                 tabMouseOverTextColor = presetAppearance.tabMouseOverTextColor
                 tabActiveTextColor = presetAppearance.tabActiveTextColor
                 tabFlashTextColor = presetAppearance.tabFlashTextColor
-                tabInactiveTabColor = presetAppearance.tabInactiveTabColor
+                tabNormalTabColor = presetAppearance.tabNormalTabColor
                 tabSelectedTabColor = presetAppearance.tabSelectedTabColor
                 tabMouseOverTabColor = presetAppearance.tabMouseOverTabColor
                 tabActiveTabColor = presetAppearance.tabActiveTabColor
                 tabFlashTabColor = presetAppearance.tabFlashTabColor
-                tabInactiveBorderColor = presetAppearance.tabInactiveBorderColor
+                tabNormalBorderColor = presetAppearance.tabNormalBorderColor
                 tabSelectedBorderColor = presetAppearance.tabSelectedBorderColor
                 tabMouseOverBorderColor = presetAppearance.tabMouseOverBorderColor
                 tabActiveBorderColor = presetAppearance.tabActiveBorderColor
                 tabFlashBorderColor = presetAppearance.tabFlashBorderColor
-                addTabButtonInactiveTabColor = presetAppearance.addTabButtonInactiveTabColor
-                addTabButtonInactiveTextColor = presetAppearance.addTabButtonInactiveTextColor
-                addTabButtonInactiveBorderColor = presetAppearance.addTabButtonInactiveBorderColor
+                addTabButtonNormalTabColor = presetAppearance.addTabButtonNormalTabColor
+                addTabButtonNormalTextColor = presetAppearance.addTabButtonNormalTextColor
+                addTabButtonNormalBorderColor = presetAppearance.addTabButtonNormalBorderColor
                 addTabButtonMouseOverTabColor = presetAppearance.addTabButtonMouseOverTabColor
                 addTabButtonMouseOverTextColor = presetAppearance.addTabButtonMouseOverTextColor
                 addTabButtonMouseOverBorderColor = presetAppearance.addTabButtonMouseOverBorderColor
-                closeAllTabsButtonInactiveTabColor = presetAppearance.closeAllTabsButtonInactiveTabColor
-                closeAllTabsButtonInactiveTextColor = presetAppearance.closeAllTabsButtonInactiveTextColor
-                closeAllTabsButtonInactiveBorderColor = presetAppearance.closeAllTabsButtonInactiveBorderColor
+                closeAllTabsButtonNormalTabColor = presetAppearance.closeAllTabsButtonNormalTabColor
+                closeAllTabsButtonNormalTextColor = presetAppearance.closeAllTabsButtonNormalTextColor
+                closeAllTabsButtonNormalBorderColor = presetAppearance.closeAllTabsButtonNormalBorderColor
                 closeAllTabsButtonMouseOverTabColor = presetAppearance.closeAllTabsButtonMouseOverTabColor
                 closeAllTabsButtonMouseOverTextColor = presetAppearance.closeAllTabsButtonMouseOverTextColor
                 closeAllTabsButtonMouseOverBorderColor = presetAppearance.closeAllTabsButtonMouseOverBorderColor
@@ -1444,30 +1446,30 @@ type AppearanceView() as this =
                 tabIndentFlippedRight = currentAppearance.tabIndentFlippedRight
                 tabIndentNormal = currentAppearance.tabIndentNormal
                 tabIndentNormalRight = currentAppearance.tabIndentNormalRight
-                tabInactiveTextColor = toColor theme.inactiveTextColor
+                tabNormalTextColor = toColor theme.normalTextColor
                 tabSelectedTextColor = toColor theme.selectedTextColor
                 tabMouseOverTextColor = toColor theme.mouseOverTextColor
                 tabActiveTextColor = toColor theme.activeTextColor
                 tabFlashTextColor = toColor theme.flashTextColor
-                tabInactiveTabColor = toColor theme.inactiveTabColor
+                tabNormalTabColor = toColor theme.normalTabColor
                 tabSelectedTabColor = toColor theme.selectedTabColor
                 tabMouseOverTabColor = toColor theme.mouseOverTabColor
                 tabActiveTabColor = toColor theme.activeTabColor
                 tabFlashTabColor = toColor theme.flashTabColor
-                tabInactiveBorderColor = toColor theme.inactiveBorderColor
+                tabNormalBorderColor = toColor theme.normalBorderColor
                 tabSelectedBorderColor = toColor theme.selectedBorderColor
                 tabMouseOverBorderColor = toColor theme.mouseOverBorderColor
                 tabActiveBorderColor = toColor theme.activeBorderColor
                 tabFlashBorderColor = toColor theme.flashBorderColor
-                addTabButtonInactiveTabColor = toColor theme.addTabButtonInactiveTabColor
-                addTabButtonInactiveTextColor = toColor theme.addTabButtonInactiveTextColor
-                addTabButtonInactiveBorderColor = toColor theme.addTabButtonInactiveBorderColor
+                addTabButtonNormalTabColor = toColor theme.addTabButtonNormalTabColor
+                addTabButtonNormalTextColor = toColor theme.addTabButtonNormalTextColor
+                addTabButtonNormalBorderColor = toColor theme.addTabButtonNormalBorderColor
                 addTabButtonMouseOverTabColor = toColor theme.addTabButtonMouseOverTabColor
                 addTabButtonMouseOverTextColor = toColor theme.addTabButtonMouseOverTextColor
                 addTabButtonMouseOverBorderColor = toColor theme.addTabButtonMouseOverBorderColor
-                closeAllTabsButtonInactiveTabColor = toColor theme.closeAllTabsButtonInactiveTabColor
-                closeAllTabsButtonInactiveTextColor = toColor theme.closeAllTabsButtonInactiveTextColor
-                closeAllTabsButtonInactiveBorderColor = toColor theme.closeAllTabsButtonInactiveBorderColor
+                closeAllTabsButtonNormalTabColor = toColor theme.closeAllTabsButtonNormalTabColor
+                closeAllTabsButtonNormalTextColor = toColor theme.closeAllTabsButtonNormalTextColor
+                closeAllTabsButtonNormalBorderColor = toColor theme.closeAllTabsButtonNormalBorderColor
                 closeAllTabsButtonMouseOverTabColor = toColor theme.closeAllTabsButtonMouseOverTabColor
                 closeAllTabsButtonMouseOverTextColor = toColor theme.closeAllTabsButtonMouseOverTextColor
                 closeAllTabsButtonMouseOverBorderColor = toColor theme.closeAllTabsButtonMouseOverBorderColor
@@ -1593,6 +1595,7 @@ type AppearanceView() as this =
 
     // Shared parser for clipboard themes; missing button colors follow the imported tab palette.
     let themeFromJsonObject (jObj: JObject) (savedColors: ColorThemeData option) =
+        let jObj = normalizeColorNames jObj
         // If ThemeName is missing or empty, treat as "Custom"
         let themeName =
             match jObj.getString("ThemeName") with
@@ -1610,30 +1613,30 @@ type AppearanceView() as this =
         // Get base colors (current Custom colors or zeros)
         let baseColors = savedColors |> Option.defaultValue {
             name = ""
-            inactiveTextColor = 0
+            normalTextColor = 0
             selectedTextColor = 0
             mouseOverTextColor = 0
             activeTextColor = 0
             flashTextColor = 0
-            inactiveTabColor = 0
+            normalTabColor = 0
             selectedTabColor = 0
             mouseOverTabColor = 0
             activeTabColor = 0
             flashTabColor = 0
-            inactiveBorderColor = 0
+            normalBorderColor = 0
             selectedBorderColor = 0
             mouseOverBorderColor = 0
             activeBorderColor = 0
             flashBorderColor = 0
-            addTabButtonInactiveTabColor = 0
-            addTabButtonInactiveTextColor = 0
-            addTabButtonInactiveBorderColor = 0
+            addTabButtonNormalTabColor = 0
+            addTabButtonNormalTextColor = 0
+            addTabButtonNormalBorderColor = 0
             addTabButtonMouseOverTabColor = 0
             addTabButtonMouseOverTextColor = 0
             addTabButtonMouseOverBorderColor = 0
-            closeAllTabsButtonInactiveTabColor = 0
-            closeAllTabsButtonInactiveTextColor = 0
-            closeAllTabsButtonInactiveBorderColor = 0
+            closeAllTabsButtonNormalTabColor = 0
+            closeAllTabsButtonNormalTextColor = 0
+            closeAllTabsButtonNormalBorderColor = 0
             closeAllTabsButtonMouseOverTabColor = 0
             closeAllTabsButtonMouseOverTextColor = 0
             closeAllTabsButtonMouseOverBorderColor = 0
@@ -1641,30 +1644,30 @@ type AppearanceView() as this =
 
         let newTheme = {
             name = themeName
-            inactiveTextColor = parseColor "InactiveTextColor" baseColors.inactiveTextColor
+            normalTextColor = parseColor "NormalTextColor" baseColors.normalTextColor
             selectedTextColor = parseColor "SelectedTextColor" baseColors.selectedTextColor
             mouseOverTextColor = parseColor "MouseOverTextColor" baseColors.mouseOverTextColor
             activeTextColor = parseColor "ActiveTextColor" baseColors.activeTextColor
             flashTextColor = parseColor "FlashTextColor" baseColors.flashTextColor
-            inactiveTabColor = parseColor "InactiveTabColor" baseColors.inactiveTabColor
+            normalTabColor = parseColor "NormalTabColor" baseColors.normalTabColor
             selectedTabColor = parseColor "SelectedTabColor" baseColors.selectedTabColor
             mouseOverTabColor = parseColor "MouseOverTabColor" baseColors.mouseOverTabColor
             activeTabColor = parseColor "ActiveTabColor" baseColors.activeTabColor
             flashTabColor = parseColor "FlashTabColor" baseColors.flashTabColor
-            inactiveBorderColor = parseColor "InactiveBorderColor" baseColors.inactiveBorderColor
+            normalBorderColor = parseColor "NormalBorderColor" baseColors.normalBorderColor
             selectedBorderColor = parseColor "SelectedBorderColor" baseColors.selectedBorderColor
             mouseOverBorderColor = parseColor "MouseOverBorderColor" baseColors.mouseOverBorderColor
             activeBorderColor = parseColor "ActiveBorderColor" baseColors.activeBorderColor
             flashBorderColor = parseColor "FlashBorderColor" baseColors.flashBorderColor
-            addTabButtonInactiveTabColor = parseColor "AddTabButtonInactiveTabColor" (parseColor "InactiveTabColor" baseColors.inactiveTabColor)
-            addTabButtonInactiveTextColor = parseColor "AddTabButtonInactiveTextColor" (parseColor "InactiveTextColor" baseColors.inactiveTextColor)
-            addTabButtonInactiveBorderColor = parseColor "AddTabButtonInactiveBorderColor" (parseColor "InactiveBorderColor" baseColors.inactiveBorderColor)
+            addTabButtonNormalTabColor = parseColor "AddTabButtonNormalTabColor" (parseColor "NormalTabColor" baseColors.normalTabColor)
+            addTabButtonNormalTextColor = parseColor "AddTabButtonNormalTextColor" (parseColor "NormalTextColor" baseColors.normalTextColor)
+            addTabButtonNormalBorderColor = parseColor "AddTabButtonNormalBorderColor" (parseColor "NormalBorderColor" baseColors.normalBorderColor)
             addTabButtonMouseOverTabColor = parseColor "AddTabButtonMouseOverTabColor" (parseColor "MouseOverTabColor" baseColors.mouseOverTabColor)
             addTabButtonMouseOverTextColor = parseColor "AddTabButtonMouseOverTextColor" (parseColor "MouseOverTextColor" baseColors.mouseOverTextColor)
             addTabButtonMouseOverBorderColor = parseColor "AddTabButtonMouseOverBorderColor" (parseColor "MouseOverBorderColor" baseColors.mouseOverBorderColor)
-            closeAllTabsButtonInactiveTabColor = parseColor "CloseAllTabsButtonInactiveTabColor" (parseColor "InactiveTabColor" baseColors.inactiveTabColor)
-            closeAllTabsButtonInactiveTextColor = parseColor "CloseAllTabsButtonInactiveTextColor" (parseColor "InactiveTextColor" baseColors.inactiveTextColor)
-            closeAllTabsButtonInactiveBorderColor = parseColor "CloseAllTabsButtonInactiveBorderColor" (parseColor "InactiveBorderColor" baseColors.inactiveBorderColor)
+            closeAllTabsButtonNormalTabColor = parseColor "CloseAllTabsButtonNormalTabColor" (parseColor "NormalTabColor" baseColors.normalTabColor)
+            closeAllTabsButtonNormalTextColor = parseColor "CloseAllTabsButtonNormalTextColor" (parseColor "NormalTextColor" baseColors.normalTextColor)
+            closeAllTabsButtonNormalBorderColor = parseColor "CloseAllTabsButtonNormalBorderColor" (parseColor "NormalBorderColor" baseColors.normalBorderColor)
             closeAllTabsButtonMouseOverTabColor = parseColor "CloseAllTabsButtonMouseOverTabColor" (parseColor "MouseOverTabColor" baseColors.mouseOverTabColor)
             closeAllTabsButtonMouseOverTextColor = parseColor "CloseAllTabsButtonMouseOverTextColor" (parseColor "MouseOverTextColor" baseColors.mouseOverTextColor)
             closeAllTabsButtonMouseOverBorderColor = parseColor "CloseAllTabsButtonMouseOverBorderColor" (parseColor "MouseOverBorderColor" baseColors.mouseOverBorderColor)
@@ -2301,30 +2304,30 @@ type AppearanceView() as this =
             tabIndentFlippedRight = unbox(getValue "tabIndentFlippedRight")
             tabIndentNormal = unbox(getValue "tabIndentNormal")
             tabIndentNormalRight = unbox(getValue "tabIndentNormalRight")
-            tabInactiveTextColor = unbox(getValue "tabInactiveTextColor")
+            tabNormalTextColor = unbox(getValue "tabNormalTextColor")
             tabSelectedTextColor = unbox(getValue "tabSelectedTextColor")
             tabMouseOverTextColor = unbox(getValue "tabMouseOverTextColor")
             tabActiveTextColor = unbox(getValue "tabActiveTextColor")
             tabFlashTextColor = unbox(getValue "tabFlashTextColor")
-            tabInactiveTabColor = unbox(getValue "tabInactiveTabColor")
+            tabNormalTabColor = unbox(getValue "tabNormalTabColor")
             tabSelectedTabColor = unbox(getValue "tabSelectedTabColor")
             tabMouseOverTabColor = unbox(getValue "tabMouseOverTabColor")
             tabActiveTabColor = unbox(getValue "tabActiveTabColor")
             tabFlashTabColor = unbox(getValue "tabFlashTabColor")
-            tabInactiveBorderColor = unbox(getValue "tabInactiveBorderColor")
+            tabNormalBorderColor = unbox(getValue "tabNormalBorderColor")
             tabSelectedBorderColor = unbox(getValue "tabSelectedBorderColor")
             tabMouseOverBorderColor = unbox(getValue "tabMouseOverBorderColor")
             tabActiveBorderColor = unbox(getValue "tabActiveBorderColor")
             tabFlashBorderColor = unbox(getValue "tabFlashBorderColor")
-            addTabButtonInactiveTabColor = unbox(getValue "addTabButtonInactiveTabColor")
-            addTabButtonInactiveTextColor = unbox(getValue "addTabButtonInactiveTextColor")
-            addTabButtonInactiveBorderColor = unbox(getValue "addTabButtonInactiveBorderColor")
+            addTabButtonNormalTabColor = unbox(getValue "addTabButtonNormalTabColor")
+            addTabButtonNormalTextColor = unbox(getValue "addTabButtonNormalTextColor")
+            addTabButtonNormalBorderColor = unbox(getValue "addTabButtonNormalBorderColor")
             addTabButtonMouseOverTabColor = unbox(getValue "addTabButtonMouseOverTabColor")
             addTabButtonMouseOverTextColor = unbox(getValue "addTabButtonMouseOverTextColor")
             addTabButtonMouseOverBorderColor = unbox(getValue "addTabButtonMouseOverBorderColor")
-            closeAllTabsButtonInactiveTabColor = unbox(getValue "closeAllTabsButtonInactiveTabColor")
-            closeAllTabsButtonInactiveTextColor = unbox(getValue "closeAllTabsButtonInactiveTextColor")
-            closeAllTabsButtonInactiveBorderColor = unbox(getValue "closeAllTabsButtonInactiveBorderColor")
+            closeAllTabsButtonNormalTabColor = unbox(getValue "closeAllTabsButtonNormalTabColor")
+            closeAllTabsButtonNormalTextColor = unbox(getValue "closeAllTabsButtonNormalTextColor")
+            closeAllTabsButtonNormalBorderColor = unbox(getValue "closeAllTabsButtonNormalBorderColor")
             closeAllTabsButtonMouseOverTabColor = unbox(getValue "closeAllTabsButtonMouseOverTabColor")
             closeAllTabsButtonMouseOverTextColor = unbox(getValue "closeAllTabsButtonMouseOverTextColor")
             closeAllTabsButtonMouseOverBorderColor = unbox(getValue "closeAllTabsButtonMouseOverBorderColor")

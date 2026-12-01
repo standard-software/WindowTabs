@@ -123,7 +123,7 @@ module Localization_English =
         ("TabColor", "Background Color")
         ("TextColor", "Text Color")
         ("BorderColor", "Border Color")
-        ("Inactive", "Inactive")
+        ("Normal", "Normal")
         ("Selected", "Selected")
         ("MouseOver", "Mouse Over")
         ("Active", "Active")

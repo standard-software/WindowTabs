@@ -2,7 +2,7 @@ namespace Bemo
 open System.Drawing
 
 // Ordered RGB palettes. Triples are background, text, border; tab states are
-// inactive, selected, hover, active, flash, followed by add and close buttons.
+// normal, selected, hover, active, flash, followed by add and close buttons.
 // Near-black backgrounds (relative luminance <= 0.06) have border contrast >= 1.5.
 module TabColorThemes =
     type Palette = { name: string; dark: bool; tabs: int list; buttons: int list }
@@ -99,12 +99,12 @@ module TabColorThemes =
 
     let names = palettes |> List.map (fun p -> p.name)
     let tabKeys =
-        [for state in ["Inactive"; "Selected"; "MouseOver"; "Active"; "Flash"] do
+        [for state in ["Normal"; "Selected"; "MouseOver"; "Active"; "Flash"] do
             for kind in ["TabColor"; "TextColor"; "BorderColor"] do
                 yield "tab" + state + kind]
     let buttonKeys =
         [for prefix in ["addTabButton"; "closeAllTabsButton"] do
-            for state in ["Inactive"; "MouseOver"] do
+            for state in ["Normal"; "MouseOver"] do
                 for kind in ["TabColor"; "TextColor"; "BorderColor"] do
                     yield prefix + state + kind]
 
@@ -120,9 +120,9 @@ module TabColorThemes =
         let buttons = List.toArray palette.buttons
         let color value = Color.FromArgb(255, Color.FromArgb(value))
         { appearance with
-            tabInactiveTabColor = color tabs.[0]
-            tabInactiveTextColor = color tabs.[1]
-            tabInactiveBorderColor = color tabs.[2]
+            tabNormalTabColor = color tabs.[0]
+            tabNormalTextColor = color tabs.[1]
+            tabNormalBorderColor = color tabs.[2]
             tabSelectedTabColor = color tabs.[3]
             tabSelectedTextColor = color tabs.[4]
             tabSelectedBorderColor = color tabs.[5]
@@ -135,15 +135,15 @@ module TabColorThemes =
             tabFlashTabColor = color tabs.[12]
             tabFlashTextColor = color tabs.[13]
             tabFlashBorderColor = color tabs.[14]
-            addTabButtonInactiveTabColor = color buttons.[0]
-            addTabButtonInactiveTextColor = color buttons.[1]
-            addTabButtonInactiveBorderColor = color buttons.[2]
+            addTabButtonNormalTabColor = color buttons.[0]
+            addTabButtonNormalTextColor = color buttons.[1]
+            addTabButtonNormalBorderColor = color buttons.[2]
             addTabButtonMouseOverTabColor = color buttons.[3]
             addTabButtonMouseOverTextColor = color buttons.[4]
             addTabButtonMouseOverBorderColor = color buttons.[5]
-            closeAllTabsButtonInactiveTabColor = color buttons.[6]
-            closeAllTabsButtonInactiveTextColor = color buttons.[7]
-            closeAllTabsButtonInactiveBorderColor = color buttons.[8]
+            closeAllTabsButtonNormalTabColor = color buttons.[6]
+            closeAllTabsButtonNormalTextColor = color buttons.[7]
+            closeAllTabsButtonNormalBorderColor = color buttons.[8]
             closeAllTabsButtonMouseOverTabColor = color buttons.[9]
             closeAllTabsButtonMouseOverTextColor = color buttons.[10]
             closeAllTabsButtonMouseOverBorderColor = color buttons.[11]
@@ -158,7 +158,7 @@ module TabColorThemes =
             | Some palette -> palette.buttons
             | None ->
                 [for _ in 1..2 do
-                    for state in ["Inactive"; "MouseOver"] do
+                    for state in ["Normal"; "MouseOver"] do
                         for kind in ["TabColor"; "TextColor"; "BorderColor"] do
                             yield readTabColor ("tab" + state + kind)]
         List.zip buttonKeys buttons
