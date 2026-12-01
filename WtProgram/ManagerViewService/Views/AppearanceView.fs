@@ -1203,7 +1203,7 @@ type AppearanceView() as this =
         combo.IntegralHeight <- false
         // Keep the popup bounded; additional themes remain scrollable.
         combo.DropDown.Add(fun _ ->
-            let rows = min 10 combo.Items.Count
+            let rows = min 14 combo.Items.Count
             combo.DropDownHeight <-
                 ([0 .. rows - 1] |> List.sumBy combo.GetItemHeight) + SettingsDpi.px 4)
         combo
