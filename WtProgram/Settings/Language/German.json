@@ -98,6 +98,8 @@
   "EditThemePrompt": "Neuen Designnamen eingeben:",
   "DeleteThemeHint": "Namen löschen und OK drücken, um dieses Design zu entfernen.",
 
+  "AddTabButtonColorHeader": "Schaltfläche zum Hinzufügen von Tabs",
+  "CloseAllTabsButtonColorHeader": "Schaltfläche zum Schließen aller Tabs",
   "TabColorHeader": "Tab-Farbe",
   "TabColor": "Hintergrundfarbe",
   "TextColor": "Textfarbe",

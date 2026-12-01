@@ -98,6 +98,8 @@
   "EditThemePrompt": "Wprowadź nową nazwę motywu:",
   "DeleteThemeHint": "Wyczyść nazwę i naciśnij OK, aby usunąć ten motyw.",
 
+  "AddTabButtonColorHeader": "Przycisk dodawania karty",
+  "CloseAllTabsButtonColorHeader": "Przycisk zamykania wszystkich kart",
   "TabColorHeader": "Kolor karty",
   "TabColor": "Kolor tła",
   "TextColor": "Kolor tekstu",

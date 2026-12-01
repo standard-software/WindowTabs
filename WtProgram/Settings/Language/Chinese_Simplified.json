@@ -98,6 +98,8 @@
   "EditThemePrompt": "请输入新的主题名称:",
   "DeleteThemeHint": "清空名称并按确定可删除此主题。",
 
+  "AddTabButtonColorHeader": "添加标签页按钮",
+  "CloseAllTabsButtonColorHeader": "关闭所有标签页按钮",
   "TabColorHeader": "标签页颜色",
   "TabColor": "背景色",
   "TextColor": "文字颜色",

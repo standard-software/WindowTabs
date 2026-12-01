@@ -470,6 +470,18 @@ type Settings(isStandAlone) as this =
             tabIndentFlippedRight = 150
             tabIndentNormal = 10
             tabIndentNormalRight = 10
+            addTabButtonInactiveTabColor = inactiveTab
+            addTabButtonInactiveTextColor = Color.FromRGB(0x000000)
+            addTabButtonInactiveBorderColor = Color.FromRGB(0x3A70B1)
+            addTabButtonMouseOverTabColor = mouseOverTab
+            addTabButtonMouseOverTextColor = Color.FromRGB(0x000000)
+            addTabButtonMouseOverBorderColor = Color.FromRGB(0x3A70B1)
+            closeAllTabsButtonInactiveTabColor = inactiveTab
+            closeAllTabsButtonInactiveTextColor = Color.FromRGB(0x000000)
+            closeAllTabsButtonInactiveBorderColor = Color.FromRGB(0x3A70B1)
+            closeAllTabsButtonMouseOverTabColor = mouseOverTab
+            closeAllTabsButtonMouseOverTextColor = Color.FromRGB(0x000000)
+            closeAllTabsButtonMouseOverBorderColor = Color.FromRGB(0x3A70B1)
             tabInactiveTextColor = Color.FromRGB(0x000000)
             tabSelectedTextColor = Color.FromRGB(0x000000)
             tabMouseOverTextColor = Color.FromRGB(0x000000)
@@ -502,6 +514,18 @@ type Settings(isStandAlone) as this =
             tabIndentFlippedRight = -1
             tabIndentNormal = -1
             tabIndentNormalRight = -1
+            addTabButtonInactiveTabColor = inactiveTab
+            addTabButtonInactiveTextColor = Color.FromRGB(0xFFFFFF)
+            addTabButtonInactiveBorderColor = Color.FromRGB(0x333333)
+            addTabButtonMouseOverTabColor = mouseOverTab
+            addTabButtonMouseOverTextColor = Color.FromRGB(0xFFFFFF)
+            addTabButtonMouseOverBorderColor = Color.FromRGB(0x333333)
+            closeAllTabsButtonInactiveTabColor = inactiveTab
+            closeAllTabsButtonInactiveTextColor = Color.FromRGB(0xFFFFFF)
+            closeAllTabsButtonInactiveBorderColor = Color.FromRGB(0x333333)
+            closeAllTabsButtonMouseOverTabColor = mouseOverTab
+            closeAllTabsButtonMouseOverTextColor = Color.FromRGB(0xFFFFFF)
+            closeAllTabsButtonMouseOverBorderColor = Color.FromRGB(0x333333)
             tabInactiveTextColor = Color.FromRGB(0xFFFFFF)
             tabSelectedTextColor = Color.FromRGB(0xFFFFFF)
             tabMouseOverTextColor = Color.FromRGB(0xFFFFFF)
@@ -534,6 +558,18 @@ type Settings(isStandAlone) as this =
             tabIndentFlippedRight = -1
             tabIndentNormal = -1
             tabIndentNormalRight = -1
+            addTabButtonInactiveTabColor = inactiveTab
+            addTabButtonInactiveTextColor = Color.FromRGB(0xE0E0E0)
+            addTabButtonInactiveBorderColor = Color.FromRGB(0x374151)
+            addTabButtonMouseOverTabColor = mouseOverTab
+            addTabButtonMouseOverTextColor = Color.FromRGB(0xE0E0E0)
+            addTabButtonMouseOverBorderColor = Color.FromRGB(0x374151)
+            closeAllTabsButtonInactiveTabColor = inactiveTab
+            closeAllTabsButtonInactiveTextColor = Color.FromRGB(0xE0E0E0)
+            closeAllTabsButtonInactiveBorderColor = Color.FromRGB(0x374151)
+            closeAllTabsButtonMouseOverTabColor = mouseOverTab
+            closeAllTabsButtonMouseOverTextColor = Color.FromRGB(0xE0E0E0)
+            closeAllTabsButtonMouseOverBorderColor = Color.FromRGB(0x374151)
             tabInactiveTextColor = Color.FromRGB(0xE0E0E0)
             tabSelectedTextColor = Color.FromRGB(0xE0E0E0)
             tabMouseOverTextColor = Color.FromRGB(0xE0E0E0)
@@ -566,6 +602,18 @@ type Settings(isStandAlone) as this =
             tabIndentFlippedRight = -1
             tabIndentNormal = -1
             tabIndentNormalRight = -1
+            addTabButtonInactiveTabColor = inactiveTab
+            addTabButtonInactiveTextColor = Color.FromRGB(0x000000)
+            addTabButtonInactiveBorderColor = Color.FromRGB(0x252525)
+            addTabButtonMouseOverTabColor = mouseOverTab
+            addTabButtonMouseOverTextColor = Color.FromRGB(0x000000)
+            addTabButtonMouseOverBorderColor = Color.FromRGB(0x252525)
+            closeAllTabsButtonInactiveTabColor = inactiveTab
+            closeAllTabsButtonInactiveTextColor = Color.FromRGB(0x000000)
+            closeAllTabsButtonInactiveBorderColor = Color.FromRGB(0x252525)
+            closeAllTabsButtonMouseOverTabColor = mouseOverTab
+            closeAllTabsButtonMouseOverTextColor = Color.FromRGB(0x000000)
+            closeAllTabsButtonMouseOverBorderColor = Color.FromRGB(0x252525)
             tabInactiveTextColor = Color.FromRGB(0x000000)
             tabSelectedTextColor = Color.FromRGB(0x000000)
             tabMouseOverTextColor = Color.FromRGB(0x000000)
@@ -598,6 +646,18 @@ type Settings(isStandAlone) as this =
             tabIndentFlippedRight = -1
             tabIndentNormal = -1
             tabIndentNormalRight = -1
+            addTabButtonInactiveTabColor = inactiveTab
+            addTabButtonInactiveTextColor = Color.FromRGB(0xFFFFFF)
+            addTabButtonInactiveBorderColor = Color.FromRGB(0x787878)
+            addTabButtonMouseOverTabColor = mouseOverTab
+            addTabButtonMouseOverTextColor = Color.FromRGB(0x111111)
+            addTabButtonMouseOverBorderColor = Color.FromRGB(0xF2F2F2)
+            closeAllTabsButtonInactiveTabColor = inactiveTab
+            closeAllTabsButtonInactiveTextColor = Color.FromRGB(0xFFFFFF)
+            closeAllTabsButtonInactiveBorderColor = Color.FromRGB(0x787878)
+            closeAllTabsButtonMouseOverTabColor = mouseOverTab
+            closeAllTabsButtonMouseOverTextColor = Color.FromRGB(0x111111)
+            closeAllTabsButtonMouseOverBorderColor = Color.FromRGB(0xF2F2F2)
             tabInactiveTextColor = Color.FromRGB(0xFFFFFF)
             tabSelectedTextColor = Color.FromRGB(0xFFFFFF)
             tabMouseOverTextColor = Color.FromRGB(0x111111)
@@ -630,6 +690,18 @@ type Settings(isStandAlone) as this =
             tabIndentFlippedRight = -1
             tabIndentNormal = -1
             tabIndentNormalRight = -1
+            addTabButtonInactiveTabColor = inactiveTab
+            addTabButtonInactiveTextColor = Color.FromRGB(0xFFFFFF)
+            addTabButtonInactiveBorderColor = Color.FromRGB(0x787878)
+            addTabButtonMouseOverTabColor = mouseOverTab
+            addTabButtonMouseOverTextColor = Color.FromRGB(0xFFFFFF)
+            addTabButtonMouseOverBorderColor = Color.FromRGB(0x6B6B6B)
+            closeAllTabsButtonInactiveTabColor = inactiveTab
+            closeAllTabsButtonInactiveTextColor = Color.FromRGB(0xFFFFFF)
+            closeAllTabsButtonInactiveBorderColor = Color.FromRGB(0x787878)
+            closeAllTabsButtonMouseOverTabColor = mouseOverTab
+            closeAllTabsButtonMouseOverTextColor = Color.FromRGB(0xFFFFFF)
+            closeAllTabsButtonMouseOverBorderColor = Color.FromRGB(0x6B6B6B)
             tabInactiveTextColor = Color.FromRGB(0xFFFFFF)
             tabSelectedTextColor = Color.FromRGB(0xFFFFFF)
             tabMouseOverTextColor = Color.FromRGB(0xFFFFFF)
@@ -660,6 +732,18 @@ type Settings(isStandAlone) as this =
             tabIndentFlippedRight = -1
             tabIndentNormal = -1
             tabIndentNormalRight = -1
+            addTabButtonInactiveTabColor = Color.FromRGB(0x0D0D0D)
+            addTabButtonInactiveTextColor = Color.FromRGB(0xFFFFFF)
+            addTabButtonInactiveBorderColor = Color.FromRGB(0x787878)
+            addTabButtonMouseOverTabColor = Color.FromRGB(0xDDDDDD)
+            addTabButtonMouseOverTextColor = Color.FromRGB(0x111111)
+            addTabButtonMouseOverBorderColor = Color.FromRGB(0xF2F2F2)
+            closeAllTabsButtonInactiveTabColor = Color.FromRGB(0x0D0D0D)
+            closeAllTabsButtonInactiveTextColor = Color.FromRGB(0xFFFFFF)
+            closeAllTabsButtonInactiveBorderColor = Color.FromRGB(0x787878)
+            closeAllTabsButtonMouseOverTabColor = Color.FromRGB(0xDDDDDD)
+            closeAllTabsButtonMouseOverTextColor = Color.FromRGB(0x111111)
+            closeAllTabsButtonMouseOverBorderColor = Color.FromRGB(0xF2F2F2)
             tabInactiveTextColor = Color.FromRGB(0xFFFFFF)
             tabSelectedTextColor = Color.FromRGB(0xFFFFFF)
             tabMouseOverTextColor = Color.FromRGB(0x111111)
@@ -690,6 +774,18 @@ type Settings(isStandAlone) as this =
             tabIndentFlippedRight = -1
             tabIndentNormal = -1
             tabIndentNormalRight = -1
+            addTabButtonInactiveTabColor = Color.FromRGB(0x0D0D0D)
+            addTabButtonInactiveTextColor = Color.FromRGB(0xB4B4B4)
+            addTabButtonInactiveBorderColor = Color.FromRGB(0x333333)
+            addTabButtonMouseOverTabColor = Color.FromRGB(0x1E1E1E)
+            addTabButtonMouseOverTextColor = Color.FromRGB(0xFFFFFF)
+            addTabButtonMouseOverBorderColor = Color.FromRGB(0x444444)
+            closeAllTabsButtonInactiveTabColor = Color.FromRGB(0x0D0D0D)
+            closeAllTabsButtonInactiveTextColor = Color.FromRGB(0xB4B4B4)
+            closeAllTabsButtonInactiveBorderColor = Color.FromRGB(0x333333)
+            closeAllTabsButtonMouseOverTabColor = Color.FromRGB(0x1E1E1E)
+            closeAllTabsButtonMouseOverTextColor = Color.FromRGB(0xFFFFFF)
+            closeAllTabsButtonMouseOverBorderColor = Color.FromRGB(0x444444)
             tabInactiveTextColor = Color.FromRGB(0xB4B4B4)
             tabSelectedTextColor = Color.FromRGB(0xFFFFFF)
             tabMouseOverTextColor = Color.FromRGB(0xFFFFFF)
@@ -722,6 +818,18 @@ type Settings(isStandAlone) as this =
             tabIndentFlippedRight = -1
             tabIndentNormal = -1
             tabIndentNormalRight = -1
+            addTabButtonInactiveTabColor = inactiveTab
+            addTabButtonInactiveTextColor = Color.FromRGB(0xFFFFFF)
+            addTabButtonInactiveBorderColor = Color.FromRGB(0xB13A3A)
+            addTabButtonMouseOverTabColor = mouseOverTab
+            addTabButtonMouseOverTextColor = Color.FromRGB(0x111111)
+            addTabButtonMouseOverBorderColor = Color.FromRGB(0xFF6666)
+            closeAllTabsButtonInactiveTabColor = inactiveTab
+            closeAllTabsButtonInactiveTextColor = Color.FromRGB(0xFFFFFF)
+            closeAllTabsButtonInactiveBorderColor = Color.FromRGB(0xB13A3A)
+            closeAllTabsButtonMouseOverTabColor = mouseOverTab
+            closeAllTabsButtonMouseOverTextColor = Color.FromRGB(0x111111)
+            closeAllTabsButtonMouseOverBorderColor = Color.FromRGB(0xFF6666)
             tabInactiveTextColor = Color.FromRGB(0xFFFFFF)
             tabSelectedTextColor = Color.FromRGB(0xFFFFFF)
             tabMouseOverTextColor = Color.FromRGB(0x111111)
@@ -819,7 +927,7 @@ type Settings(isStandAlone) as this =
                                     if isNull (appearanceObject.Property(rightKey)) then
                                         let left = appearanceObject.[leftKey]
                                         if not (isNull left) then appearanceObject.[rightKey] <- left.DeepClone()
-                                appearanceObject.items.fold this.defaultTabAppearance <| fun appearance (key,value) ->
+                                let loaded = appearanceObject.items.fold this.defaultTabAppearance <| fun appearance (key,value) ->
                                     try
                                         let value =
                                             let value = (value :?> JValue).Value
@@ -837,6 +945,24 @@ type Settings(isStandAlone) as this =
                                         Serialize.writeField appearance key value :?> TabAppearanceInfo
                                     with
                                     | _ -> appearance  // Skip invalid field and keep current value
+                                // Old settings drew buttons with the corresponding tab colors.
+                                [
+                                    "addTabButtonInactiveTabColor", "tabInactiveTabColor"
+                                    "addTabButtonInactiveTextColor", "tabInactiveTextColor"
+                                    "addTabButtonInactiveBorderColor", "tabInactiveBorderColor"
+                                    "addTabButtonMouseOverTabColor", "tabMouseOverTabColor"
+                                    "addTabButtonMouseOverTextColor", "tabMouseOverTextColor"
+                                    "addTabButtonMouseOverBorderColor", "tabMouseOverBorderColor"
+                                    "closeAllTabsButtonInactiveTabColor", "tabInactiveTabColor"
+                                    "closeAllTabsButtonInactiveTextColor", "tabInactiveTextColor"
+                                    "closeAllTabsButtonInactiveBorderColor", "tabInactiveBorderColor"
+                                    "closeAllTabsButtonMouseOverTabColor", "tabMouseOverTabColor"
+                                    "closeAllTabsButtonMouseOverTextColor", "tabMouseOverTextColor"
+                                    "closeAllTabsButtonMouseOverBorderColor", "tabMouseOverBorderColor"
+                                ] |> List.fold (fun appearance (key, tabKey) ->
+                                    if isNull (appearanceObject.Property(key)) then
+                                        Serialize.writeField appearance key (Serialize.readField loaded tabKey) :?> TabAppearanceInfo
+                                    else appearance) loaded
                             with
                             | _ -> this.defaultTabAppearance  // Use default appearance if parsing fails
                     }

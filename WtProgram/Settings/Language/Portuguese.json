@@ -98,6 +98,8 @@
   "EditThemePrompt": "Digite um novo nome para o tema:",
   "DeleteThemeHint": "Apague o nome e pressione OK para excluir este tema.",
 
+  "AddTabButtonColorHeader": "Botão de adicionar guia",
+  "CloseAllTabsButtonColorHeader": "Botão Fechar todas as guias",
   "TabColorHeader": "Cor da guia",
   "TabColor": "Cor de fundo",
   "TextColor": "Cor do texto",

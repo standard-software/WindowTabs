@@ -91,6 +91,18 @@ and TabAppearanceInfo = {
     tabIndentFlippedRight : int
     tabIndentNormal : int
     tabIndentNormalRight : int
+    addTabButtonInactiveTabColor : Color
+    addTabButtonInactiveTextColor : Color
+    addTabButtonInactiveBorderColor : Color
+    addTabButtonMouseOverTabColor : Color
+    addTabButtonMouseOverTextColor : Color
+    addTabButtonMouseOverBorderColor : Color
+    closeAllTabsButtonInactiveTabColor : Color
+    closeAllTabsButtonInactiveTextColor : Color
+    closeAllTabsButtonInactiveBorderColor : Color
+    closeAllTabsButtonMouseOverTabColor : Color
+    closeAllTabsButtonMouseOverTextColor : Color
+    closeAllTabsButtonMouseOverBorderColor : Color
     tabInactiveTextColor : Color
     tabSelectedTextColor : Color
     tabMouseOverTextColor : Color

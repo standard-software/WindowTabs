@@ -98,6 +98,8 @@
   "EditThemePrompt": "Enter a new theme name:",
   "DeleteThemeHint": "Clear the name and press OK to delete this theme.",
 
+  "AddTabButtonColorHeader": "Add-tab button",
+  "CloseAllTabsButtonColorHeader": "Close-all-tabs button",
   "TabColorHeader": "Tab Color",
   "TabColor": "Background Color",
   "TextColor": "Text Color",

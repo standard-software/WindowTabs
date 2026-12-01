@@ -98,6 +98,8 @@
   "EditThemePrompt": "Masukkan nama tema baru:",
   "DeleteThemeHint": "Kosongkan nama lalu tekan OK untuk menghapus tema ini.",
 
+  "AddTabButtonColorHeader": "Tombol tambah tab",
+  "CloseAllTabsButtonColorHeader": "Tombol tutup semua tab",
   "TabColorHeader": "Warna Tab",
   "TabColor": "Warna Latar",
   "TextColor": "Warna Teks",

@@ -98,6 +98,8 @@
   "EditThemePrompt": "새 테마 이름을 입력하세요:",
   "DeleteThemeHint": "이름을 지우고 OK를 누르면 이 테마가 삭제됩니다.",
 
+  "AddTabButtonColorHeader": "탭 추가 버튼",
+  "CloseAllTabsButtonColorHeader": "모든 탭 닫기 버튼",
   "TabColorHeader": "탭 색",
   "TabColor": "배경색",
   "TextColor": "텍스트 색",

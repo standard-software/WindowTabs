@@ -98,6 +98,8 @@
   "EditThemePrompt": "Yeni bir tema adı girin:",
   "DeleteThemeHint": "Bu temayı silmek için adı temizleyin ve Tamam'a basın.",
 
+  "AddTabButtonColorHeader": "Sekme ekle düğmesi",
+  "CloseAllTabsButtonColorHeader": "Tüm sekmeleri kapat düğmesi",
   "TabColorHeader": "Sekme Rengi",
   "TabColor": "Arka Plan Rengi",
   "TextColor": "Metin Rengi",

@@ -98,6 +98,8 @@
   "EditThemePrompt": "Entrez un nouveau nom de thème :",
   "DeleteThemeHint": "Effacez le nom et appuyez sur OK pour supprimer ce thème.",
 
+  "AddTabButtonColorHeader": "Bouton d’ajout d’onglet",
+  "CloseAllTabsButtonColorHeader": "Bouton de fermeture de tous les onglets",
   "TabColorHeader": "Couleur des onglets",
   "TabColor": "Couleur de fond",
   "TextColor": "Couleur du texte",

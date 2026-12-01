@@ -98,6 +98,8 @@
   "EditThemePrompt": "新しいテーマ名を入力してや:",
   "DeleteThemeHint": "空欄にしてOKを押したらテーマ削除できるで。",
 
+  "AddTabButtonColorHeader": "タブ追加ボタン",
+  "CloseAllTabsButtonColorHeader": "すべてのタブを閉じるボタン",
   "TabColorHeader": "タブの色やで",
   "TabColor": "背景色",
   "TextColor": "文字色",

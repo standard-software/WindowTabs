@@ -98,6 +98,8 @@
   "EditThemePrompt": "Escriba un nuevo nombre para el tema:",
   "DeleteThemeHint": "Borre el nombre y presione OK para eliminar este tema.",
 
+  "AddTabButtonColorHeader": "Botón Añadir pestaña",
+  "CloseAllTabsButtonColorHeader": "Botón Cerrar todas las pestañas",
   "TabColorHeader": "Color de pestaña",
   "TabColor": "Color de fondo",
   "TextColor": "Color del texto",

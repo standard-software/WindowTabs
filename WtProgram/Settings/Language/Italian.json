@@ -98,6 +98,8 @@
   "EditThemePrompt": "Inserisci un nuovo nome per il tema:",
   "DeleteThemeHint": "Cancella il nome e premi OK per eliminare questo tema.",
 
+  "AddTabButtonColorHeader": "Pulsante Aggiungi scheda",
+  "CloseAllTabsButtonColorHeader": "Pulsante Chiudi tutte le schede",
   "TabColorHeader": "Colore scheda",
   "TabColor": "Colore sfondo",
   "TextColor": "Colore testo",

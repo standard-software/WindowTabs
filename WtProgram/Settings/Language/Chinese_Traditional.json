@@ -98,6 +98,8 @@
   "EditThemePrompt": "請輸入新的主題名稱:",
   "DeleteThemeHint": "清空名稱並按確定可刪除此主題。",
 
+  "AddTabButtonColorHeader": "新增分頁按鈕",
+  "CloseAllTabsButtonColorHeader": "關閉所有分頁按鈕",
   "TabColorHeader": "分頁顏色",
   "TabColor": "背景色",
   "TextColor": "文字顏色",

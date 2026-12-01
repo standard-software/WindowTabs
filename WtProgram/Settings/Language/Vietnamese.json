@@ -98,6 +98,8 @@
   "EditThemePrompt": "Nhập tên chủ đề mới:",
   "DeleteThemeHint": "Xóa trống tên và nhấn OK để xóa chủ đề này.",
 
+  "AddTabButtonColorHeader": "Nút thêm thẻ",
+  "CloseAllTabsButtonColorHeader": "Nút đóng tất cả thẻ",
   "TabColorHeader": "Màu thẻ",
   "TabColor": "Màu nền",
   "TextColor": "Màu chữ",

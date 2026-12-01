@@ -1423,9 +1423,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let state = g.Save()
         try
             g.SmoothingMode <- SmoothingMode.None
-            use fill = new SolidBrush(if hover then a.tabMouseOverTabColor else a.tabInactiveTabColor)
-            use border = new Pen((if hover then a.tabMouseOverBorderColor else a.tabInactiveBorderColor), 1.0f)
-            use plus = new Pen((if hover then a.tabMouseOverTextColor else a.tabInactiveTextColor), Dpi.pxf scale 1.7f)
+            use fill = new SolidBrush(if cross then (if hover then a.closeAllTabsButtonMouseOverTabColor else a.closeAllTabsButtonInactiveTabColor) else (if hover then a.addTabButtonMouseOverTabColor else a.addTabButtonInactiveTabColor))
+            use border = new Pen((if cross then (if hover then a.closeAllTabsButtonMouseOverBorderColor else a.closeAllTabsButtonInactiveBorderColor) else (if hover then a.addTabButtonMouseOverBorderColor else a.addTabButtonInactiveBorderColor)), 1.0f)
+            use plus = new Pen((if cross then (if hover then a.closeAllTabsButtonMouseOverTextColor else a.closeAllTabsButtonInactiveTextColor) else (if hover then a.addTabButtonMouseOverTextColor else a.addTabButtonInactiveTextColor)), Dpi.pxf scale 1.7f)
             g.FillRectangle(fill, r)
             g.DrawRectangle(border, r.X, r.Y, r.Width - 1, r.Height - 1)
             let cx = float32 r.X + float32 (r.Width - 1) / 2.0f
