@@ -93,4 +93,9 @@ for x in [-500; -200; 100] do
     for y in [-300; -100; 200] do
         let x, y, w, h = TabEdgeLayout.fitPopup (-400, -200, 600, 400) (x, y, 120, 80)
         check true (x >= -400 && y >= -200 && x + w <= 200 && y + h <= 200)
+// Tooltip targets depend on sliding and dragging, not retained capture state.
+for sliding in [false; true] do
+    for dragging in [false; true] do
+        check (not sliding && not dragging)
+            (TabPreviewPolicy.tooltipEligible sliding dragging)
 printfn "TabPreviewPolicy: PASS"

@@ -891,6 +891,11 @@ type TabStripSprite<'id> when 'id : equality = {
             let offset = this.tabOffsetInGroup groupTabs tab
             Pt(int(groupStartX + offset), this.tabYOffset)
 
+    // A delayed hover target may no longer belong to this immutable layout.
+    member this.tryTabLocation tab =
+        if this.adjustedVisualOrder.contains((=) tab) then Some(this.tabLocation tab)
+        else None
+
     member this.tabSize = Sz(int(this.unpinnedTabLength), (this.size.height) - 1)
 
     /// Where the start group ends and the end group starts along the strip

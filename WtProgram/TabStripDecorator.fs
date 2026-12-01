@@ -5473,6 +5473,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     member private this.cleanupEdgeDrag() =
         TabEdges.cleanupDrag [
             (fun () -> this.ts.stopDragScroll(); this.ts.isReceiving <- false)
+            (fun () -> this.ts.tooltipDragging <- false)
             (fun () -> isDraggingCell.value <- false; this.resumeExternalSnapRoom())
             (fun () -> this.ts.transparent <- true)
             (fun () -> this.ts.dragGroup <- [])
@@ -5487,7 +5488,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             let dispatch = if ownDragBlock.IsSome then this.invokeSync else this.invokeAsync
             dispatch <| fun() ->
                 let beginDrag() =
-                    this.ts.hidePreview()
+                    this.ts.tooltipDragging <- true
                     isDraggingCell.value <- true
                     group.repairStripZorder("drag-begin")
                     this.ts.transparent <- false
@@ -5535,7 +5536,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     this.ts.stopDragScroll()
                     this.ts.isReceiving <- false
                     this.dragEndBody()
-                TabEdges.endDrag this.ts.allowedEdges finish this.cleanupEdgeDrag
+                try TabEdges.endDrag this.ts.allowedEdges finish this.cleanupEdgeDrag
+                finally this.ts.tooltipDragging <- false
 
     // The end of a drag, on this group's thread (see dragEnd).
     member private this.dragEndBody() =

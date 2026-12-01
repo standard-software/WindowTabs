@@ -308,6 +308,14 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     let tooltipHideTimer = new Timer(Interval = 200)
     let lastToolTipTab = ref None
     let pendingTooltipTab = ref None
+    let mutable tooltipDragActive = false
+    let dismissTooltip() =
+        tooltipTimer.Stop()
+        pendingTooltipTab := None
+        lastToolTipTab := None
+        shownTooltipTab <- None
+        dismissPreview()
+        tooltipForm.Visible <- false
     // Tooltip metrics are scaled per strip (see this.scale), not from the
     // system DPI as before: on a desktop whose primary monitor is scaled, the
     // old Graphics.FromHwnd(IntPtr.Zero) reading made tooltips on the 100%
@@ -399,9 +407,10 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         tooltipTimer.Tick.Add(fun _ ->
             tooltipTimer.Stop()
             match !pendingTooltipTab with
-            | Some(tab) ->
+            | Some(tab) when this.tooltipEligible ->
                 this.updateTooltipTarget(tab, this.hitForTooltipTab)
                 pendingTooltipTab := None
+            | Some _ -> dismissTooltip()
             | None -> ()
         )
 
@@ -1603,6 +1612,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                     this.setAddTabHover None
             with _ -> ()
 
+    member private this.tooltipEligible =
+        TabPreviewPolicy.tooltipEligible slideCell.value.IsSome tooltipDragActive
+
     // Tooltip hit test: boundary at midpoint of tab overlap area, ignoring z-order
     member private this.hitForTooltipTab : Option<Tab> = maybe {
         let! pt = ptCell.value
@@ -1620,7 +1632,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         this.tabs.contains tab && TabPreviewPolicy.eligible
             (unbox<bool>(Services.settings.getValue "enableTabPreview"))
             (unbox<bool>(Services.settings.getValue "enableHoverActivate"))
-            (capturedCell.value.IsSome || slideCell.value.IsSome) visibleCell.value
+            (capturedCell.value.IsSome || slideCell.value.IsSome || tooltipDragActive) visibleCell.value
         && _os.windowFromHwnd(hwnd).isWindow
 
     member private this.tracePreview(where: string, tab: Tab, tooltipHit: Tab option) =
@@ -1631,7 +1643,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 where (int64 hwnd) (unbox<bool>(Services.settings.getValue "enableTabPreview"))
                 (unbox<bool>(Services.settings.getValue "enableHoverActivate"))
                 (this.isEmpty || this.top = tab) (dimmedTabsCell.value.contains tab)
-                (capturedCell.value.IsSome || slideCell.value.IsSome) visibleCell.value
+                (capturedCell.value.IsSome || slideCell.value.IsSome || tooltipDragActive) visibleCell.value
                 (this.edgeOf tab) (_os.windowFromHwnd(hwnd).isWindow)
                 (tooltipHit = Some tab) preview.Visible)
 #else
@@ -1640,9 +1652,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         ignore tooltipHit
 #endif
 
-    member private this.tabMonitorAnchor(tab: Tab) : Pt option =
+    member private this.tabMonitorAnchor(tab: Tab, at: Pt) : Pt option =
         let edge = this.edgeOf tab
-        let at: Pt = this.tabLocation tab
         this.shownStripRects
         |> List.tryFind (fun (shownEdge, _, _) -> shownEdge = edge)
         |> Option.map (fun (_, origin, _) ->
@@ -1667,9 +1678,12 @@ type TabStrip(monitor:ITabStripMonitor) as this =
            this.previewEligible tab && tooltipHit = Some tab then
             let (Tab hwnd) = tab
             let tabEdge = this.edgeOf tab
-            this.tabMonitorAnchor tab |> Option.iter (fun anchor ->
-                let edge = max 80 (min 1000 (unbox<int>(Services.settings.getValue "tabPreviewSize")))
-                preview.ShowPreview(hwnd, anchor, tabEdge, tooltipForm.Bounds, edge))
+            match this.tryTabLocation tab with
+            | None -> dismissPreview()
+            | Some at ->
+                this.tabMonitorAnchor(tab, at) |> Option.iter (fun anchor ->
+                    let edge = max 80 (min 1000 (unbox<int>(Services.settings.getValue "tabPreviewSize")))
+                    preview.ShowPreview(hwnd, anchor, tabEdge, tooltipForm.Bounds, edge))
             previewWarm <- preview.Visible
 #if DEBUG
             DragTrace.log (fun () -> sprintf "[preview] shown visible=%b bounds=%A" preview.Visible preview.Bounds)
@@ -1716,7 +1730,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         preview.Dismiss()
         shownTooltipTab <- None
         // Timer targets can outlive their tab's membership in this strip.
-        if this.tabs.contains tab then this.showTextTooltip tab
+        if this.tooltipEligible && this.tabs.contains tab then this.showTextTooltip tab
         else
             lastToolTipTab := None
             dismissPreview()
@@ -1728,11 +1742,13 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     member private this.tooltipTarget edge addHit tooltipTab =
         match addHit with
+        | _ when not this.tooltipEligible -> None
         | Some slot -> this.buttonTooltip slot |> Option.map (fun text -> Choice2Of2(edge, slot, text))
         | None -> tooltipTab |> Option.map Choice1Of2
 
     member private this.updateTooltipTarget(target, tooltipHit) =
         match target with
+        | _ when not this.tooltipEligible -> dismissTooltip()
         | Choice1Of2 tab -> this.updateTooltipWithHit(tab, tooltipHit)
         | Choice2Of2(edge, slot, _) ->
             dismissPreview()
@@ -1746,7 +1762,10 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             | _ -> tooltipForm.Visible <- false
 
     member private this.showTextTooltip(tab: Tab) =
-        this.showTooltipText((this.tabInfo tab).text, this.edgeOf tab, this.tabLocation tab, this.tabMonitorAnchor tab)
+        match this.tryTabLocation tab with
+        | Some at when this.tooltipEligible ->
+            this.showTooltipText((this.tabInfo tab).text, this.edgeOf tab, at, this.tabMonitorAnchor(tab, at))
+        | _ -> dismissTooltip()
 
     member private this.showTooltipText(text: string, edge: TabEdges.Edge, tabLoc: Pt, monitorAnchor: Pt option) =
         if text <> "" then
@@ -1863,7 +1882,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let currentHit = this.hitWithAddButton edge pt addHit
             hoverCell.set(currentHit)
             // Update tooltip using overlap-midpoint hit test (ignores tab curves and z-order)
-            let tooltipTab = this.tooltipWithAddButton edge pt addHit
+            let tooltipTab = if this.tooltipEligible then this.tooltipWithAddButton edge pt addHit else None
             this.movePreview tooltipTab
             match this.tooltipTarget edge addHit tooltipTab with
             | Some(tab) ->
@@ -1932,6 +1951,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                             let (Tab target) = hitTab
                             sprintf "dimmed-click strip=%X target=%X button=%A part=%A"
                                 (this.hwnd.ToInt64()) (target.ToInt64()) btn hitPart)
+                    dismissTooltip()
                     capturedCell.set(Some(hitTab, hitPart))
                 | MouseUp ->
                     capturedCell.value.iter <| fun(capturedTab, capturedPart) ->
@@ -2540,8 +2560,6 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     member this.addTab tab = this.addTabSlide tab None
 
-    member this.hidePreview() = dismissPreview()
-
     member this.removeTab tab =
         if previewTab = Some tab then dismissPreview()
         if !pendingTooltipTab = Some(Choice1Of2 tab) || shownTooltipTab = Some tab then
@@ -3148,6 +3166,17 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             else (this.tsOn edge).tabLocation tab
         if start = 0 then at else Pt(at.x + start, at.y)
 
+    member private this.tryTabLocation (tab: Tab) =
+        let edge = this.edgeOf tab
+        let start = this.tabAreaStart edge
+        let at =
+            if this.isAcross edge then
+                this.acrossOf edge
+                |> Option.bind (fun layout -> layout.rowOf tab)
+                |> Option.map (fun (x, y, _) -> Pt(y, x))
+            else (this.tsOn edge).tryTabLocation tab
+        at |> Option.map (fun p -> Pt(p.x + start, p.y))
+
     member this.dragTabLocation (tab:Tab, previewWidth:int) : Pt=
         // MouseDown needs only geometry. Rendering here would send PrintWindow
         // to the application even when the press never becomes a drag.
@@ -3454,8 +3483,14 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member this.slide
         with get() : (Tab * int) option = slideCell.value
         and set(value) =
-            if value.IsSome then dismissPreview()
+            if value.IsSome then dismissTooltip()
             slideCell.set(value)
+
+    member this.tooltipDragging
+        with get() = tooltipDragActive
+        and set(value) =
+            tooltipDragActive <- value
+            if value then dismissTooltip()
 
     member this.dragGroup
         with get() : Tab list = dragGroupCell.value

@@ -1,6 +1,9 @@
 namespace Bemo
 
 module TabPreviewPolicy =
+    let tooltipEligible sliding dragging =
+        not (sliding || dragging)
+
     // The active tab gets a preview too, so every tab behaves alike.
     let eligible enabled hoverActivate dragging visible =
         enabled && not hoverActivate && not dragging && visible
