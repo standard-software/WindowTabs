@@ -151,7 +151,7 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 - すべてのタブを閉じるボタン [x] を表示できます。
 - 左クリック: 確認のあと、すべてのタブを閉じます。
 - 右クリック: グループ全体か辺ごとに、すべてのタブ・選択しているタブ・選択していないタブを、確認なしで閉じます。
-- 表示するかどうかと位置は、辺ごとに設定できます。タブの無い辺にも表示できます。
+- ボタンはグループに 1 つです。表示する辺と位置は、「操作」ページの一覧から選べます。
 
 ### その他のタブ操作
 
@@ -199,6 +199,10 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 
 ![Color settings](README_Image/SettingsColor_Japanese.png)
 
+![Tab color themes](README_Image/SettingsColorThemeList_Japanese.png)
+
+- タブカラーテーマは、タブのプレビューを見ながら一覧から選べます。
+- タブ追加ボタンと、すべてのタブを閉じるボタンの色も設定できます。
 - テーマは編集・保存し、クリップボードで共有できます。
 - 作成したテーマは [WindowTabs GitHub Issues](https://github.com/standard-software/WindowTabs/issues) にもお寄せください。
 

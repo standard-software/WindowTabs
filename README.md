@@ -151,7 +151,7 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 - Show a close-all-tabs button [x].
 - Left-click: close all tabs after a confirmation.
 - Right-click: close all tabs, the selected tabs, or the unselected tabs, for the whole group or for one edge, without a confirmation.
-- Show or hide the button and choose its position for each edge. It can also be shown on an edge that has no tabs.
+- There is one button per group. Choose its edge and position from a list on the Interaction page.
 
 ### More tab commands
 
@@ -199,6 +199,10 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 
 ![Color settings](README_Image/SettingsColor.png)
 
+![Tab color themes](README_Image/SettingsColorThemeList.png)
+
+- Choose a tab color theme from a list that previews its tabs.
+- The add-tab button and the close-all-tabs button have their own colors.
 - Edit and save themes, and share them through the clipboard.
 - You can also submit themes through [WindowTabs GitHub Issues](https://github.com/standard-software/WindowTabs/issues).
 
