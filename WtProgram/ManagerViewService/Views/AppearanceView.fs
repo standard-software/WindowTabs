@@ -1566,15 +1566,17 @@ type AppearanceView() as this =
                 let padding = SettingsDpi.px 4
                 let gap = SettingsField.previewNameGap ()
                 let preferredWidth = themePreviewWidth e.Graphics e.Font
-                let width =
-                    if isEdit then min preferredWidth (max 4 ((e.Bounds.Width - 2 * padding - gap + SettingsDpi.px TabShape.edgeBand) / 2))
-                    else preferredWidth
+                let width = preferredWidth
                 let colors = previewColors themeItems.[e.Index]
-                let previewWidth = if Option.isSome colors then 2 * width - SettingsDpi.px TabShape.edgeBand else 0
                 let measuredNameWidth = measureThemeName e.Graphics e.Font text
                 let nameWidth =
-                    if isEdit then min measuredNameWidth (max 0 (e.Bounds.Width - previewWidth - gap - 2 * padding))
+                    if isEdit then min measuredNameWidth (max 0 (e.Bounds.Width - 2 * padding))
                     else themeNameColumnWidth
+                let availablePreviewWidth = e.Bounds.Width - 2 * padding - nameWidth - gap
+                let previewStates =
+                    if not isEdit || availablePreviewWidth >= 2 * width - SettingsDpi.px TabShape.edgeBand then [false; true]
+                    elif availablePreviewWidth >= width then [false]
+                    else []
                 let previewLeft = e.Bounds.Left + padding + nameWidth + gap
                 match colors with
                 | Some theme ->
@@ -1588,7 +1590,7 @@ type AppearanceView() as this =
                                         tabActiveTextColor = rgb theme.activeTextColor
                                         tabActiveBorderColor = rgb theme.activeBorderColor }
                     let height = max 4 (min (themePreviewHeight e.Font) (e.Bounds.Height - SettingsDpi.px 2))
-                    for active in [false; true] do
+                    for active in previewStates do
                         let info = { bgColor=None; fillColor=None; underlineColor=None; borderColor=None;
                                      text=(if active then "Active" else "Normal"); textFont=e.Font; textBrush=brush; icon=null }
                         let sprite = { TabSprite.id=0; isTop=active; isSelected=false; buttonModes=("none", "none");
