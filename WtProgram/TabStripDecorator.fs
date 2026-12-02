@@ -4420,9 +4420,26 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             Some(targetTabHeaderItem)
             Some(CmiSeparator)
             Some(newLaunchMenu)
+            Some(CmiPopUp({
+                text = Localization.getString("CloseTabMenu")
+                image = None
+                items = List2([
+                    closeTabItem
+                    CmiSeparator
+                    closeLeftTabsItem
+                    closeRightTabsItem
+                    CmiSeparator
+                    closeOtherTabsItem
+                    if showEdgeActions then closeEdgeTabsItem
+                    closeAllTabsItem
+                ])
+                flags = List2()
+            }))
             Some(CmiSeparator)
             ]
-            @ (positionMoveMenuItems |> List.map Some)
+            // The group-wide entries follow: moving the window, then linking.
+            @ (if positionMoveMenuItems.IsEmpty then []
+               else (positionMoveMenuItems |> List.map Some) @ [ Some CmiSeparator ])
             @ [
             Some(moveTabGroupToGroupMenu)
             Some(linkTabsFromGroupMenu)
@@ -4469,22 +4486,6 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                         flags = List2()
                     }))
             )
-            Some(CmiSeparator)
-            Some(CmiPopUp({
-                text = Localization.getString("CloseTabMenu")
-                image = None
-                items = List2([
-                    closeTabItem
-                    CmiSeparator
-                    closeLeftTabsItem
-                    closeRightTabsItem
-                    CmiSeparator
-                    closeOtherTabsItem
-                    if showEdgeActions then closeEdgeTabsItem
-                    closeAllTabsItem
-                ])
-                flags = List2()
-            }))
             Some(CmiSeparator)
             Some(CmiPopUp({
                 // Both of these are about how the window behaves rather than
