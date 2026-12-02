@@ -284,10 +284,10 @@ module Localization_English =
         ("CloseSelectedGroupTabsNoCount", "Close selected tabs")
         ("CloseUnselectedTabsFormat", "Close {0} unselected tabs")
         ("CloseEdgeTabsFormat", "Close all {0} ({1})")
-        ("CloseSelectedEdgeTabsFormat", "Close selected {0} ({1})")
+        ("CloseSelectedEdgeTabsFormat", "Close {1} selected {0}")
         ("CloseSelectedEdgeTabsNoCountFormat", "Close selected {0}")
         ("CloseUnselectedEdgeTabsNoCountFormat", "Close unselected {0}")
-        ("CloseUnselectedEdgeTabsFormat", "Close unselected {0} ({1})")
+        ("CloseUnselectedEdgeTabsFormat", "Close {1} unselected {0}")
         ("CloseAllTabsFormat", "Close all tabs ({0})")
 
         ("WindowBehaviorMenu", "Tab Group Behavior")

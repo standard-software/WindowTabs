@@ -282,10 +282,10 @@
   "CloseUnselectedTabsFormat": "Close {0} unselected tabs",
   "CloseAllTabsFormat": "Close all tabs ({0})",
   "CloseEdgeTabsFormat": "Close all {0} ({1})",
-  "CloseSelectedEdgeTabsFormat": "Close selected {0} ({1})",
+  "CloseSelectedEdgeTabsFormat": "Close {1} selected {0}",
   "CloseSelectedEdgeTabsNoCountFormat": "Close selected {0}",
   "CloseUnselectedEdgeTabsNoCountFormat": "Close unselected {0}",
-  "CloseUnselectedEdgeTabsFormat": "Close unselected {0} ({1})",
+  "CloseUnselectedEdgeTabsFormat": "Close {1} unselected {0}",
 
   "WindowBehaviorMenu": "Tab Group Behavior",
   "LockWindowPositionMenu": "Prevent moving windows and resizing them from the top",

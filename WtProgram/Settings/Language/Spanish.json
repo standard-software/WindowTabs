@@ -282,10 +282,10 @@
   "CloseUnselectedTabsFormat": "Cerrar {0} pestañas no seleccionadas",
   "CloseAllTabsFormat": "Cerrar todas las pestañas ({0})",
   "CloseEdgeTabsFormat": "{0}: cerrar todas las pestañas ({1})",
-  "CloseSelectedEdgeTabsFormat": "Cerrar {0} seleccionadas ({1})",
+  "CloseSelectedEdgeTabsFormat": "Cerrar {1} {0} seleccionadas",
   "CloseSelectedEdgeTabsNoCountFormat": "Cerrar {0} seleccionadas",
   "CloseUnselectedEdgeTabsNoCountFormat": "Cerrar {0} no seleccionadas",
-  "CloseUnselectedEdgeTabsFormat": "Cerrar {0} no seleccionadas ({1})",
+  "CloseUnselectedEdgeTabsFormat": "Cerrar {1} {0} no seleccionadas",
 
   "WindowBehaviorMenu": "Comportamiento del grupo de pestañas",
   "LockWindowPositionMenu": "Impedir mover ventanas y redimensionarlas desde el borde superior",

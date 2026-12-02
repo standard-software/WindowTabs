@@ -37,7 +37,7 @@
   "CloseAllBottomEnd": "下タブ右端",
   "CloseAllButtonConfirm": "クリック時に確認ダイアログを表示するで",
   "CloseAllButtonImmediate": "クリック時に確認ダイアログを表示せえへん",
-  "CloseAllButtonQuestion": "このグループのすべてのタブ（{0} 個）を閉じる？",
+  "CloseAllButtonQuestion": "このグループのすべてのタブ({0}タブ)を閉じる？",
   "Yes": "はい",
   "No": "いいえ",
 
@@ -282,10 +282,10 @@
   "CloseUnselectedTabsFormat": "選んでない{0}タブ閉じるで",
   "CloseAllTabsFormat": "すべてのタブ({0}タブ)閉じるで",
   "CloseEdgeTabsFormat": "{0}のすべてのタブ({1}タブ)閉じるで",
-  "CloseSelectedEdgeTabsFormat": "{0}の選択してるタブ({1}タブ)を閉じるで",
+  "CloseSelectedEdgeTabsFormat": "{0}の選んでる{1}タブ閉じるで",
   "CloseSelectedEdgeTabsNoCountFormat": "{0}の選択してるタブを閉じるで",
   "CloseUnselectedEdgeTabsNoCountFormat": "{0}の選択してへんタブを閉じるで",
-  "CloseUnselectedEdgeTabsFormat": "{0}の選択してへんタブ({1}タブ)を閉じるで",
+  "CloseUnselectedEdgeTabsFormat": "{0}の選んでない{1}タブ閉じるで",
 
   "WindowBehaviorMenu": "タブグループの動き",
   "LockWindowPositionMenu": "ウィンドウの移動や上端のサイズ変更はさせへん",

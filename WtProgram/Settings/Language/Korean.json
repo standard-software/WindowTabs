@@ -282,10 +282,10 @@
   "CloseUnselectedTabsFormat": "선택하지 않은 {0}개 탭 닫기",
   "CloseAllTabsFormat": "모든 탭 닫기 ({0})",
   "CloseEdgeTabsFormat": "{0}의 모든 탭 닫기 ({1})",
-  "CloseSelectedEdgeTabsFormat": "{0} 중 선택한 탭 닫기({1}개)",
+  "CloseSelectedEdgeTabsFormat": "{0} 중 선택한 {1}개 탭 닫기",
   "CloseSelectedEdgeTabsNoCountFormat": "{0} 중 선택한 탭 닫기",
   "CloseUnselectedEdgeTabsNoCountFormat": "{0} 중 선택하지 않은 탭 닫기",
-  "CloseUnselectedEdgeTabsFormat": "{0} 중 선택하지 않은 탭 닫기({1}개)",
+  "CloseUnselectedEdgeTabsFormat": "{0} 중 선택하지 않은 {1}개 탭 닫기",
 
   "WindowBehaviorMenu": "탭 그룹 동작",
   "LockWindowPositionMenu": "창 이동 및 위쪽 가장자리 크기 조절 방지",

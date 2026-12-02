@@ -282,10 +282,10 @@
   "CloseUnselectedTabsFormat": "Seçili olmayan {0} sekmeyi kapat",
   "CloseAllTabsFormat": "Tüm sekmeleri kapat ({0})",
   "CloseEdgeTabsFormat": "{0}: tüm sekmeleri kapat ({1})",
-  "CloseSelectedEdgeTabsFormat": "Seçili {0} kapat ({1})",
+  "CloseSelectedEdgeTabsFormat": "{0}: seçili {1} sekmeyi kapat",
   "CloseSelectedEdgeTabsNoCountFormat": "Seçili {0} kapat",
   "CloseUnselectedEdgeTabsNoCountFormat": "Seçilmemiş {0} kapat",
-  "CloseUnselectedEdgeTabsFormat": "Seçilmemiş {0} kapat ({1})",
+  "CloseUnselectedEdgeTabsFormat": "{0}: seçili olmayan {1} sekmeyi kapat",
 
   "WindowBehaviorMenu": "Sekme grubu davranışı",
   "LockWindowPositionMenu": "Pencerelerin taşınmasını ve üst kenardan boyutlandırılmasını engelle",

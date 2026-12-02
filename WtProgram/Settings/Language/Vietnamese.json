@@ -282,10 +282,10 @@
   "CloseUnselectedTabsFormat": "Đóng {0} thẻ chưa chọn",
   "CloseAllTabsFormat": "Đóng tất cả thẻ ({0})",
   "CloseEdgeTabsFormat": "{0}: đóng tất cả thẻ ({1})",
-  "CloseSelectedEdgeTabsFormat": "Đóng các {0} đã chọn ({1})",
+  "CloseSelectedEdgeTabsFormat": "Đóng {1} {0} đã chọn",
   "CloseSelectedEdgeTabsNoCountFormat": "Đóng các {0} đã chọn",
   "CloseUnselectedEdgeTabsNoCountFormat": "Đóng các {0} chưa chọn",
-  "CloseUnselectedEdgeTabsFormat": "Đóng các {0} chưa chọn ({1})",
+  "CloseUnselectedEdgeTabsFormat": "Đóng {1} {0} chưa chọn",
 
   "WindowBehaviorMenu": "Hành vi nhóm thẻ",
   "LockWindowPositionMenu": "Ngăn di chuyển cửa sổ và thay đổi kích thước từ cạnh trên",

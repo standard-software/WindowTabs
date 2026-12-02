@@ -282,10 +282,10 @@
   "CloseUnselectedTabsFormat": "Fechar {0} guias não selecionadas",
   "CloseAllTabsFormat": "Fechar todas as guias ({0})",
   "CloseEdgeTabsFormat": "{0}: fechar todas as guias ({1})",
-  "CloseSelectedEdgeTabsFormat": "Fechar {0} selecionadas ({1})",
+  "CloseSelectedEdgeTabsFormat": "Fechar {1} {0} selecionadas",
   "CloseSelectedEdgeTabsNoCountFormat": "Fechar {0} selecionadas",
   "CloseUnselectedEdgeTabsNoCountFormat": "Fechar {0} não selecionadas",
-  "CloseUnselectedEdgeTabsFormat": "Fechar {0} não selecionadas ({1})",
+  "CloseUnselectedEdgeTabsFormat": "Fechar {1} {0} não selecionadas",
 
   "WindowBehaviorMenu": "Comportamento do grupo de guias",
   "LockWindowPositionMenu": "Impedir mover janelas e redimensioná-las pela borda superior",

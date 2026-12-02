@@ -282,10 +282,10 @@
   "CloseUnselectedTabsFormat": "關閉未選取的{0}個分頁",
   "CloseAllTabsFormat": "關閉所有分頁 ({0})",
   "CloseEdgeTabsFormat": "關閉{0}中的所有分頁 ({1})",
-  "CloseSelectedEdgeTabsFormat": "關閉{0}中選取的分頁（{1} 個）",
+  "CloseSelectedEdgeTabsFormat": "關閉{0}中選取的{1}個分頁",
   "CloseSelectedEdgeTabsNoCountFormat": "關閉{0}中選取的分頁",
   "CloseUnselectedEdgeTabsNoCountFormat": "關閉{0}中未選取的分頁",
-  "CloseUnselectedEdgeTabsFormat": "關閉{0}中未選取的分頁（{1} 個）",
+  "CloseUnselectedEdgeTabsFormat": "關閉{0}中未選取的{1}個分頁",
 
   "WindowBehaviorMenu": "分頁群組行為",
   "LockWindowPositionMenu": "禁止移動視窗和從頂邊調整大小",

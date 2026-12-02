@@ -282,10 +282,10 @@
   "CloseUnselectedTabsFormat": "关闭未选中的{0}个标签页",
   "CloseAllTabsFormat": "关闭所有标签页 ({0})",
   "CloseEdgeTabsFormat": "关闭{0}中的所有标签页 ({1})",
-  "CloseSelectedEdgeTabsFormat": "关闭{0}中选中的标签页（{1} 个）",
+  "CloseSelectedEdgeTabsFormat": "关闭{0}中选中的{1}个标签页",
   "CloseSelectedEdgeTabsNoCountFormat": "关闭{0}中选中的标签页",
   "CloseUnselectedEdgeTabsNoCountFormat": "关闭{0}中未选中的标签页",
-  "CloseUnselectedEdgeTabsFormat": "关闭{0}中未选中的标签页（{1} 个）",
+  "CloseUnselectedEdgeTabsFormat": "关闭{0}中未选中的{1}个标签页",
 
   "WindowBehaviorMenu": "标签页组行为",
   "LockWindowPositionMenu": "禁止移动窗口和从顶边调整大小",

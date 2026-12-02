@@ -282,10 +282,10 @@
   "CloseUnselectedTabsFormat": "Fermer les {0} onglets non sélectionnés",
   "CloseAllTabsFormat": "Fermer tous les onglets ({0})",
   "CloseEdgeTabsFormat": "{0} : fermer tous les onglets ({1})",
-  "CloseSelectedEdgeTabsFormat": "Fermer les {0} sélectionnés ({1})",
+  "CloseSelectedEdgeTabsFormat": "Fermer les {1} {0} sélectionnés",
   "CloseSelectedEdgeTabsNoCountFormat": "Fermer les {0} sélectionnés",
   "CloseUnselectedEdgeTabsNoCountFormat": "Fermer les {0} non sélectionnés",
-  "CloseUnselectedEdgeTabsFormat": "Fermer les {0} non sélectionnés ({1})",
+  "CloseUnselectedEdgeTabsFormat": "Fermer les {1} {0} non sélectionnés",
 
   "WindowBehaviorMenu": "Comportement du groupe d'onglets",
   "LockWindowPositionMenu": "Empêcher le déplacement des fenêtres et le redimensionnement par le haut",

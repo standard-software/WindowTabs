@@ -282,10 +282,10 @@
   "CloseUnselectedTabsFormat": "Chiudi {0} schede non selezionate",
   "CloseAllTabsFormat": "Chiudi tutte le schede ({0})",
   "CloseEdgeTabsFormat": "{0}: chiudi tutte le schede ({1})",
-  "CloseSelectedEdgeTabsFormat": "Chiudi le {0} selezionate ({1})",
+  "CloseSelectedEdgeTabsFormat": "Chiudi {1} {0} selezionate",
   "CloseSelectedEdgeTabsNoCountFormat": "Chiudi le {0} selezionate",
   "CloseUnselectedEdgeTabsNoCountFormat": "Chiudi le {0} non selezionate",
-  "CloseUnselectedEdgeTabsFormat": "Chiudi le {0} non selezionate ({1})",
+  "CloseUnselectedEdgeTabsFormat": "Chiudi {1} {0} non selezionate",
 
   "WindowBehaviorMenu": "Comportamento del gruppo di schede",
   "LockWindowPositionMenu": "Impedisci lo spostamento delle finestre e il ridimensionamento dal bordo superiore",

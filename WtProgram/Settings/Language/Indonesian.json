@@ -282,10 +282,10 @@
   "CloseUnselectedTabsFormat": "Tutup {0} tab yang tidak dipilih",
   "CloseAllTabsFormat": "Tutup semua tab ({0})",
   "CloseEdgeTabsFormat": "{0}: tutup semua tab ({1})",
-  "CloseSelectedEdgeTabsFormat": "Tutup {0} yang dipilih ({1})",
+  "CloseSelectedEdgeTabsFormat": "Tutup {1} {0} yang dipilih",
   "CloseSelectedEdgeTabsNoCountFormat": "Tutup {0} yang dipilih",
   "CloseUnselectedEdgeTabsNoCountFormat": "Tutup {0} yang tidak dipilih",
-  "CloseUnselectedEdgeTabsFormat": "Tutup {0} yang tidak dipilih ({1})",
+  "CloseUnselectedEdgeTabsFormat": "Tutup {1} {0} yang tidak dipilih",
 
   "WindowBehaviorMenu": "Perilaku grup tab",
   "LockWindowPositionMenu": "Cegah pemindahan jendela dan pengubahan ukuran dari sisi atas",
