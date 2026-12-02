@@ -277,7 +277,7 @@ type TabSprite<'id> = {
     member private this.edgeWidth = this.px TabShape.edgeBand
 
     // Color resolution priority for non-active, non-flashing tabs:
-    //   MouseOver (hover/capture)  >  Selected  >  Normal
+    //   Selected  >  MouseOver (hover/capture)  >  Normal
     // The active tab and the flash state win unconditionally over the rest.
     member private this.tabBgColor =
         match this.displayInfo.bgColor with
@@ -288,8 +288,8 @@ type TabSprite<'id> = {
             let highlight = this.appearance.tabMouseOverTabColor
             let selected = this.appearance.tabSelectedTabColor
             if this.isTop then active
-            elif this.hover.IsSome || this.captured.IsSome then highlight
             elif this.isSelected then selected
+            elif this.hover.IsSome || this.captured.IsSome then highlight
             else normal
 
     member private this.bgBrush = SolidBrush(this.tabBgColor)
@@ -304,8 +304,8 @@ type TabSprite<'id> = {
                 let highlight = this.appearance.tabMouseOverBorderColor
                 let selected = this.appearance.tabSelectedBorderColor
                 if this.isTop then active
-                elif this.hover.IsSome || this.captured.IsSome then highlight
                 elif this.isSelected then selected
+                elif this.hover.IsSome || this.captured.IsSome then highlight
                 else normal
         // HAIRLINE, deliberately NOT scaled - see the note above TabSprite.size
         // about the one-device-pixel rule.
@@ -382,8 +382,8 @@ type TabSprite<'id> = {
                 let highlight = this.appearance.tabMouseOverTextColor
                 let selected = this.appearance.tabSelectedTextColor
                 if this.isTop then active
-                elif this.hover.IsSome || this.captured.IsSome then highlight
                 elif this.isSelected then selected
+                elif this.hover.IsSome || this.captured.IsSome then highlight
                 else normal
         new SolidBrush(color)
 
@@ -1291,8 +1291,8 @@ type AcrossTabSprite<'id> = {
         | Some(_) -> 0
         | None ->
             if this.isTop then 1
-            elif this.hover.IsSome || this.captured.IsSome then 2
             elif this.isSelected then 3
+            elif this.hover.IsSome || this.captured.IsSome then 2
             else 4
 
     member private this.tabBgColor =

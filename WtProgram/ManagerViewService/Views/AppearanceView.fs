@@ -163,8 +163,8 @@ type AppearanceView() as this =
     // Each state has: TabColor, TextColor, BorderColor (in that order for columns)
     let colorStateRows = [
         ("Normal", [("tabNormalTabColor", "TabColor"); ("tabNormalTextColor", "TextColor"); ("tabNormalBorderColor", "BorderColor")])
-        ("Selected", [("tabSelectedTabColor", "TabColor"); ("tabSelectedTextColor", "TextColor"); ("tabSelectedBorderColor", "BorderColor")])
         ("MouseOver", [("tabMouseOverTabColor", "TabColor"); ("tabMouseOverTextColor", "TextColor"); ("tabMouseOverBorderColor", "BorderColor")])
+        ("Selected", [("tabSelectedTabColor", "TabColor"); ("tabSelectedTextColor", "TextColor"); ("tabSelectedBorderColor", "BorderColor")])
         ("Active", [("tabActiveTabColor", "TabColor"); ("tabActiveTextColor", "TextColor"); ("tabActiveBorderColor", "BorderColor")])
         ("Flash", [("tabFlashTabColor", "TabColor"); ("tabFlashTextColor", "TextColor"); ("tabFlashBorderColor", "BorderColor")])
     ]
@@ -740,6 +740,7 @@ type AppearanceView() as this =
                 colorPanel.Controls.Add(editor.control)
                 colorPanel.SetRow(editor.control, row)
                 colorPanel.SetColumn(editor.control, colIndex + 1)  // columns 1, 2, 3
+                editor.control.TabIndex <- row * colorPanel.ColumnCount + colIndex + 1
                 colorEditorsList <- colorEditorsList @ [(key, editor)]
             )
         )
