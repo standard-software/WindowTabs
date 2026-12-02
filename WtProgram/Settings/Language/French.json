@@ -262,6 +262,8 @@
   "CurrentDisplaySuffix": "(ici)",
 
   "DockingTabGroupToGroup": "Lier ce groupe à un autre groupe d'onglets",
+  "DockingTabsFromGroup": "Lier les onglets d'un autre groupe à ce groupe",
+  "DockingAllTabsFromGroup": "Lier tous les onglets",
 
   "CloseTabMenu": "Fermer l'onglet",
   "CloseTab": "Fermer l'onglet",

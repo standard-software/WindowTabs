@@ -265,6 +265,8 @@ module Localization_English =
         ("CurrentDisplaySuffix", "(here)")
 
         ("DockingTabGroupToGroup", "Link this group to another tab group")
+        ("DockingTabsFromGroup", "Link tabs from another group to this group")
+        ("DockingAllTabsFromGroup", "Link all tabs")
 
         ("CloseTabMenu", "Close Tab")
         ("CloseTab", "Close tab : {0}")

@@ -4376,6 +4376,45 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 flags = if items.IsEmpty then List2([MenuFlags.MF_GRAYED]) else List2()
             })
 
+        let linkTabsFromGroupMenu =
+            let items =
+                linkGroupItemsWith (fun info decorator item ->
+                    // Dispatch to the source thread, just like sending from its own menu.
+                    let link selected =
+                        decorator.group.invokeAsync(fun () ->
+                            let targets =
+                                match selected with
+                                | Some sourceHwnd -> [sourceHwnd]
+                                | None -> decorator.group.visualOrder.list
+                            decorator.linkFromMenu(group, targets, fun () ->
+                                match selected with
+                                | Some sourceHwnd -> decorator.moveTabToGroup(sourceHwnd, group)
+                                | None -> decorator.moveTabGroupToGroup(group, targets)))
+                    let entry text image selected =
+                        CmiPreviewFrom(
+                            { text = text; image = image; click = (fun () -> link selected); flags = List2() },
+                            (fun () -> this.currentPreviewFrame()),
+                            (fun () -> decorator.currentPreviewFrame()))
+                    let tabs =
+                        List.zip info.tabHwnds info.tabNames |> List.map (fun (sourceHwnd, name) ->
+                            let image =
+                                match Map.tryFind sourceHwnd info.tabIcons with
+                                | Some(big, small) -> if menuScale = 1.0 then small else big
+                                | None -> None
+                            entry (TabNameHelper.truncate name) image (Some sourceHwnd))
+                    CmiPopUp({
+                        text = item.text
+                        image = item.image
+                        items = List2(entry (Localization.getString("DockingAllTabsFromGroup")) None None :: CmiSeparator :: tabs)
+                        flags = item.flags
+                    })) (fun _ -> false)
+            CmiPopUp({
+                text = Localization.getString("DockingTabsFromGroup")
+                image = None
+                items = List2(items)
+                flags = if items.IsEmpty then List2([MenuFlags.MF_GRAYED]) else List2()
+            })
+
         List2(
             [
             Some(targetTabHeaderItem)
@@ -4386,6 +4425,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             @ (positionMoveMenuItems |> List.map Some)
             @ [
             Some(moveTabGroupToGroupMenu)
+            Some(linkTabsFromGroupMenu)
             Some(CmiSeparator)
             // Tab Detach and Split submenu containing both detach and link menus
             (

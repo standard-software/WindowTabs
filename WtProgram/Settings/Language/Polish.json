@@ -262,6 +262,8 @@
   "CurrentDisplaySuffix": "(tutaj)",
 
   "DockingTabGroupToGroup": "Połącz tę grupę z inną grupą kart",
+  "DockingTabsFromGroup": "Połącz karty z innej grupy z tą grupą",
+  "DockingAllTabsFromGroup": "Połącz wszystkie karty",
 
   "CloseTabMenu": "Zamykanie kart",
   "CloseTab": "Zamknij kartę",

@@ -262,6 +262,8 @@
   "CurrentDisplaySuffix": "(当前)",
 
   "DockingTabGroupToGroup": "将此组连接到其他标签页组",
+  "DockingTabsFromGroup": "将其他标签页组的标签页连接到此组",
+  "DockingAllTabsFromGroup": "连接所有标签页",
 
   "CloseTabMenu": "关闭标签页",
   "CloseTab": "关闭此标签页",

@@ -76,6 +76,18 @@ module Win32Menu =
         let mutable previewId = None
 
         let menus = ref (Set2())
+        let bitmaps = ResizeArray<IntPtr>()
+        let safely (f: unit -> unit) = try f() with _ -> ()
+        // Keep menu bitmaps alive through click handlers, including on failure.
+        // This scope also covers exceptions while creating nested menus.
+        use menuResources =
+            { new IDisposable with
+                member this.Dispose() =
+                    lastTopMenuHandle <- IntPtr.Zero
+                    menus.Value.items.iter (fun hMenu ->
+                        safely (fun () -> WinUserApi.DestroyMenu(hMenu).ignore))
+                    for hBitmap in bitmaps do
+                        safely (fun () -> WinGdiApi.DeleteObject(hBitmap).ignore) }
 
         // Track item ID to (menuHandle, zero-based position) for GetMenuItemRect
         let idToMenuPos = ref (Map.empty<int, IntPtr * int>)
@@ -96,7 +108,11 @@ module Win32Menu =
             let hMenu = WinUserApi.CreatePopupMenu()
             let addImage id (image:Option<Img>) =
                 image.iter <| fun image ->
-                    let hBitmap = image.resize(Sz(menuIconSize, menuIconSize)).hbitmap
+                    // resize always creates a new bitmap, even at the same size.
+                    let resized = image.resize(Sz(menuIconSize, menuIconSize))
+                    use bitmap = resized.bitmap
+                    let hBitmap = resized.hbitmap
+                    bitmaps.Add(hBitmap)
                     WinUserApi.SetMenuItemBitmaps(hMenu, id, 1, hBitmap, hBitmap).ignore
             menus := menus.Value.add hMenu
             menuPosCounter := (!menuPosCounter).Add(hMenu, 0)
@@ -366,7 +382,6 @@ module Win32Menu =
         // the ones after it and leave a low-level hook in every application's
         // input path for the rest of the session.
         let mutable mouseHook = IntPtr.Zero
-        let safely (f: unit -> unit) = try f() with _ -> ()
         let id =
             try
                 mouseHook <- WinUserApi.SetWindowsHookEx(WindowHookTypes.WH_MOUSE_LL, mouseHookProc, WinBaseApi.GetModuleHandle(IntPtr.Zero), 0)
@@ -402,6 +417,3 @@ module Win32Menu =
             match handlers.Value.tryFind id with
             | Some(click) -> click()
             | None -> ()
-        lastTopMenuHandle <- IntPtr.Zero
-        menus.Value.items.iter <| fun hMenu ->
-            WinUserApi.DestroyMenu(hMenu).ignore

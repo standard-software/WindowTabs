@@ -262,6 +262,8 @@
   "CurrentDisplaySuffix": "(aquí)",
 
   "DockingTabGroupToGroup": "Vincular este grupo a otro grupo de pestañas",
+  "DockingTabsFromGroup": "Vincular pestañas de otro grupo a este grupo",
+  "DockingAllTabsFromGroup": "Vincular todas las pestañas",
 
   "CloseTabMenu": "Cerrar pestaña",
   "CloseTab": "Cerrar pestaña",

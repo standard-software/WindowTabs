@@ -262,6 +262,8 @@
   "CurrentDisplaySuffix": "(hier)",
 
   "DockingTabGroupToGroup": "Diese Gruppe mit einer anderen Tab-Gruppe verknüpfen",
+  "DockingTabsFromGroup": "Tabs einer anderen Gruppe mit dieser Gruppe verknüpfen",
+  "DockingAllTabsFromGroup": "Alle Tabs verknüpfen",
 
   "CloseTabMenu": "Tab schließen",
   "CloseTab": "Tab schließen",

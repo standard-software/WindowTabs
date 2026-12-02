@@ -262,6 +262,8 @@
   "CurrentDisplaySuffix": "(qui)",
 
   "DockingTabGroupToGroup": "Collega questo gruppo a un altro gruppo di schede",
+  "DockingTabsFromGroup": "Collega le schede di un altro gruppo a questo gruppo",
+  "DockingAllTabsFromGroup": "Collega tutte le schede",
 
   "CloseTabMenu": "Chiudi scheda",
   "CloseTab": "Chiudi scheda",

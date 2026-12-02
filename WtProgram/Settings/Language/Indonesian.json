@@ -262,6 +262,8 @@
   "CurrentDisplaySuffix": "(di sini)",
 
   "DockingTabGroupToGroup": "Tautkan grup ini ke grup tab lain",
+  "DockingTabsFromGroup": "Tautkan tab dari grup lain ke grup ini",
+  "DockingAllTabsFromGroup": "Tautkan semua tab",
 
   "CloseTabMenu": "Tutup Tab",
   "CloseTab": "Tutup tab",

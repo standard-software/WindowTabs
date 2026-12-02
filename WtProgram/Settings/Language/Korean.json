@@ -262,6 +262,8 @@
   "CurrentDisplaySuffix": "(여기)",
 
   "DockingTabGroupToGroup": "이 그룹을 다른 탭 그룹에 연결",
+  "DockingTabsFromGroup": "다른 탭 그룹의 탭을 이 그룹에 연결",
+  "DockingAllTabsFromGroup": "모든 탭 연결",
 
   "CloseTabMenu": "탭 닫기",
   "CloseTab": "이 탭 닫기",

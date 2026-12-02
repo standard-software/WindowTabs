@@ -262,6 +262,8 @@
   "CurrentDisplaySuffix": "(aqui)",
 
   "DockingTabGroupToGroup": "Vincular este grupo a outro grupo de guias",
+  "DockingTabsFromGroup": "Vincular guias de outro grupo a este grupo",
+  "DockingAllTabsFromGroup": "Vincular todas as guias",
 
   "CloseTabMenu": "Fechar guia",
   "CloseTab": "Fechar guia",

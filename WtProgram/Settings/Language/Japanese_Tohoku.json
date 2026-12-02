@@ -262,6 +262,8 @@
   "CurrentDisplaySuffix": "(ここだべ)",
 
   "DockingTabGroupToGroup": "このグループを他のタブグループさくっつげる",
+  "DockingTabsFromGroup": "他のタブグループのタブをこのグループさくっつげる",
+  "DockingAllTabsFromGroup": "全部のタブをくっつげる",
 
   "CloseTabMenu": "タブを閉じっぺ",
   "CloseTab": "このタブ閉じっぺ",

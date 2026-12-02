@@ -262,6 +262,8 @@
   "CurrentDisplaySuffix": "(ở đây)",
 
   "DockingTabGroupToGroup": "Liên kết nhóm này với nhóm thẻ khác",
+  "DockingTabsFromGroup": "Liên kết các thẻ từ nhóm khác vào nhóm này",
+  "DockingAllTabsFromGroup": "Liên kết tất cả các thẻ",
 
   "CloseTabMenu": "Đóng thẻ",
   "CloseTab": "Đóng thẻ",

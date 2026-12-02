@@ -262,6 +262,8 @@
   "CurrentDisplaySuffix": "(burada)",
 
   "DockingTabGroupToGroup": "Bu grubu başka bir sekme grubuna bağla",
+  "DockingTabsFromGroup": "Başka bir grubun sekmelerini bu gruba bağla",
+  "DockingAllTabsFromGroup": "Tüm sekmeleri bağla",
 
   "CloseTabMenu": "Sekmeyi Kapat",
   "CloseTab": "Sekmeyi kapat",

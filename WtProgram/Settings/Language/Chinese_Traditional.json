@@ -262,6 +262,8 @@
   "CurrentDisplaySuffix": "(目前)",
 
   "DockingTabGroupToGroup": "將此群組連結到其他分頁群組",
+  "DockingTabsFromGroup": "將其他分頁群組的分頁連結到此群組",
+  "DockingAllTabsFromGroup": "連結所有分頁",
 
   "CloseTabMenu": "關閉分頁",
   "CloseTab": "關閉此分頁",
