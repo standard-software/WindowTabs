@@ -37,7 +37,8 @@
   "CloseAllBottomEnd": "아래쪽 탭 / 오른쪽 끝",
   "CloseAllButtonConfirm": "클릭 시 확인 대화 상자 표시",
   "CloseAllButtonImmediate": "클릭 시 확인 대화 상자 표시 안 함",
-  "CloseAllButtonQuestion": "이 그룹의 모든 탭({0}개)을 닫으시겠습니까?",
+  "CloseAllButtonQuestion": "이 그룹의 모든 탭({0}개)을 닫습니다.",
+  "CloseSelectedButtonStatement": "이 그룹의 탭 {0}개를 닫습니다.",
   "Yes": "예",
   "No": "아니요",
 

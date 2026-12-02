@@ -37,7 +37,8 @@
   "CloseAllBottomEnd": "下方分頁 / 右端",
   "CloseAllButtonConfirm": "點擊時顯示確認對話方塊",
   "CloseAllButtonImmediate": "點擊時不顯示確認對話方塊",
-  "CloseAllButtonQuestion": "是否關閉此群組中的所有分頁（{0} 個）？",
+  "CloseAllButtonQuestion": "關閉此群組中的所有分頁（{0} 個）。",
+  "CloseSelectedButtonStatement": "關閉此群組中的 {0} 個分頁。",
   "Yes": "是",
   "No": "否",
 

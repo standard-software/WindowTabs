@@ -37,7 +37,8 @@
   "CloseAllBottomEnd": "Pestañas inferiores / Extremo derecho",
   "CloseAllButtonConfirm": "Mostrar diálogo de confirmación al hacer clic",
   "CloseAllButtonImmediate": "No mostrar diálogo de confirmación al hacer clic",
-  "CloseAllButtonQuestion": "¿Cerrar todas las pestañas ({0}) de este grupo?",
+  "CloseAllButtonQuestion": "Cerrar todas las pestañas ({0}) de este grupo.",
+  "CloseSelectedButtonStatement": "Cerrar {0} pestañas de este grupo.",
   "Yes": "Sí",
   "No": "No",
 

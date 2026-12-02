@@ -1452,9 +1452,16 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     | Some(mon) -> mon.workRect.Rectangle
                     | None -> (this.getCurrentScreenForWindow(targetHwnd)).WorkingArea
                 let scale = Dpi.scaleForHwnd targetHwnd
-                let message = String.Format(Localization.getString("CloseAllButtonQuestion"), group.windows.items.count)
-                if AppDialog.confirmAt bounds workArea scale "WindowTabs" message then
-                    TabStripDecorator.closeAllTabs(group.hwnd)
+                let snapshot =
+                    TabEdges.edgesOf this.ts.allowedEdges
+                    |> List.collect (fun edge -> (this.ts.bandOf edge).list)
+                    |> List.map (fun (Tab hwnd) -> hwnd)
+                let names = snapshot |> List.map (fun hwnd -> (this.ts.tabInfo(Tab hwnd)).text)
+                match AppDialog.selectTabsAt bounds workArea scale names with
+                | None -> ()
+                | Some checkedItems ->
+                    let current = group.windows.items.list |> Set.ofList
+                    CloseTabsSelection.targets snapshot checkedItems current |> List.iter this.onCloseWindow
 
     member private this.onCloseAllWindows(?edge: TabEdges.Edge) =
         group.windows.items.iter (fun hwnd ->

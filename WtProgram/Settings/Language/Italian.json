@@ -37,7 +37,8 @@
   "CloseAllBottomEnd": "Schede inferiori / Estremità destra",
   "CloseAllButtonConfirm": "Mostra la finestra di conferma al clic",
   "CloseAllButtonImmediate": "Non mostrare la finestra di conferma al clic",
-  "CloseAllButtonQuestion": "Chiudere tutte le schede ({0}) di questo gruppo?",
+  "CloseAllButtonQuestion": "Chiudere tutte le schede ({0}) di questo gruppo.",
+  "CloseSelectedButtonStatement": "Chiudere {0} schede di questo gruppo.",
   "Yes": "Sì",
   "No": "No",
 

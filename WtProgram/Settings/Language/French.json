@@ -37,7 +37,8 @@
   "CloseAllBottomEnd": "Onglets du bas / Extrémité droite",
   "CloseAllButtonConfirm": "Afficher une confirmation au clic",
   "CloseAllButtonImmediate": "Ne pas afficher de confirmation au clic",
-  "CloseAllButtonQuestion": "Fermer tous les onglets ({0}) de ce groupe ?",
+  "CloseAllButtonQuestion": "Fermer tous les onglets ({0}) de ce groupe.",
+  "CloseSelectedButtonStatement": "Fermer {0} onglets de ce groupe.",
   "Yes": "Oui",
   "No": "Non",
 

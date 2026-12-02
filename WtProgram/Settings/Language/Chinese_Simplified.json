@@ -37,7 +37,8 @@
   "CloseAllBottomEnd": "底部标签页 / 右端",
   "CloseAllButtonConfirm": "点击时显示确认对话框",
   "CloseAllButtonImmediate": "点击时不显示确认对话框",
-  "CloseAllButtonQuestion": "是否关闭此组中的所有标签页（{0} 个）？",
+  "CloseAllButtonQuestion": "关闭此组中的所有标签页（{0} 个）。",
+  "CloseSelectedButtonStatement": "关闭此组中的 {0} 个标签页。",
   "Yes": "是",
   "No": "否",
 

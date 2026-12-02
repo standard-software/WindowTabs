@@ -37,7 +37,8 @@
   "CloseAllBottomEnd": "Tab bawah / Ujung kanan",
   "CloseAllButtonConfirm": "Tampilkan dialog konfirmasi saat diklik",
   "CloseAllButtonImmediate": "Jangan tampilkan dialog konfirmasi saat diklik",
-  "CloseAllButtonQuestion": "Tutup semua tab ({0}) dalam grup ini?",
+  "CloseAllButtonQuestion": "Tutup semua tab ({0}) dalam grup ini.",
+  "CloseSelectedButtonStatement": "Tutup {0} tab dalam grup ini.",
   "Yes": "Ya",
   "No": "Tidak",
 

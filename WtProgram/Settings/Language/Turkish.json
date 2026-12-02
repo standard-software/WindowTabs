@@ -37,7 +37,8 @@
   "CloseAllBottomEnd": "Alt sekmeler / Sağ uç",
   "CloseAllButtonConfirm": "Tıklandığında onay iletişim kutusunu göster",
   "CloseAllButtonImmediate": "Tıklandığında onay iletişim kutusunu gösterme",
-  "CloseAllButtonQuestion": "Bu gruptaki tüm sekmeler ({0}) kapatılsın mı?",
+  "CloseAllButtonQuestion": "Bu gruptaki tüm sekmeleri ({0}) kapat.",
+  "CloseSelectedButtonStatement": "Bu gruptaki {0} sekmeyi kapat.",
   "Yes": "Evet",
   "No": "Hayır",
 

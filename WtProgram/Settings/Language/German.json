@@ -37,7 +37,8 @@
   "CloseAllBottomEnd": "Untere Tabs / Rechtes Ende",
   "CloseAllButtonConfirm": "Bestätigungsdialog beim Klicken anzeigen",
   "CloseAllButtonImmediate": "Keinen Bestätigungsdialog beim Klicken anzeigen",
-  "CloseAllButtonQuestion": "Alle Tabs ({0}) dieser Gruppe schließen?",
+  "CloseAllButtonQuestion": "Alle Tabs ({0}) dieser Gruppe schließen.",
+  "CloseSelectedButtonStatement": "{0} Tabs dieser Gruppe schließen.",
   "Yes": "Ja",
   "No": "Nein",
 

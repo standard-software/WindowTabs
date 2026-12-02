@@ -37,7 +37,8 @@
   "CloseAllBottomEnd": "Guias inferiores / Extremidade direita",
   "CloseAllButtonConfirm": "Mostrar diálogo de confirmação ao clicar",
   "CloseAllButtonImmediate": "Não mostrar diálogo de confirmação ao clicar",
-  "CloseAllButtonQuestion": "Fechar todas as guias ({0}) deste grupo?",
+  "CloseAllButtonQuestion": "Fechar todas as guias ({0}) deste grupo.",
+  "CloseSelectedButtonStatement": "Fechar {0} guias deste grupo.",
   "Yes": "Sim",
   "No": "Não",
 

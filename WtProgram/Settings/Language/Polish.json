@@ -37,7 +37,8 @@
   "CloseAllBottomEnd": "Dolne karty / Prawy koniec",
   "CloseAllButtonConfirm": "Pokaż okno potwierdzenia po kliknięciu",
   "CloseAllButtonImmediate": "Nie pokazuj okna potwierdzenia po kliknięciu",
-  "CloseAllButtonQuestion": "Zamknąć wszystkie karty ({0}) w tej grupie?",
+  "CloseAllButtonQuestion": "Zamknąć wszystkie karty ({0}) w tej grupie.",
+  "CloseSelectedButtonStatement": "Zamknąć {0} karty w tej grupie.",
   "Yes": "Tak",
   "No": "Nie",
 

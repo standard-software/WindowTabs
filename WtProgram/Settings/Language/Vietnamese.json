@@ -37,7 +37,8 @@
   "CloseAllBottomEnd": "Thẻ dưới / Đầu bên phải",
   "CloseAllButtonConfirm": "Hiển thị hộp thoại xác nhận khi nhấp",
   "CloseAllButtonImmediate": "Không hiển thị hộp thoại xác nhận khi nhấp",
-  "CloseAllButtonQuestion": "Đóng tất cả thẻ ({0}) trong nhóm này?",
+  "CloseAllButtonQuestion": "Đóng tất cả thẻ ({0}) trong nhóm này.",
+  "CloseSelectedButtonStatement": "Đóng {0} thẻ trong nhóm này.",
   "Yes": "Có",
   "No": "Không",
 

@@ -37,7 +37,8 @@
   "CloseAllBottomEnd": "下タブ右端",
   "CloseAllButtonConfirm": "クリック時に確認ダイアログを表示するで",
   "CloseAllButtonImmediate": "クリック時に確認ダイアログを表示せえへん",
-  "CloseAllButtonQuestion": "このグループのすべてのタブ({0}タブ)を閉じる？",
+  "CloseAllButtonQuestion": "このグループのすべてのタブ({0}タブ)を閉じるで",
+  "CloseSelectedButtonStatement": "このグループの{0}タブを閉じるで",
   "Yes": "はい",
   "No": "いいえ",
 
