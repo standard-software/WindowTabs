@@ -2,6 +2,8 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.12.03_next1
+
 ## version ss_2026.12.03
 
 - すべてのタブを閉じるボタン [x] を、グループに 1 つに変更

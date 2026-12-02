@@ -2,6 +2,8 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.03_next1
+
 ## version ss_2026.12.03
 
 - The close-all-tabs button [x] is now one per group
