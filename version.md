@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.03_next5
+
+- The tab list of the close-all confirmation shows the full name of
+  a cut-off row in a tooltip that follows dark mode
+
 ## version ss_2026.12.03_next4
 
 - The confirmation of the close-all-tabs button [x] lists the tabs
