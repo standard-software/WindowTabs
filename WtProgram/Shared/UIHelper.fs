@@ -750,6 +750,15 @@ type DropdownButton(text: string, ?colorMode: DropdownButtonColorMode) =
         menu.Items.Add(item) |> ignore
         item
 
+    /// Add a submenu using the same font and dark palette as the parent menu.
+    member this.AddSubmenu(itemText: string) =
+        let item = new ToolStripMenuItem(itemText)
+        menu.Items.Add(item) |> ignore
+        item.DropDown.Font <- menu.Font
+        if DropdownButton.UseDarkMode then
+            DarkMode.attachDarkToolStripTheme item.DropDown
+        item
+
     /// Add a separator to the menu
     member this.AddSeparator() =
         menu.Items.Add(new ToolStripSeparator()) |> ignore

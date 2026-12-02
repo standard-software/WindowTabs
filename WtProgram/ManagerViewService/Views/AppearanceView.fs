@@ -1767,20 +1767,50 @@ type AppearanceView() as this =
         let jsonObjects = themes |> List.map themeToJsonObject
         "[\n" + String.Join(",\n", jsonObjects) + "\n]"
 
-    // Mutable reference to "Copy All Saved Themes" menu item for dynamic enable/disable
+    // User theme actions share the same availability state.
     let mutable copyAllSavedMenuItem : System.Windows.Forms.ToolStripMenuItem option = None
 
-    // Update the enabled state of "Copy All Saved Themes" menu item
+    let mutable randomUserThemeMenuItem : System.Windows.Forms.ToolStripMenuItem option = None
+
+    // Update both actions whenever saved themes change.
     let updateCopyAllSavedMenuState() =
-        match copyAllSavedMenuItem with
-        | Some item -> item.Enabled <- customThemes.Length > 0
+        for menuItem in [copyAllSavedMenuItem; randomUserThemeMenuItem] do
+            match menuItem with
+            | Some item -> item.Enabled <- customThemes.Length > 0
+            | None -> ()
+
+    let themeRandom = Random()
+
+    let selectRandomTheme matches =
+        let candidates =
+            themeItems
+            |> List.mapi (fun index item -> index, item)
+            |> List.choose (fun (index, item) -> if matches item then Some index else None)
+        match ThemeSelection.pick candidates colorThemeComboBox.SelectedIndex (themeRandom.NextDouble()) with
+        | Some index -> colorThemeComboBox.SelectedIndex <- index
         | None -> ()
 
-    // Clipboard operations dropdown using DropdownButton component
+    // Theme actions dropdown using DropdownButton component
     let clipboardDropdownBtn =
         let dropdown = DropdownButton(Localization.getString("ClipboardOperations"), DropdownButtonColor)
 
-        // Menu item 1: Copy Selected Theme
+        let randomMenu = dropdown.AddSubmenu(Localization.getString("RandomTheme"))
+        let addRandomItem key matches =
+            let item = new ToolStripMenuItem(Localization.getString(key))
+            item.Click.Add(fun _ -> selectRandomTheme matches)
+            randomMenu.DropDownItems.Add(item) |> ignore
+            item
+        let isPreset dark = function
+            | Preset name -> (TabColorThemes.find name).dark = dark
+            | _ -> false
+        addRandomItem "BuiltInLightThemes" (isPreset false) |> ignore
+        addRandomItem "BuiltInDarkThemes" (isPreset true) |> ignore
+        randomUserThemeMenuItem <- Some (addRandomItem "UserThemes" (function
+            | CustomTheme _ -> true
+            | _ -> false))
+        dropdown.AddSeparator()
+
+        // Copy selected theme
         dropdown.AddItem(Localization.getString("CopySelectedTheme"), fun () ->
             try
                 let currentColors = getCurrentColors()
@@ -1799,10 +1829,7 @@ type AppearanceView() as this =
             with | _ -> ()
         ) |> ignore
 
-        // Separator 1
-        dropdown.AddSeparator()
-
-        // Menu item 2: Copy All Preset Themes
+        // Copy built-in themes
         dropdown.AddItem(Localization.getString("CopyAllPresetThemes"), fun () ->
             try
                 let presetThemesList = presetThemes |> List.map getPresetColors
@@ -1812,7 +1839,7 @@ type AppearanceView() as this =
             with | _ -> ()
         ) |> ignore
 
-        // Menu item 3: Copy All Saved Themes
+        // Copy user themes
         let copyAllSavedItem = dropdown.AddItem(Localization.getString("CopyAllSavedThemes"), fun () ->
             try
                 if customThemes.Length > 0 then
@@ -1822,12 +1849,12 @@ type AppearanceView() as this =
             with | _ -> ()
         )
         copyAllSavedMenuItem <- Some copyAllSavedItem
-        copyAllSavedItem.Enabled <- customThemes.Length > 0
+        updateCopyAllSavedMenuState()
 
-        // Separator 2
+        // Separate paste from copy actions
         dropdown.AddSeparator()
 
-        // Menu item 4: Paste Themes
+        // Paste themes
         dropdown.AddItem(Localization.getString("PasteThemes"), fun () ->
             try
                 if Clipboard.ContainsText() then
