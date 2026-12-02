@@ -2,6 +2,19 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.11.29_next4
+
+- Added ten tab color themes in the colors of railway lines
+  - Five light: Yamanote Line Green, Keihin-Tohoku Line Blue,
+    Sobu Line Yellow, Chuo Line Orange, Marunouchi Line Red
+  - Five dark: Yamanote Dark Green, Keihin-Tohoku Dark Blue,
+    Sobu Dark Yellow, Chuo Dark Orange, Marunouchi Dark Red
+- Renamed the theme "Clipboard" button to "Actions"
+  - Added picking a random theme: built-in light, built-in dark or user
+- Horizontal tabs on the left and right: the bottom edge of a colored tab
+  - Drawn in the underline or border color instead of the theme border
+  - Fades to the right together with the color band
+
 ## version ss_2026.11.29_next3
 
 - Fixed a crash when a tab was dragged away right after hovering (#44)

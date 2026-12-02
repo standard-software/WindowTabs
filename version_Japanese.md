@@ -2,6 +2,19 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.11.29_next4
+
+- 鉄道の路線の色のタブカラーテーマを 10 個追加
+  - 明るい 5 個: Yamanote Line Green、Keihin-Tohoku Line Blue、
+    Sobu Line Yellow、Chuo Line Orange、Marunouchi Line Red
+  - 暗い 5 個: Yamanote Dark Green、Keihin-Tohoku Dark Blue、
+    Sobu Dark Yellow、Chuo Dark Orange、Marunouchi Dark Red
+- タブカラーテーマの「クリップボード操作」ボタンを「操作」に変更
+  - テーマのランダム選択を追加（規定のライト、規定のダーク、ユーザー設定）
+- 左タブ・右タブの横書きで、色を付けたタブの下端の線を変更
+  - テーマの枠線ではなく、下線や枠線に指定した色で描く
+  - 色の帯と同じように、右へ向かって薄くなる
+
 ## version ss_2026.11.29_next3
 
 - タブに乗せた直後にタブを引きはがすと落ちる不具合を修正 (#44)
