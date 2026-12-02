@@ -2,50 +2,25 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
-## version ss_2026.11.29_next4
+## version ss_2026.12.03
 
-- Added ten tab color themes in the colors of railway lines
-  - Five light: Yamanote Line Green, Keihin-Tohoku Line Blue,
-    Sobu Line Yellow, Chuo Line Orange, Marunouchi Line Red
-  - Five dark: Yamanote Dark Green, Keihin-Tohoku Dark Blue,
-    Sobu Dark Yellow, Chuo Dark Orange, Marunouchi Dark Red
-- Renamed the theme "Clipboard" button to "Actions"
-  - Added picking a random theme: built-in light, built-in dark or user
-- Horizontal tabs on the left and right: the bottom edge of a colored tab
-  - Drawn in the underline or border color instead of the theme border
-  - Fades to the right together with the color band
-
-## version ss_2026.11.29_next3
-
-- Fixed a crash when a tab was dragged away right after hovering (#44)
-- Fixed the tab preview not showing after a tab was moved by dragging
-- The tab color theme list shows up to fourteen themes at once
-
-## version ss_2026.11.29_next2
-
-- Added colors for the add-tab button and the close-all-tabs button
-  - Set on the Color page; saved with the tab color themes
-- Added twenty tab color themes (ten light, ten dark)
-- The tab color theme list shows each theme as tabs after its name
-- The tab style lists show the name first, then the preview
-- Renamed the "Inactive" color state to "Normal"
-  - Settings, saved themes and copied colors with the old name
-    are still read
 - The close-all-tabs button [x] is now one per group
-  - Its edge and end are chosen from one list on the Interaction page
-  - At the trailing end it follows the tabs, after the [+] button
-  - Its menu hides the items that cannot be used
-
-## version ss_2026.11.29_next1
-
-- Fixed a tab click sometimes being reverted to another tab (#41)
-  - Happened when switching tabs right after restoring a minimized window
-- Fixed the tab preview showing on another screen (#43)
-  - Happened with a maximized window when a screen is placed above it
-- Fixed a crash when a tab closed while its tooltip was about to show
-  - Seen when opening and closing Store app windows such as Sticky Notes
-- Fixed a tab click changing the alignment of side tabs
-  - Happened when a window placed by a Windows snap became the front tab
+  - Shown at the right end of the top tabs
+  - Choose its position, or hide it, on the Interaction page
+- Bug fixes
+  - A crash when a tab was dragged away right after hovering (#44)
+  - A tab click being reverted to another tab (#41)
+  - The tab preview showing on another screen (#43)
+  - A crash when a Store app window was closed
+  - A tab click changing the alignment of side tabs
+  - The tab preview not showing after a tab was dragged
+- Added 30 tab color themes (39 in total)
+  - Including 10 themes in the colors of railway lines
+  - The list shows each theme's name and a preview of its tabs
+  - The Actions menu can pick a theme at random
+- Added colors for the add-tab [+] and [x] buttons on the Color page
+- Renamed the "Inactive" color state to "Normal" (old settings still load)
+- Horizontal side tabs: a colored tab's bottom edge uses its own color
 
 ## version ss_2026.11.29
 
