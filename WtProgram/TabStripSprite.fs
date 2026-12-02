@@ -1340,19 +1340,25 @@ type AcrossTabSprite<'id> = {
                 (includeBorder && path.IsOutlineVisible(float32 local.x, float32 local.y, pen))
 
     // Every horizontal row underlines its text along the bottom of the body.
-    member private this.baseBand (color: Color) (g: Graphics) =
+    member private this.baseBandBrush (color: Color) =
         let thickness = this.px 3
         let y = this.bodyOffset + this.bodyHeight - thickness
-        let rect = Rectangle(0, y, this.size.width, thickness)
         let gradient = Rectangle(0, y, this.size.width + 1, thickness)
         let direction = LinearGradientMode.Horizontal
         let rightColor = Color.FromArgb(int (255.0f * 0.2f), int color.R, int color.G, int color.B)
-        use brush = new LinearGradientBrush(gradient, color, rightColor, direction)
+        let brush = new LinearGradientBrush(gradient, color, rightColor, direction)
         let blend = new ColorBlend(3)
         blend.Positions <- [| 0.0f; 0.6f; 1.0f |]
         blend.Colors <- [| color; color; rightColor |]
         brush.InterpolationColors <- blend
-        g.FillRectangle(brush, rect)
+        brush.WrapMode <- WrapMode.TileFlipXY
+        brush
+
+    member private this.baseBand (color: Color) (g: Graphics) =
+        let thickness = this.px 3
+        let y = this.bodyOffset + this.bodyHeight - thickness
+        use brush = this.baseBandBrush color
+        g.FillRectangle(brush, Rectangle(0, y, this.size.width, thickness))
 
     // Rasterize only the outline in the same axes as the top tab. GDI+'s
     // antialiasing is axis-dependent; rotating this shape-only layer preserves
@@ -1417,19 +1423,55 @@ type AcrossTabSprite<'id> = {
                     g.FillRectangle(fade, fadeRect)
                     g.Restore(state)
         use pen = new Pen(this.borderColor, 1.0f)
-        this.drawOutline g (fun graphics outline -> graphics.DrawPath(pen, outline))
-        this.displayInfo.underlineColor |> Option.iter (fun color ->
+        let edgeColor =
+            match this.displayInfo.borderColor with
+            | Some(color) -> Some(color)
+            | None -> this.displayInfo.underlineColor
+        match edgeColor with
+        | Some(color) ->
+            // Keep theme ink out of the fading band, including its corners.
+            let y = this.bodyOffset + this.bodyHeight - this.px 3
+            use band = new Region(Rectangle(0, y, this.size.width, this.size.height - y))
+            // Keep the outer side hairline above its meeting with the bottom.
+            let sideX = if this.standsOnRight then 0 else this.size.width - 1
+            band.Exclude(Rectangle(sideX, y, 1, max 0 (this.bodyOffset + this.bodyHeight - 1 - y)))
+            let state = g.Save()
+            g.SetClip(band, CombineMode.Exclude)
+            this.drawOutline g (fun graphics outline -> graphics.DrawPath(pen, outline))
+            this.displayInfo.borderColor |> Option.iter (fun border ->
+                use shapePen = new Pen(border, 1.0f)
+                this.drawOutline g (fun graphics outline -> graphics.DrawPath(shapePen, outline)))
+            g.Restore(state)
+            // Compose the band and outline once, so overlapping coverage
+            // cannot make the gradient darker at fractional-pixel edges.
+            use ink = new Bitmap(this.size.width, this.size.height, Imaging.PixelFormat.Format32bppArgb)
+            ink.SetResolution(96.0f, 96.0f)
+            use inkGraphics = Graphics.FromImage(ink)
+            inkGraphics.SmoothingMode <- SmoothingMode.AntiAlias
+            inkGraphics.SetClip(band, CombineMode.Replace)
+            this.drawOutline inkGraphics (fun graphics outline ->
+                use brush = this.baseBandBrush color
+                // Map the horizontal gradient into the outline layer.
+                use transform =
+                    if this.standsOnRight then new Matrix(0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f)
+                    else new Matrix(0.0f, -1.0f, 1.0f, 0.0f, 0.0f, float32 (this.size.width - 1))
+                brush.Transform <- transform
+                use edgePen = new Pen(brush, 1.0f)
+                graphics.DrawPath(edgePen, outline))
+            inkGraphics.SetClip(path, CombineMode.Intersect)
+            inkGraphics.CompositingMode <- CompositingMode.SourceCopy
+            this.baseBand color inkGraphics
+            let state = g.Save()
+            g.SetClip(band, CombineMode.Replace)
+            g.DrawImageUnscaled(ink, 0, 0)
+            g.Restore(state)
+            // Preserve the original band overlay on the outer side hairline.
             let state = g.Save()
             g.SetClip(path)
+            g.SetClip(band, CombineMode.Exclude)
             this.baseBand color g
-            g.Restore(state))
-        this.displayInfo.borderColor |> Option.iter (fun color ->
-            let state = g.Save()
-            use shapePen = new Pen(color, 1.0f)
-            this.drawOutline g (fun graphics outline -> graphics.DrawPath(shapePen, outline))
-            g.SetClip(path)
-            this.baseBand color g
-            g.Restore(state))
+            g.Restore(state)
+        | None -> this.drawOutline g (fun graphics outline -> graphics.DrawPath(pen, outline))
         img
 
     member this.children : (Pt * ISprite) list =
