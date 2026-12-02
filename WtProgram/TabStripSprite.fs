@@ -309,7 +309,7 @@ type TabSprite<'id> = {
                 else normal
         // HAIRLINE, deliberately NOT scaled - see the note above TabSprite.size
         // about the one-device-pixel rule.
-        new Pen(new SolidBrush(color), 1.0f)
+        new Pen(color, 1.0f)
 
     member private this.borderPath =
         let path = new GraphicsPath()
