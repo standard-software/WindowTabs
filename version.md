@@ -2,6 +2,12 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.03_next4
+
+- The confirmation of the close-all-tabs button [x] lists the tabs
+  - Each tab has a check box, all checked at first, with "Select All"
+  - OK closes only the checked tabs
+
 ## version ss_2026.12.03_next3
 
 - Tab color themes
