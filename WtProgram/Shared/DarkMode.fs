@@ -5,6 +5,15 @@ open System.Runtime.InteropServices
 open System.Windows.Forms
 open Aga.Controls.Tree
 
+module TooltipColors =
+    let darkBackground = Color.FromArgb(40, 40, 40)
+    let darkForeground = Color.White
+
+    // Tab tooltips have no separate border; use their surface at the edge.
+    let forTheme dark =
+        if dark then darkBackground, darkForeground, darkBackground
+        else SystemColors.Info, SystemColors.InfoText, SystemColors.WindowFrame
+
 module private SettingsColors =
     let darkSurface = Color.FromArgb(32, 32, 32)
 

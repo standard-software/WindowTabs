@@ -14,6 +14,46 @@ module CloseTabsSelection =
         List.zip snapshot checkedItems
         |> List.choose (fun (item, selected) -> if selected && Set.contains item current then Some item else None)
 
+module CloseTabsTooltip =
+    let captionArea (row: CheckBox) dpi =
+        if row.FlatStyle = FlatStyle.Flat then SettingsCheckBoxLayout.darkCaptionArea row
+        else
+            let left = row.Padding.Left + int (Math.Round(17.0 * float dpi / 96.0))
+            Rectangle(left, 0, max 1 (row.ClientSize.Width - left - row.Padding.Right), row.ClientSize.Height)
+
+    let captionFlags = TextFormatFlags.Left ||| TextFormatFlags.VerticalCenter |||
+                       TextFormatFlags.SingleLine ||| TextFormatFlags.NoPrefix
+
+    let textFor (row: CheckBox) =
+        use graphics = row.CreateGraphics()
+        let width = (captionArea row graphics.DpiX).Width
+        let measured = TextRenderer.MeasureText(graphics, row.Text, row.Font,
+                           Size(Int32.MaxValue, Int32.MaxValue), captionFlags)
+        if measured.Width > width then row.Text else ""
+
+    let padding scale = max 1 (int (Math.Round(8.0 * scale)))
+
+    let measure (graphics: Graphics) (font: Font) (text: string) scale (area: Size) =
+        let pad = padding scale
+        let width = max 1 (min (int (Math.Round(500.0 * scale))) (area.Width - 2 * pad))
+        use format = new StringFormat()
+        let measured = graphics.MeasureString(text, font, width, format)
+        Size(max 1 (min area.Width (int (Math.Ceiling(float measured.Width)) + 2 * pad)),
+             max 1 (min area.Height (int (Math.Ceiling(float measured.Height)) + 2 * pad)))
+
+    let draw (graphics: Graphics) (font: Font) text dark scale (bounds: Rectangle) =
+        let background, foreground, border = TooltipColors.forTheme dark
+        use fill = new SolidBrush(background)
+        use ink = new SolidBrush(foreground)
+        use pen = new Pen(border)
+        graphics.FillRectangle(fill, bounds)
+        graphics.DrawRectangle(pen, bounds.X, bounds.Y, max 0 (bounds.Width - 1), max 0 (bounds.Height - 1))
+        let pad = padding scale
+        let content = RectangleF(float32 (bounds.X + pad), float32 (bounds.Y + pad),
+                                 float32 (max 1 (bounds.Width - 2 * pad)), float32 (max 1 (bounds.Height - 2 * pad)))
+        use format = new StringFormat()
+        graphics.DrawString(text, font, ink, content, format)
+
 type private CloseTabCheckBox() =
     inherit CheckBox()
     override this.IsInputKey(keyData: Keys) =
@@ -23,16 +63,11 @@ type private CloseTabCheckBox() =
 
     override this.OnPaint(e: PaintEventArgs) =
         base.OnPaint(e)
-        let caption =
-            if this.FlatStyle = FlatStyle.Flat then SettingsCheckBoxLayout.darkCaptionArea this
-            else
-                let left = this.Padding.Left + int (Math.Round(17.0 * float e.Graphics.DpiX / 96.0))
-                Rectangle(left, 0, max 1 (this.ClientSize.Width - left - this.Padding.Right), this.ClientSize.Height)
+        let caption = CloseTabsTooltip.captionArea this e.Graphics.DpiX
         use brush = new SolidBrush(this.BackColor)
         e.Graphics.FillRectangle(brush, caption)
         TextRenderer.DrawText(e.Graphics, this.Text, this.Font, caption, this.ForeColor,
-            TextFormatFlags.Left ||| TextFormatFlags.VerticalCenter ||| TextFormatFlags.SingleLine |||
-            TextFormatFlags.EndEllipsis ||| TextFormatFlags.NoPrefix)
+            CloseTabsTooltip.captionFlags ||| TextFormatFlags.EndEllipsis)
         if this.Focused && this.ShowFocusCues then
             ControlPaint.DrawFocusRectangle(e.Graphics, caption, this.ForeColor, this.BackColor)
 
@@ -44,11 +79,12 @@ type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
     let panel = new Panel(AutoScroll = true, BorderStyle = BorderStyle.FixedSingle)
     let selectAll = new CheckBox(Text = text "SelectAll", Checked = true, AutoSize = false,
                                  UseMnemonic = false, Padding = Padding(6, 0, 6, 0))
+    let tooltip = new ToolTip(OwnerDraw = true, UseAnimation = false, UseFading = false)
     let mutable updating = false
     let ok = new Button(Text = text "OK", DialogResult = DialogResult.OK)
     let cancel = new Button(Text = text "Cancel", DialogResult = DialogResult.Cancel)
     let rows = names |> List.map (fun name ->
-        new CloseTabCheckBox(Text = name, Checked = true, AutoEllipsis = true, UseMnemonic = false,
+        new CloseTabCheckBox(Text = name, Checked = true, AutoEllipsis = false, UseMnemonic = false,
                      AutoSize = false, Padding = Padding(6, 0, 6, 0))) |> List.toArray
     let update() =
         if not updating then
@@ -62,6 +98,14 @@ type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
             finally
                 updating <- false
     do
+        this.FormClosed.Add(fun _ -> tooltip.Dispose())
+        tooltip.Popup.Add(fun e ->
+            let row = e.AssociatedControl :?> CheckBox
+            use graphics = row.CreateGraphics()
+            let area = Screen.FromControl(row).WorkingArea.Size
+            e.ToolTipSize <- CloseTabsTooltip.measure graphics row.Font row.Text scale area)
+        tooltip.Draw.Add(fun e ->
+            CloseTabsTooltip.draw e.Graphics e.AssociatedControl.Font e.ToolTipText dark scale e.Bounds)
         this.Text <- "WindowTabs"
         this.FormBorderStyle <- FormBorderStyle.FixedDialog
         this.MaximizeBox <- false
@@ -96,7 +140,12 @@ type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
                     panel.ScrollControlIntoView(rows.[next])
                     e.Handled <- true
                     e.SuppressKeyPress <- true)
-            panel.Controls.Add(row))
+            panel.Controls.Add(row)
+            let refreshTooltip() = tooltip.SetToolTip(row, CloseTabsTooltip.textFor row)
+            row.SizeChanged.Add(fun _ -> refreshTooltip())
+            row.FontChanged.Add(fun _ -> refreshTooltip())
+            row.TextChanged.Add(fun _ -> refreshTooltip())
+            row.MouseEnter.Add(fun _ -> refreshTooltip()))
         this.InitializeDpi(scale)
         let px n = max 1 (int (Math.Round(float n * scale)))
         let margin = px 20
@@ -137,5 +186,10 @@ type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
             this.HandleCreated.Add(fun _ ->
                 try DarkMode.applyDarkThemeBranch15ToForm this true
                 with _ -> ())
+        rows |> Array.iter (fun row -> tooltip.SetToolTip(row, CloseTabsTooltip.textFor row))
+
+    override this.Dispose(disposing) =
+        if disposing then tooltip.Dispose()
+        base.Dispose(disposing)
 
     member this.CheckedItems = rows |> Array.map (fun row -> row.Checked) |> Array.toList

@@ -356,7 +356,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         tooltipForm.FormBorderStyle <- FormBorderStyle.None
         tooltipForm.ShowInTaskbar <- false
         tooltipForm.StartPosition <- FormStartPosition.Manual
-        tooltipForm.BackColor <- Color.FromArgb(40, 40, 40) // Dark gray background
+        tooltipForm.BackColor <- TooltipColors.darkBackground // Dark gray background
         tooltipForm.AutoSize <- false  // Manual size control
         tooltipForm.Padding <- new Padding(8, 8, 8, 8) // Equal padding on all sides (rescaled per monitor on show)
         // Size and font are computed in device pixels for the strip's monitor;
@@ -367,8 +367,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         // Set form opacity for modern look
         tooltipForm.Opacity <- 0.95
         
-        tooltipLabel.ForeColor <- Color.White
-        tooltipLabel.BackColor <- Color.FromArgb(40, 40, 40)
+        tooltipLabel.ForeColor <- TooltipColors.darkForeground
+        tooltipLabel.BackColor <- TooltipColors.darkBackground
         tooltipLabel.Font <- SystemFonts.MenuFont // replaced with the DPI-scaled font on show
         tooltipLabel.TextAlign <- ContentAlignment.TopLeft  // Top-left aligned for proper wrapping
         tooltipLabel.AutoSize <- false  // Keep false for proper width control
