@@ -2,12 +2,17 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.11.29_next3
+
+- Fixed a crash when a tab was dragged away right after hovering (#44)
+- Fixed the tab preview not showing after a tab was moved by dragging
+- The tab color theme list shows up to fourteen themes at once
+
 ## version ss_2026.11.29_next2
 
 - Added colors for the add-tab button and the close-all-tabs button
   - Set on the Color page; saved with the tab color themes
 - Added twenty tab color themes (ten light, ten dark)
-  - Dark themes got borders that show on a dark background
 - The tab color theme list shows each theme as tabs after its name
 - The tab style lists show the name first, then the preview
 - Renamed the "Inactive" color state to "Normal"
