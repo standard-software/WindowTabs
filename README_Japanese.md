@@ -199,9 +199,12 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 
 ![Color settings](README_Image/SettingsColor_Japanese.png)
 
-![Tab color themes](README_Image/SettingsColorThemeList_Japanese.png)
+![Light tab color themes](README_Image/SettingsColorThemeListLight_Japanese.png)
+
+![Dark tab color themes](README_Image/SettingsColorThemeListDark_Japanese.png)
 
 - タブカラーテーマは、タブのプレビューを見ながら一覧から選べます。
+- 既定のテーマは、ライト 17 個、ダーク 22 個です。「操作」メニューからランダムに選ぶこともできます。
 - タブ追加ボタンと、すべてのタブを閉じるボタンの色も設定できます。
 - テーマは編集・保存し、クリップボードで共有できます。
 - 作成したテーマは [WindowTabs GitHub Issues](https://github.com/standard-software/WindowTabs/issues) にもお寄せください。

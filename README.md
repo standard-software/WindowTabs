@@ -199,9 +199,12 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 
 ![Color settings](README_Image/SettingsColor.png)
 
-![Tab color themes](README_Image/SettingsColorThemeList.png)
+![Light tab color themes](README_Image/SettingsColorThemeListLight.png)
+
+![Dark tab color themes](README_Image/SettingsColorThemeListDark.png)
 
 - Choose a tab color theme from a list that previews its tabs.
+- There are 17 light and 22 dark built-in themes; the Actions menu can pick one at random.
 - The add-tab button and the close-all-tabs button have their own colors.
 - Edit and save themes, and share them through the clipboard.
 - You can also submit themes through [WindowTabs GitHub Issues](https://github.com/standard-software/WindowTabs/issues).
