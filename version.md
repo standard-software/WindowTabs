@@ -2,6 +2,16 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.03_next2
+
+- Added "Link tabs from another group to this group" to the tab menu
+  - Links all tabs of the chosen group, or one tab of it
+- Reordered the tab menu
+  - "Close tab" now comes right after "New tab"
+  - The items for the tab group are set apart from the position items
+- A selected tab keeps its selected colors under the mouse
+  - The Color page lists "Mouse over" before "Selected"
+
 ## version ss_2026.12.03_next1
 
 ## version ss_2026.12.03
