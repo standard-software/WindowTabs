@@ -537,10 +537,10 @@ type Settings(isStandAlone) as this =
             tabActiveTabColor = Color.FromRGB(0x2D2D2D)
             tabFlashTabColor = Color.FromRGB(0x772222)
             tabNormalBorderColor = Color.FromRGB(0x333333)
-            tabSelectedBorderColor = Color.FromRGB(0x383838)
-            tabMouseOverBorderColor = Color.FromRGB(0x3E3E3E)
-            tabActiveBorderColor = Color.FromRGB(0x4A4A4A)
-            tabFlashBorderColor = Color.FromRGB(0x5D5D5D)
+            tabSelectedBorderColor = Color.FromRGB(0x333333)
+            tabMouseOverBorderColor = Color.FromRGB(0x333333)
+            tabActiveBorderColor = Color.FromRGB(0x333333)
+            tabFlashBorderColor = Color.FromRGB(0x333333)
             tabShape = TabShape.rounded
         }
 
@@ -581,9 +581,9 @@ type Settings(isStandAlone) as this =
             tabActiveTabColor = Color.FromRGB(0x273548)
             tabFlashTabColor = Color.FromRGB(0x991B1B)
             tabNormalBorderColor = Color.FromRGB(0x374151)
-            tabSelectedBorderColor = Color.FromRGB(0x4B5565)
+            tabSelectedBorderColor = Color.FromRGB(0x374151)
             tabMouseOverBorderColor = Color.FromRGB(0x374151)
-            tabActiveBorderColor = Color.FromRGB(0x485262)
+            tabActiveBorderColor = Color.FromRGB(0x374151)
             tabFlashBorderColor = Color.FromRGB(0x374151)
             tabShape = TabShape.rounded
         }
@@ -796,11 +796,11 @@ type Settings(isStandAlone) as this =
             tabMouseOverTabColor = Color.FromRGB(0x1E1E1E)
             tabActiveTabColor = Color.FromRGB(0x201020)
             tabFlashTabColor = Color.FromRGB(0x772222)
-            tabNormalBorderColor = Color.FromRGB(0x894293)
-            tabSelectedBorderColor = Color.FromRGB(0x4F2E54)
-            tabMouseOverBorderColor = Color.FromRGB(0x8D4497)
+            tabNormalBorderColor = Color.FromRGB(0x333333)
+            tabSelectedBorderColor = Color.FromRGB(0x333333)
+            tabMouseOverBorderColor = Color.FromRGB(0x444444)
             tabActiveBorderColor = Color.FromRGB(0x79008A)
-            tabFlashBorderColor = Color.FromRGB(0x5D5D5D)
+            tabFlashBorderColor = Color.FromRGB(0x333333)
             tabShape = TabShape.rounded
         }
 
