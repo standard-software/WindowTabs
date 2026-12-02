@@ -992,49 +992,16 @@ type AppearanceView() as this =
                 arr.list |> List.choose (fun item ->
                     try
                         let item = normalizeColorNames item
-                        // Selected colors were added later. For older saved themes
-                        // missing the field, derive a sensible default: tab color
-                        // is the midpoint of Normal ↔ MouseOver, text and border
-                        // colors fall back to Normal's values.
-                        let normalTab = item.getInt32("normalTabColor") |> Option.defaultValue 0
-                        let mouseOverTab = item.getInt32("mouseOverTabColor") |> Option.defaultValue 0
-                        let normalText = item.getInt32("normalTextColor") |> Option.defaultValue 0
-                        let normalBorder = item.getInt32("normalBorderColor") |> Option.defaultValue 0
-                        let midpointInt (a: int) (b: int) =
-                            let r = (((a >>> 16) &&& 0xFF) + ((b >>> 16) &&& 0xFF)) / 2
-                            let g = (((a >>> 8) &&& 0xFF) + ((b >>> 8) &&& 0xFF)) / 2
-                            let bl = ((a &&& 0xFF) + (b &&& 0xFF)) / 2
-                            (r <<< 16) ||| (g <<< 8) ||| bl
-                        Some ({
-                            name = item.getString("name") |> Option.defaultValue ""
-                            normalTextColor = normalText
-                            selectedTextColor = item.getInt32("selectedTextColor") |> Option.defaultValue normalText
-                            mouseOverTextColor = item.getInt32("mouseOverTextColor") |> Option.defaultValue 0
-                            activeTextColor = item.getInt32("activeTextColor") |> Option.defaultValue 0
-                            flashTextColor = item.getInt32("flashTextColor") |> Option.defaultValue 0
-                            normalTabColor = normalTab
-                            selectedTabColor = item.getInt32("selectedTabColor") |> Option.defaultValue (midpointInt normalTab mouseOverTab)
-                            mouseOverTabColor = mouseOverTab
-                            activeTabColor = item.getInt32("activeTabColor") |> Option.defaultValue 0
-                            flashTabColor = item.getInt32("flashTabColor") |> Option.defaultValue 0
-                            normalBorderColor = normalBorder
-                            selectedBorderColor = item.getInt32("selectedBorderColor") |> Option.defaultValue normalBorder
-                            mouseOverBorderColor = item.getInt32("mouseOverBorderColor") |> Option.defaultValue 0
-                            activeBorderColor = item.getInt32("activeBorderColor") |> Option.defaultValue 0
-                            flashBorderColor = item.getInt32("flashBorderColor") |> Option.defaultValue 0
-                            addTabButtonNormalTabColor = item.getInt32("addTabButtonNormalTabColor") |> Option.defaultValue (item.getInt32("normalTabColor") |> Option.defaultValue 0)
-                            addTabButtonNormalTextColor = item.getInt32("addTabButtonNormalTextColor") |> Option.defaultValue (item.getInt32("normalTextColor") |> Option.defaultValue 0)
-                            addTabButtonNormalBorderColor = item.getInt32("addTabButtonNormalBorderColor") |> Option.defaultValue (item.getInt32("normalBorderColor") |> Option.defaultValue 0)
-                            addTabButtonMouseOverTabColor = item.getInt32("addTabButtonMouseOverTabColor") |> Option.defaultValue (item.getInt32("mouseOverTabColor") |> Option.defaultValue 0)
-                            addTabButtonMouseOverTextColor = item.getInt32("addTabButtonMouseOverTextColor") |> Option.defaultValue (item.getInt32("mouseOverTextColor") |> Option.defaultValue 0)
-                            addTabButtonMouseOverBorderColor = item.getInt32("addTabButtonMouseOverBorderColor") |> Option.defaultValue (item.getInt32("mouseOverBorderColor") |> Option.defaultValue 0)
-                            closeAllTabsButtonNormalTabColor = item.getInt32("closeAllTabsButtonNormalTabColor") |> Option.defaultValue (item.getInt32("normalTabColor") |> Option.defaultValue 0)
-                            closeAllTabsButtonNormalTextColor = item.getInt32("closeAllTabsButtonNormalTextColor") |> Option.defaultValue (item.getInt32("normalTextColor") |> Option.defaultValue 0)
-                            closeAllTabsButtonNormalBorderColor = item.getInt32("closeAllTabsButtonNormalBorderColor") |> Option.defaultValue (item.getInt32("normalBorderColor") |> Option.defaultValue 0)
-                            closeAllTabsButtonMouseOverTabColor = item.getInt32("closeAllTabsButtonMouseOverTabColor") |> Option.defaultValue (item.getInt32("mouseOverTabColor") |> Option.defaultValue 0)
-                            closeAllTabsButtonMouseOverTextColor = item.getInt32("closeAllTabsButtonMouseOverTextColor") |> Option.defaultValue (item.getInt32("mouseOverTextColor") |> Option.defaultValue 0)
-                            closeAllTabsButtonMouseOverBorderColor = item.getInt32("closeAllTabsButtonMouseOverBorderColor") |> Option.defaultValue (item.getInt32("mouseOverBorderColor") |> Option.defaultValue 0)
-                        } |> completeThemeButtons (fun key -> item.getInt32(key).IsSome))
+                        let colors = TabColorThemes.userColors (fun key -> item.getInt32(key)) |> Map.ofList
+                        let fields = FSharpType.GetRecordFields(typeof<ColorThemeData>)
+                        let values = fields |> Array.map (fun field ->
+                            if field.Name = "name" then box(item.getString("name") |> Option.defaultValue "")
+                            else
+                                let key =
+                                    if field.Name.StartsWith("addTabButton") || field.Name.StartsWith("closeAllTabsButton") then field.Name
+                                    else "tab" + Char.ToUpperInvariant(field.Name.[0]).ToString() + field.Name.Substring(1)
+                                box colors.[key])
+                        Some(FSharpValue.MakeRecord(typeof<ColorThemeData>, values) :?> ColorThemeData)
                     with | _ -> None
                 )
             | None -> []
@@ -1352,6 +1319,42 @@ type AppearanceView() as this =
         )
         found
 
+    let saveThemeSelection item =
+        let kind, name =
+            match item with
+            | Preset name -> "Preset", name
+            | CustomTheme name -> "User", name
+            | UnsavedCustom -> "Custom", ""
+        let root = Services.settings.root
+        let unchanged =
+            try
+                match root.getObject("SelectedColorTheme") with
+                | Some selection -> selection.getString("Kind") = Some kind && selection.getString("Name") = Some name
+                | None -> false
+            with _ -> false
+        if not unchanged then
+            let selection = JObject()
+            selection.setString("Kind", kind)
+            selection.setString("Name", name)
+            root.setObject("SelectedColorTheme", selection)
+            Services.settings.root <- root
+
+    let findSelectedTheme() =
+        let selected =
+            try
+                let selection = Services.settings.root.getObject("SelectedColorTheme").def(JObject())
+                let item =
+                    match selection.getString("Kind"), selection.getString("Name") with
+                    | Some "Preset", Some name -> Some(Preset name)
+                    | Some "User", Some name -> Some(CustomTheme name)
+                    | Some "Custom", _ -> Some UnsavedCustom
+                    | _ -> None
+                item |> Option.bind (fun value -> themeItems |> List.tryFindIndex ((=) value))
+            with _ -> None
+        match selected with
+        | Some index -> index
+        | None -> findMatchingTheme()
+
     // Get custom theme index in customThemes list by name
     let getCustomThemeIndex (name: string) =
         customThemes |> List.tryFindIndex (fun t -> t.name = name)
@@ -1620,6 +1623,7 @@ type AppearanceView() as this =
             if not initializingTheme && not suppressEvents then
                 let currentIndex = colorThemeComboBox.SelectedIndex
                 if currentIndex >= 0 && currentIndex < themeItems.Length then
+                    saveThemeSelection themeItems.[currentIndex]
                     match themeItems.[currentIndex] with
                     | Preset name ->
                         applyColorPreset(TabColorThemes.apply name Services.program.defaultTabAppearanceInfo)
@@ -1637,31 +1641,14 @@ type AppearanceView() as this =
     // Helper to switch to Custom when colors are manually changed
     let switchToCustom() =
         if not suppressEvents then
-            // First check if current colors match any theme
-            let matchIndex = findMatchingTheme()
-            if matchIndex >= 0 then
-                let previous = suppressEvents
-                suppressEvents <- true
-                try
-                    colorThemeComboBox.SelectedIndex <- matchIndex
-                finally
-                    suppressEvents <- previous
-            else
-                // Save current colors as Custom theme
-                savedCustomColors <- Some(getCurrentColors())
-                // Persist to settings file
-                saveSavedCustomColors savedCustomColors
-                // Refresh ComboBox items to include UnsavedCustom
-                refreshComboBoxItems()
-                // Switch to Custom (last item)
-                let customIndex = themeItems.Length - 1
-                if colorThemeComboBox.SelectedIndex <> customIndex then
-                    let previous = suppressEvents
-                    suppressEvents <- true
-                    try
-                        colorThemeComboBox.SelectedIndex <- customIndex
-                    finally
-                        suppressEvents <- previous
+            savedCustomColors <- Some(getCurrentColors())
+            saveSavedCustomColors savedCustomColors
+            let previous = suppressEvents
+            suppressEvents <- true
+            try
+                colorThemeComboBox.SelectedIndex <- themeItems.Length - 1
+            finally
+                suppressEvents <- previous
             updateButtonState()
 
     // Shared parser for clipboard themes; missing button colors follow the imported tab palette.
@@ -1780,6 +1767,31 @@ type AppearanceView() as this =
             | Some item -> item.Enabled <- customThemes.Length > 0
             | None -> ()
 
+    let selectLoadedTheme() =
+        let index = findSelectedTheme()
+        if index < 0 || themeItems.[index] = UnsavedCustom then
+            let displayed = getCurrentColors()
+            match savedCustomColors with
+            | Some saved when not (colorsMatch saved displayed) ->
+                // Preserve a displaced Custom palette only while loading an unmatched appearance.
+                let alreadySaved =
+                    (presetThemes |> List.exists (fun name -> colorsMatch (getPresetColors name) saved)) ||
+                    (customThemes |> List.exists (fun theme -> colorsMatch theme saved))
+                if not alreadySaved then
+                    let name = TabColorThemes.nextCustomName (customThemes |> List.map (fun theme -> theme.name))
+                    customThemes <- customThemes @ [{ saved with name = name }]
+                    saveCustomThemes customThemes
+                savedCustomColors <- Some displayed
+                saveSavedCustomColors savedCustomColors
+                saveThemeSelection UnsavedCustom
+                refreshComboBoxItems()
+                updateCopyAllSavedMenuState()
+            | None when index < 0 -> savedCustomColors <- Some displayed
+            | _ -> ()
+            colorThemeComboBox.SelectedIndex <- themeItems.Length - 1
+        else
+            colorThemeComboBox.SelectedIndex <- index
+
     let themeRandom = Random()
 
     let selectRandomTheme matches =
@@ -1896,6 +1908,7 @@ type AppearanceView() as this =
                         refreshComboBoxItems()
                         match lastAppliedTheme with
                         | Some theme ->
+                            saveThemeSelection (if theme.name = "Custom" then UnsavedCustom else CustomTheme theme.name)
                             applyCustomTheme theme
                             // Select the theme in ComboBox
                             let themeIndex = themeItems |> List.tryFindIndex (fun item ->
@@ -2089,6 +2102,14 @@ type AppearanceView() as this =
         label.Margin <- Padding(0)
         label
 
+    let deleteCustomTheme currentName =
+        customThemes <- customThemes |> List.filter (fun t -> t.name <> currentName)
+        saveCustomThemes customThemes
+        updateCopyAllSavedMenuState()
+        refreshComboBoxItems()
+        // Use the normal Custom selection path, without preserving the deleted palette.
+        colorThemeComboBox.SelectedIndex <- themeItems.Length - 1
+
     // Color Theme controls share columns 1 through 3 with localized actions.
     // Simple FlowLayoutPanel for ComboBox and buttons
     let themePanel =
@@ -2156,19 +2177,7 @@ type AppearanceView() as this =
                     // Edit existing custom theme
                     match showEditThemeDialog currentName with
                     | Some newName when String.IsNullOrWhiteSpace(newName) ->
-                        // Empty name means delete the theme
-                        customThemes <- customThemes |> List.filter (fun t -> t.name <> currentName)
-                        saveCustomThemes customThemes
-                        updateCopyAllSavedMenuState()
-                        // Ensure Custom item exists (save current colors if needed)
-                        if savedCustomColors.IsNone then
-                            savedCustomColors <- Some(getCurrentColors())
-                            saveSavedCustomColors savedCustomColors
-                        refreshComboBoxItems()
-                        // Switch to Custom (last item) - colors remain unchanged from current
-                        let customIndex = themeItems.Length - 1
-                        colorThemeComboBox.SelectedIndex <- customIndex
-                        updateButtonState()
+                        deleteCustomTheme currentName
                     | Some newName ->
                         // Rename the theme
                         customThemes <- customThemes |> List.map (fun t ->
@@ -2300,25 +2309,17 @@ type AppearanceView() as this =
         // Initialize editor values and set up change handlers
         setEditorValues appearance
         showEdges ()
-        editors.items.map(snd).iter <| fun editor ->
+        editors.items.iter <| fun (key, editor) ->
             editor.changed.Add <| fun() ->
                 if not suppressEvents then
+                    let isColor = List.contains key (TabColorThemes.tabKeys @ TabColorThemes.buttonKeys)
+                    if isColor then saveThemeSelection UnsavedCustom
                     this.applyAppearance()
-                    switchToCustom()
+                    if isColor then switchToCustom()
 
-        // Set initial ComboBox selection based on current colors
-        let matchIndex = findMatchingTheme()
-        if matchIndex >= 0 then
-            colorThemeComboBox.SelectedIndex <- matchIndex
-        else
-            // Reflect current colors in memory, as refresh does. Only a user
-            // edit persists Custom colors; constructing the view is read-only.
-            savedCustomColors <- Some(getCurrentColors())
-            refreshComboBoxItems()
-            colorThemeComboBox.SelectedIndex <- themeItems.Length - 1  // Custom
+        // Resolve the selection and preserve any displaced Custom palette.
+        selectLoadedTheme()
         updateButtonState()
-
-        // Construction only reflects the current theme; it is not a user edit.
         initializingTheme <- false
 
         // Finish all design layout before the containing form captures DPI data.
@@ -2372,13 +2373,7 @@ type AppearanceView() as this =
             setEditorValues Services.program.tabAppearanceInfo
             showEdges ()
             refreshComboBoxItems()
-            let matchIndex = findMatchingTheme()
-            if matchIndex >= 0 then
-                colorThemeComboBox.SelectedIndex <- matchIndex
-            else
-                // Reflect current colors without writing settings during refresh.
-                savedCustomColors <- Some(getCurrentColors())
-                colorThemeComboBox.SelectedIndex <- themeItems.Length - 1
+            selectLoadedTheme()
             updateButtonState()
             updateCopyAllSavedMenuState()
         finally

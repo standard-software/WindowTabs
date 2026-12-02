@@ -944,12 +944,39 @@ type Settings(isStandAlone) as this =
                                         Serialize.writeField appearance key value :?> TabAppearanceInfo
                                     with
                                     | _ -> appearance  // Skip invalid field and keep current value
-                                TabColorThemes.fallbackButtons (fun key ->
-                                    (Serialize.readField loaded key :?> Color).ToArgb() &&& 0xFFFFFF)
-                                |> List.fold (fun appearance (key, rgb) ->
-                                    if isNull (appearanceObject.Property(key)) then
-                                        Serialize.writeField appearance key (box(Color.FromRGB(rgb))) :?> TabAppearanceInfo
-                                    else appearance) loaded
+                                let selectedColors =
+                                    try
+                                        let selection = settingsJson.getObject("SelectedColorTheme").def(JObject())
+                                        let kind = selection.getString("Kind")
+                                        let users =
+                                            if kind = Some "User" then
+                                                match settingsJson.getValueCI("CustomColorThemes") with
+                                                | Some (:? JArray as items) ->
+                                                    items |> Seq.choose (fun token ->
+                                                        match token with
+                                                        | :? JObject as item ->
+                                                            try
+                                                                let item = normalizeColorNames item
+                                                                item.getString("name") |> Option.map (fun name ->
+                                                                    name, TabColorThemes.userColors (fun key -> item.getInt32(key)))
+                                                            with _ -> None
+                                                        | _ -> None) |> Seq.toList
+                                                | _ -> []
+                                            else []
+                                        TabColorThemes.resolveSelection kind (selection.getString("Name")) users
+                                    with _ -> None
+                                let completed =
+                                    TabColorThemes.fallbackButtons (fun key ->
+                                        (Serialize.readField loaded key :?> Color).ToArgb() &&& 0xFFFFFF)
+                                    |> List.fold (fun appearance (key, rgb) ->
+                                        if isNull (appearanceObject.Property(key)) then
+                                            Serialize.writeField appearance key (box(Color.FromRGB(rgb))) :?> TabAppearanceInfo
+                                        else appearance) loaded
+                                match selectedColors with
+                                | Some colors ->
+                                    colors |> List.fold (fun appearance (key, rgb) ->
+                                        Serialize.writeField appearance key (box(Color.FromRGB(rgb))) :?> TabAppearanceInfo) completed
+                                | None -> completed
                             with
                             | _ -> this.defaultTabAppearance  // Use default appearance if parsing fails
                     }

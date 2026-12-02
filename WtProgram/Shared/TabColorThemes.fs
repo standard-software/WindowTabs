@@ -192,3 +192,45 @@ module TabColorThemes =
                         for kind in ["TabColor"; "TextColor"; "BorderColor"] do
                             yield readTabColor ("tab" + state + kind)]
         List.zip buttonKeys buttons
+
+    let userColorKey (key: string) =
+        if key.StartsWith("tab") then
+            System.Char.ToLowerInvariant(key.[3]).ToString() + key.Substring(4)
+        else key
+
+    // Decode saved user palettes with the same legacy defaults as the editor.
+    let userColors (read: string -> int option) =
+        let value key = read key |> Option.defaultValue 0
+        let midpoint a b =
+            [0; 8; 16] |> List.sumBy (fun shift ->
+                ((((a >>> shift) &&& 255) + ((b >>> shift) &&& 255)) / 2) <<< shift)
+        let tabs = tabKeys |> List.map (fun key ->
+            let field = userColorKey key
+            let fallback =
+                match field with
+                | "selectedTabColor" -> midpoint (value "normalTabColor") (value "mouseOverTabColor")
+                | "selectedTextColor" -> value "normalTextColor"
+                | "selectedBorderColor" -> value "normalBorderColor"
+                | _ -> 0
+            key, (read field |> Option.defaultValue fallback))
+        let tabMap = Map.ofList tabs
+        let buttons = fallbackButtons (fun key -> tabMap.[key])
+                      |> List.map (fun (key, fallback) -> key, (read key |> Option.defaultValue fallback))
+        tabs @ buttons
+
+    // Resolve only within the saved kind; missing references retain saved colors.
+    let resolveSelection kind name userThemes =
+        match kind, name with
+        | Some "Preset", Some name ->
+            palettes |> List.tryFind (fun palette -> palette.name = name)
+            |> Option.map (fun palette -> List.zip (tabKeys @ buttonKeys) (palette.tabs @ palette.buttons))
+        | Some "User", Some name -> userThemes |> List.tryPick (fun (key, colors) -> if key = name then Some colors else None)
+        | _ -> None
+
+    // User theme names use exact, case-sensitive comparisons.
+    let nextCustomName names =
+        let existing = Set.ofList names
+        let rec findAvailable number =
+            let name = "Custom" + string number
+            if Set.contains name existing then findAvailable (number + 1) else name
+        findAvailable 1
