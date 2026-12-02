@@ -2,6 +2,18 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.03_next3
+
+- Tab color themes
+  - Wider steps between the normal, mouse-over and selected backgrounds
+    of the newer themes
+  - Adjusted the greens of the two Yamanote themes, Carbon Lime and
+    the mouse-over border of four dark themes
+  - The chosen theme is saved by its kind and name and selected at startup
+  - Deleting a user theme switches to the stored Custom colors
+- The menu of the close-all-tabs button [x] writes the counts of selected
+  and unselected tabs inline
+
 ## version ss_2026.12.03_next2
 
 - Added "Link tabs from another group to this group" to the tab menu
