@@ -1,4 +1,11 @@
 {
+  "CloseAllDirections": "所有方向的标签页",
+  "CloseTopOnly": "仅顶部标签页",
+  "CloseLeftOnly": "仅左侧标签页",
+  "CloseRightOnly": "仅右侧标签页",
+  "CloseBottomOnly": "仅底部标签页",
+  "CloseSelectedOnlyOn": "仅勾选已选标签页",
+  "CloseUnselectedOnlyOn": "仅勾选未选标签页",
   "Programs": "程序",
   "Refresh": "刷新",
   "ShowAllSettings": "显示所有设置",

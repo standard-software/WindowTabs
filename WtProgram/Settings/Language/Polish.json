@@ -1,4 +1,11 @@
 {
+  "CloseAllDirections": "Karty we wszystkich kierunkach",
+  "CloseTopOnly": "Tylko górne karty",
+  "CloseLeftOnly": "Tylko lewe karty",
+  "CloseRightOnly": "Tylko prawe karty",
+  "CloseBottomOnly": "Tylko dolne karty",
+  "CloseSelectedOnlyOn": "Zaznacz tylko wybrane karty",
+  "CloseUnselectedOnlyOn": "Zaznacz tylko niewybrane karty",
   "Programs": "Programy",
   "Refresh": "Odśwież",
   "ShowAllSettings": "Pokaż wszystkie ustawienia",

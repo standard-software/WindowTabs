@@ -1,4 +1,11 @@
 {
+  "CloseAllDirections": "모든 방향의 탭",
+  "CloseTopOnly": "위쪽 탭만",
+  "CloseLeftOnly": "왼쪽 탭만",
+  "CloseRightOnly": "오른쪽 탭만",
+  "CloseBottomOnly": "아래쪽 탭만",
+  "CloseSelectedOnlyOn": "선택한 탭만 체크",
+  "CloseUnselectedOnlyOn": "선택하지 않은 탭만 체크",
   "Programs": "프로그램",
   "Refresh": "새로 고침",
   "ShowAllSettings": "모든 설정 표시",

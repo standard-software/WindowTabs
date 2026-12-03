@@ -1,4 +1,11 @@
 {
+  "CloseAllDirections": "Onglets de toutes les directions",
+  "CloseTopOnly": "Onglets du haut uniquement",
+  "CloseLeftOnly": "Onglets de gauche uniquement",
+  "CloseRightOnly": "Onglets de droite uniquement",
+  "CloseBottomOnly": "Onglets du bas uniquement",
+  "CloseSelectedOnlyOn": "Cocher les onglets sélectionnés uniquement",
+  "CloseUnselectedOnlyOn": "Cocher les onglets non sélectionnés uniquement",
   "Programs": "Programmes",
   "Refresh": "Actualiser",
   "ShowAllSettings": "Afficher tous les paramètres",

@@ -1140,6 +1140,47 @@ module DarkMode =
                                             comboBoxTextColor this, darkPanel)
             this.OnDrawItem(args)
 
+    // Shared by native painting and offscreen layout verification.
+    let drawDarkComboBox (cmb: ComboBox) (g: Graphics) (r: Rectangle) =
+        // Background
+        use bg = new SolidBrush(darkPanel)
+        g.FillRectangle(bg, r)
+        // Right-edge arrow area
+        let arrowWidth = SystemInformation.HorizontalScrollBarArrowWidth
+        let arrowRect = Rectangle(r.Right - arrowWidth, r.Top, arrowWidth, r.Height)
+        use sep = new Pen(darkBorder)
+        g.DrawLine(sep, arrowRect.Left, arrowRect.Top + 2, arrowRect.Left, arrowRect.Bottom - 2)
+        drawDarkArrow g arrowRect true
+        // Selected item text. For DropDownList style there is no
+        // separate edit child, so we render the text ourselves to
+        // ensure a fully-themed appearance with no system paint
+        // leaking through.
+        if cmb.SelectedIndex >= 0 && (cmb :? PreviewComboBox) then
+            let itemRect = Rectangle(r.Left + 2, r.Top + 2, max 0 (r.Width - arrowWidth - 4), max 0 (r.Height - 4))
+            let state = g.Save()
+            try
+                g.SetClip(itemRect)
+                (cmb :?> PreviewComboBox).DrawSelectedItem(g, itemRect)
+            finally
+                g.Restore(state)
+        elif cmb.SelectedIndex >= 0 then
+            let txt =
+                match cmb.Items.[cmb.SelectedIndex] with
+                | null -> ""
+                | o -> o.ToString()
+            let textRect = Rectangle(r.Left + 4, r.Top, r.Width - arrowWidth - 8, r.Height)
+            TextRenderer.DrawText(
+                g, txt, cmb.Font, textRect, comboBoxTextColor cmb,
+                TextFormatFlags.Left ||| TextFormatFlags.VerticalCenter ||| TextFormatFlags.EndEllipsis)
+        elif not (System.String.IsNullOrEmpty(cmb.Text)) then
+            let textRect = Rectangle(r.Left + 4, r.Top, r.Width - arrowWidth - 8, r.Height)
+            TextRenderer.DrawText(
+                g, cmb.Text, cmb.Font, textRect, comboBoxTextColor cmb,
+                TextFormatFlags.Left ||| TextFormatFlags.VerticalCenter ||| TextFormatFlags.EndEllipsis)
+        // Border last so it sits on top of any earlier fill.
+        use border = new Pen(darkBorder)
+        g.DrawRectangle(border, Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1))
+
     type private DarkComboBoxSubclass(cmb: ComboBox) as this =
         inherit NativeWindow()
         let WM_PAINT = 0x000F
@@ -1150,45 +1191,7 @@ module DarkMode =
         let paintAll() =
             try
                 use g = Graphics.FromHwnd(cmb.Handle)
-                let r = cmb.ClientRectangle
-                // Background
-                use bg = new SolidBrush(darkPanel)
-                g.FillRectangle(bg, r)
-                // Right-edge arrow area
-                let arrowWidth = SystemInformation.HorizontalScrollBarArrowWidth
-                let arrowRect = Rectangle(r.Right - arrowWidth, r.Top, arrowWidth, r.Height)
-                use sep = new Pen(darkBorder)
-                g.DrawLine(sep, arrowRect.Left, arrowRect.Top + 2, arrowRect.Left, arrowRect.Bottom - 2)
-                drawDarkArrow g arrowRect true
-                // Selected item text. For DropDownList style there is no
-                // separate edit child, so we render the text ourselves to
-                // ensure a fully-themed appearance with no system paint
-                // leaking through.
-                if cmb.SelectedIndex >= 0 && (cmb :? PreviewComboBox) then
-                    let itemRect = Rectangle(r.Left + 2, r.Top + 2, max 0 (r.Width - arrowWidth - 4), max 0 (r.Height - 4))
-                    let state = g.Save()
-                    try
-                        g.SetClip(itemRect)
-                        (cmb :?> PreviewComboBox).DrawSelectedItem(g, itemRect)
-                    finally
-                        g.Restore(state)
-                elif cmb.SelectedIndex >= 0 then
-                    let txt =
-                        match cmb.Items.[cmb.SelectedIndex] with
-                        | null -> ""
-                        | o -> o.ToString()
-                    let textRect = Rectangle(r.Left + 4, r.Top, r.Width - arrowWidth - 8, r.Height)
-                    TextRenderer.DrawText(
-                        g, txt, cmb.Font, textRect, comboBoxTextColor cmb,
-                        TextFormatFlags.Left ||| TextFormatFlags.VerticalCenter ||| TextFormatFlags.EndEllipsis)
-                elif not (System.String.IsNullOrEmpty(cmb.Text)) then
-                    let textRect = Rectangle(r.Left + 4, r.Top, r.Width - arrowWidth - 8, r.Height)
-                    TextRenderer.DrawText(
-                        g, cmb.Text, cmb.Font, textRect, comboBoxTextColor cmb,
-                        TextFormatFlags.Left ||| TextFormatFlags.VerticalCenter ||| TextFormatFlags.EndEllipsis)
-                // Border last so it sits on top of any earlier fill.
-                use border = new Pen(darkBorder)
-                g.DrawRectangle(border, Rectangle(r.X, r.Y, r.Width - 1, r.Height - 1))
+                drawDarkComboBox cmb g cmb.ClientRectangle
             with _ -> ()
         do
             attach()

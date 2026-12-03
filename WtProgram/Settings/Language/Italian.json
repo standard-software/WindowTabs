@@ -1,4 +1,11 @@
 {
+  "CloseAllDirections": "Schede in tutte le direzioni",
+  "CloseTopOnly": "Solo schede in alto",
+  "CloseLeftOnly": "Solo schede a sinistra",
+  "CloseRightOnly": "Solo schede a destra",
+  "CloseBottomOnly": "Solo schede in basso",
+  "CloseSelectedOnlyOn": "Spunta solo le schede selezionate",
+  "CloseUnselectedOnlyOn": "Spunta solo le schede non selezionate",
   "Programs": "Programmi",
   "Refresh": "Aggiorna",
   "ShowAllSettings": "Mostra tutte le impostazioni",

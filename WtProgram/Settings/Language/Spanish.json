@@ -1,4 +1,11 @@
 {
+  "CloseAllDirections": "Pestañas en todas las direcciones",
+  "CloseTopOnly": "Solo pestañas superiores",
+  "CloseLeftOnly": "Solo pestañas izquierdas",
+  "CloseRightOnly": "Solo pestañas derechas",
+  "CloseBottomOnly": "Solo pestañas inferiores",
+  "CloseSelectedOnlyOn": "Marcar solo pestañas seleccionadas",
+  "CloseUnselectedOnlyOn": "Marcar solo pestañas no seleccionadas",
   "Programs": "Programas",
   "Refresh": "Actualizar",
   "ShowAllSettings": "Mostrar toda la configuración",

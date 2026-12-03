@@ -1,4 +1,11 @@
 {
+  "CloseAllDirections": "Thẻ ở mọi hướng",
+  "CloseTopOnly": "Chỉ thẻ trên",
+  "CloseLeftOnly": "Chỉ thẻ trái",
+  "CloseRightOnly": "Chỉ thẻ phải",
+  "CloseBottomOnly": "Chỉ thẻ dưới",
+  "CloseSelectedOnlyOn": "Chỉ đánh dấu thẻ đã chọn",
+  "CloseUnselectedOnlyOn": "Chỉ đánh dấu thẻ chưa chọn",
   "Programs": "Chương trình",
   "Refresh": "Làm mới",
   "ShowAllSettings": "Hiển thị tất cả cài đặt",

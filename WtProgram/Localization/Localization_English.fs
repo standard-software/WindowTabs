@@ -206,6 +206,13 @@ module Localization_English =
 
         ("Copy", "Copy")
         ("Paste", "Paste")
+        ("CloseAllDirections", "Tabs in all directions")
+        ("CloseTopOnly", "Top tabs only")
+        ("CloseLeftOnly", "Left tabs only")
+        ("CloseRightOnly", "Right tabs only")
+        ("CloseBottomOnly", "Bottom tabs only")
+        ("CloseSelectedOnlyOn", "Check selected tabs only")
+        ("CloseUnselectedOnlyOn", "Check unselected tabs only")
         ("SelectAll", "Select All")
         ("Reset", "Reset")
 

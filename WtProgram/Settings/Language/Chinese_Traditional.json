@@ -1,4 +1,11 @@
 {
+  "CloseAllDirections": "所有方向的分頁",
+  "CloseTopOnly": "僅頂部分頁",
+  "CloseLeftOnly": "僅左側分頁",
+  "CloseRightOnly": "僅右側分頁",
+  "CloseBottomOnly": "僅底部分頁",
+  "CloseSelectedOnlyOn": "僅勾選已選分頁",
+  "CloseUnselectedOnlyOn": "僅勾選未選分頁",
   "Programs": "程式",
   "Refresh": "重新整理",
   "ShowAllSettings": "顯示所有設定",

@@ -1,4 +1,11 @@
 {
+  "CloseAllDirections": "Tab di semua arah",
+  "CloseTopOnly": "Hanya tab atas",
+  "CloseLeftOnly": "Hanya tab kiri",
+  "CloseRightOnly": "Hanya tab kanan",
+  "CloseBottomOnly": "Hanya tab bawah",
+  "CloseSelectedOnlyOn": "Centang hanya tab terpilih",
+  "CloseUnselectedOnlyOn": "Centang hanya tab yang tidak dipilih",
   "Programs": "Program",
   "Refresh": "Segarkan",
   "ShowAllSettings": "Tampilkan semua pengaturan",

@@ -1,4 +1,11 @@
 {
+  "CloseAllDirections": "Tabs aller Richtungen",
+  "CloseTopOnly": "Nur obere Tabs",
+  "CloseLeftOnly": "Nur linke Tabs",
+  "CloseRightOnly": "Nur rechte Tabs",
+  "CloseBottomOnly": "Nur untere Tabs",
+  "CloseSelectedOnlyOn": "Nur ausgewählte Tabs ankreuzen",
+  "CloseUnselectedOnlyOn": "Nur nicht ausgewählte Tabs ankreuzen",
   "Programs": "Programme",
   "Refresh": "Aktualisieren",
   "ShowAllSettings": "Alle Einstellungen anzeigen",

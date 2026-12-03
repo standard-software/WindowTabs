@@ -1,4 +1,11 @@
 {
+  "CloseAllDirections": "すべての方向のタブ",
+  "CloseTopOnly": "上タブのみ",
+  "CloseLeftOnly": "左タブのみ",
+  "CloseRightOnly": "右タブのみ",
+  "CloseBottomOnly": "下タブのみ",
+  "CloseSelectedOnlyOn": "選択タブのみON",
+  "CloseUnselectedOnlyOn": "選択されていないタブのみON",
   "Programs": "プログラム",
   "Refresh": "更新",
   "ShowAllSettings": "すべての設定を表示",

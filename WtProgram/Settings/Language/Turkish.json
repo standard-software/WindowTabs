@@ -1,4 +1,11 @@
 {
+  "CloseAllDirections": "Tüm yönlerdeki sekmeler",
+  "CloseTopOnly": "Yalnızca üst sekmeler",
+  "CloseLeftOnly": "Yalnızca sol sekmeler",
+  "CloseRightOnly": "Yalnızca sağ sekmeler",
+  "CloseBottomOnly": "Yalnızca alt sekmeler",
+  "CloseSelectedOnlyOn": "Yalnızca seçili sekmeleri işaretle",
+  "CloseUnselectedOnlyOn": "Yalnızca seçili olmayan sekmeleri işaretle",
   "Programs": "Programlar",
   "Refresh": "Yenile",
   "ShowAllSettings": "Tüm ayarları göster",

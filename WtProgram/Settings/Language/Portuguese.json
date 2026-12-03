@@ -1,4 +1,11 @@
 {
+  "CloseAllDirections": "Abas em todas as direções",
+  "CloseTopOnly": "Somente abas superiores",
+  "CloseLeftOnly": "Somente abas à esquerda",
+  "CloseRightOnly": "Somente abas à direita",
+  "CloseBottomOnly": "Somente abas inferiores",
+  "CloseSelectedOnlyOn": "Marcar somente abas selecionadas",
+  "CloseUnselectedOnlyOn": "Marcar somente abas não selecionadas",
   "Programs": "Programas",
   "Refresh": "Atualizar",
   "ShowAllSettings": "Mostrar todas as configurações",

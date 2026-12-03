@@ -1457,7 +1457,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     |> List.collect (fun edge -> (this.ts.bandOf edge).list)
                     |> List.map (fun (Tab hwnd) -> hwnd)
                 let names = snapshot |> List.map (fun hwnd -> (this.ts.tabInfo(Tab hwnd)).text)
-                match AppDialog.selectTabsAt bounds workArea scale names with
+                let edges = snapshot |> List.map (fun hwnd -> this.ts.edgeOf(Tab hwnd))
+                let retained = this.ts.zorder.tryHead |> Option.map (fun (Tab hwnd) -> this.actionTargets(hwnd) |> Set.ofList) |> Option.defaultValue Set.empty
+                let selected = snapshot |> List.map retained.Contains
+                match AppDialog.selectTabsAt bounds workArea scale names edges selected with
                 | None -> ()
                 | Some checkedItems ->
                     let current = group.windows.items.list |> Set.ofList
