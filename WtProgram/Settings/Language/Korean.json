@@ -27,6 +27,8 @@
   "CloseAllTabsButtonBehavior": "모든 탭 닫기 버튼 동작",
   "CloseAllTabsButtonDisplay": "모든 탭 닫기 버튼 표시",
   "CloseAllShowHidden": "표시 안 함",
+  "CloseAllFirstStart": "탭이 있는 첫 번째 가장자리 / 시작",
+  "CloseAllFirstEnd": "탭이 있는 첫 번째 가장자리 / 끝",
   "CloseAllTopStart": "위쪽 탭 / 왼쪽 끝",
   "CloseAllTopEnd": "위쪽 탭 / 오른쪽 끝",
   "CloseAllLeftStart": "왼쪽 탭 / 위쪽 끝",

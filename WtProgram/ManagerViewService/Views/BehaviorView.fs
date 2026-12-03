@@ -88,7 +88,8 @@ type InteractionView() =
 
     let closeAllPositionControl =
         let choices = TabEdgeSettings.closeAllChoices
-        let keys = ["CloseAllShowHidden"; "CloseAllTopStart"; "CloseAllTopEnd";
+        let keys = ["CloseAllShowHidden"; "CloseAllFirstStart"; "CloseAllFirstEnd";
+                    "CloseAllTopStart"; "CloseAllTopEnd";
                     "CloseAllLeftStart"; "CloseAllLeftEnd"; "CloseAllRightStart";
                     "CloseAllRightEnd"; "CloseAllBottomStart"; "CloseAllBottomEnd"]
         let combo = EdgeRows.choice (keys |> List.map Localization.getString)

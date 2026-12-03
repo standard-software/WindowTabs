@@ -27,6 +27,8 @@
   "CloseAllTabsButtonBehavior": "Comportamento do botão Fechar todas as guias",
   "CloseAllTabsButtonDisplay": "Exibição do botão Fechar todas as guias",
   "CloseAllShowHidden": "Não mostrar",
+  "CloseAllFirstStart": "Primeiro lado com guias / Início",
+  "CloseAllFirstEnd": "Primeiro lado com guias / Fim",
   "CloseAllTopStart": "Guias superiores / Extremidade esquerda",
   "CloseAllTopEnd": "Guias superiores / Extremidade direita",
   "CloseAllLeftStart": "Guias à esquerda / Extremidade superior",

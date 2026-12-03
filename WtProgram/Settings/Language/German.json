@@ -27,6 +27,8 @@
   "CloseAllTabsButtonBehavior": "Verhalten der Schaltfläche zum Schließen aller Tabs",
   "CloseAllTabsButtonDisplay": "Anzeige der Schaltfläche zum Schließen aller Tabs",
   "CloseAllShowHidden": "Nicht anzeigen",
+  "CloseAllFirstStart": "Erste Seite mit Tabs / Anfang",
+  "CloseAllFirstEnd": "Erste Seite mit Tabs / Ende",
   "CloseAllTopStart": "Obere Tabs / Linkes Ende",
   "CloseAllTopEnd": "Obere Tabs / Rechtes Ende",
   "CloseAllLeftStart": "Linke Tabs / Oberes Ende",

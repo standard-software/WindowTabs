@@ -27,6 +27,8 @@
   "CloseAllTabsButtonBehavior": "關閉所有分頁按鈕的動作",
   "CloseAllTabsButtonDisplay": "關閉所有分頁按鈕的顯示",
   "CloseAllShowHidden": "不顯示",
+  "CloseAllFirstStart": "首個有分頁的邊 / 起始端",
+  "CloseAllFirstEnd": "首個有分頁的邊 / 末端",
   "CloseAllTopStart": "上方分頁 / 左端",
   "CloseAllTopEnd": "上方分頁 / 右端",
   "CloseAllLeftStart": "左側分頁 / 上端",

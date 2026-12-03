@@ -27,6 +27,8 @@
   "CloseAllTabsButtonBehavior": "すべてのタブを閉じるボタンの動作",
   "CloseAllTabsButtonDisplay": "すべてのタブを閉じるボタンの表示",
   "CloseAllShowHidden": "表示しねえ",
+  "CloseAllFirstStart": "先頭タブ方向の先端",
+  "CloseAllFirstEnd": "先頭タブ方向の末端",
   "CloseAllTopStart": "上タブ左端",
   "CloseAllTopEnd": "上タブ右端",
   "CloseAllLeftStart": "左タブ上端",

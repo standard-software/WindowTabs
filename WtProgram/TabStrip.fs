@@ -213,8 +213,10 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // The edges whose strip shows add-tab buttons (AddTabButton), as the
     // settings have them; an edge tabs may not use shows none.
     let addTabEdgesCell = Cell.create(Set.empty<TabEdges.Edge>)
-    // Visibility mode and independent ends for each edge's close-all buttons.
-    let closeAllCell = Cell.create(Map.empty<TabEdges.Edge, TabEdgeSettings.CloseAllEdge>)
+    // Saved close-all position; the first occupied edge is resolved from live tabs.
+    let closeAllCell = Cell.create(None: TabEdgeSettings.CloseAllPosition option)
+    // Some None also freezes an initially empty group for the whole drag.
+    let closeAllDragEdgeCell = Cell.create(None: TabEdges.Edge option option)
     let addTabHoverCell = Cell.create(None : (TabEdges.Edge * AddTabButton.Slot) option)
     let mutable addTabPress : (TabEdges.Edge * AddTabButton.Slot * MouseButton) option = None
     let capturedCell = Cell.create(None : Option<Tab*TabPart>)
@@ -470,6 +472,11 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                                 this.updateEdgeWindows()
                             | None -> ()) |> ignore
             with _ -> ()))
+        // Input-cell notifications run after Cell computations have unwound.
+        // Never mutate hover Cells from the rendering listener below.
+        for changed in [(closeAllCell :> ICellOutput<_>).changed; (visualOrderCell :> ICellOutput<_>).changed;
+                        (tabEdgeCell :> ICellOutput<_>).changed; (closeAllDragEdgeCell :> ICellOutput<_>).changed] do
+            changed.Add(fun () -> this.clearStaleCloseAllInput())
         Cell.listen <| fun() ->
             this.update()
        
@@ -549,30 +556,37 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // The close-all button shares drawing and input with add-tab buttons.
     // Its place is reserved outside the tab layout on the selected edge.
 
-    /// Per-edge visibility and ends; tab-dependent visibility follows bandOf.
-    member this.setCloseAll(place: Map<TabEdges.Edge, TabEdgeSettings.CloseAllEdge>) =
-        if closeAllCell.value <> place then
-            Cell.beginUpdate()
-            closeAllCell.set(place)
+    member this.setCloseAll(place: TabEdgeSettings.CloseAllPosition option) =
+        if closeAllCell.value <> place then closeAllCell.set(place)
+
+    member private this.resolvedCloseAll =
+        TabEdgeSettings.resolveCloseAll closeAllCell.value (fun () ->
+            match closeAllDragEdgeCell.value with
+            | Some edge -> edge
+            | None -> TabEdges.priority |> List.tryFind (fun edge -> not (this.bandOf edge).isEmpty))
+
+    member private this.clearStaleCloseAllInput() =
+        let resolved = this.resolvedCloseAll |> Option.filter (fun (edge, _) -> not (this.bandOf edge).isEmpty)
+        Cell.beginUpdate()
+        try
             match addTabHoverCell.value with
-            | Some(_, AddTabButton.CloseAll _) -> addTabHoverCell.set(None)
+            | Some(edge, AddTabButton.CloseAll atStart) when resolved <> Some(edge, atStart) -> addTabHoverCell.set(None)
             | _ -> ()
             match addTabPress with
-            | Some(edge, AddTabButton.CloseAll _, _) ->
+            | Some(edge, AddTabButton.CloseAll atStart, _) when resolved <> Some(edge, atStart) ->
                 addTabPress <- None
                 this.windowOf edge |> Option.iter (fun w -> if w.hasCapture then w.releaseCapture())
             | _ -> ()
-            Cell.endUpdate()
+        finally Cell.endUpdate()
+
+    member this.beginCloseAllDrag() =
+        if closeAllDragEdgeCell.value.IsNone then
+            // Fixed/hidden positions do not scan bands; only dynamic positions use the snapshot.
+            let edge = this.resolvedCloseAll |> Option.map fst
+            closeAllDragEdgeCell.set(Some edge)
 
     member this.hasCloseAllOn (edge: TabEdges.Edge) : bool =
-        closeAllCell.value |> Map.tryFind edge
-        |> Option.exists (TabEdgeSettings.closeAllVisible (not (this.bandOf edge).isEmpty))
-
-    member private this.closeAllAtStart (edge: TabEdges.Edge) : bool =
-        this.hasCloseAllOn edge && (closeAllCell.value |> Map.tryFind edge |> Option.exists (fun value -> value.atStart))
-
-    member private this.closeAllAtEnd (edge: TabEdges.Edge) : bool =
-        this.hasCloseAllOn edge && (closeAllCell.value |> Map.tryFind edge |> Option.exists (fun value -> value.atEnd))
+        this.resolvedCloseAll |> Option.exists (fun (selected, _) -> selected = edge && not (this.bandOf edge).isEmpty)
 
     // How long a button of an edge's strip wants to be: as long as the
     // strip's tabs are high - a square on every strip, a row written across
@@ -585,7 +599,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         else size.height - 1
 
     // Read appearance without asking for a layout: layout itself reserves these offsets.
-    member private this.buttonOffsetsFor (edge: TabEdges.Edge) lengthOverride =
+    member private this.buttonOffsetsFor (edge: TabEdges.Edge) lengthOverride closeAll =
         let a =
             match edgePlacementCell.value.TryFind(edge) with
             | Some(_, appearance, _) when edge <> TabEdges.Edge.Top -> appearance
@@ -606,21 +620,20 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             // A scroll control, not a tab, borders each reserved button place.
             let size = this.logicalSizeOf edge
             let candidate = AddTabButton.layout (this.buttonWanted edge size) size.width true
-                                (this.addButtonsEnabledOn edge) (this.hasCloseAllOn edge && this.closeAllAtStart edge)
-                                (this.hasCloseAllOn edge && this.closeAllAtEnd edge) offsets
+                                (this.addButtonsEnabledOn edge) (closeAll = Some(edge, true))
+                                (closeAll = Some(edge, false)) offsets
             let count = (this.bandOf edge).list.Length
             if count > 0 && (count - 1) * (length - overlap) + length > candidate.tabLength then 0, 0
             else offsets
         else offsets
 
-    member private this.buttonOffsets edge = this.buttonOffsetsFor edge None
-
     member private this.buttonLayout (edge: TabEdges.Edge) =
+        let closeAll = this.resolvedCloseAll
         let size = this.logicalSizeOf edge
         let hasTabs = not (this.bandOf edge).isEmpty
         AddTabButton.layout (this.buttonWanted edge size) size.width hasTabs
-            (this.addButtonsEnabledOn edge) (hasTabs && this.hasCloseAllOn edge && this.closeAllAtStart edge)
-            (hasTabs && this.hasCloseAllOn edge && this.closeAllAtEnd edge) (this.buttonOffsetsFor edge None)
+            (this.addButtonsEnabledOn edge) (closeAll = Some(edge, true))
+            (closeAll = Some(edge, false)) (this.buttonOffsetsFor edge None closeAll)
 
     // Use the decorator placement for both tabs and empty-edge drop targets.
     member private this.placementOf (edge: TabEdges.Edge) : (Rect * TabAppearanceInfo * float) option =
@@ -1240,8 +1253,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // Compute shared button positions only while idle; dragging hides all buttons.
     // A hidden add button can supply the same anchor for the trailing close button.
     member private this.buttonPositionsOn (edge: TabEdges.Edge) (buttons: AddTabButton.Layout) button needFirst =
+        let closeAll = this.resolvedCloseAll
         let area = (this.logicalSizeOf edge).width - buttons.addLength - buttons.closeReservation
-        let leading, trailing = this.buttonOffsets edge |> AddTabButton.placementOffsets buttons
+        let leading, trailing = this.buttonOffsetsFor edge None closeAll |> AddTabButton.placementOffsets buttons
         match this.acrossOf edge with
         | Some(layout) ->
             let band = (this.bandOf edge).list
@@ -1266,7 +1280,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let startEnd, endStart, hasStart, hasEnd = ts.groupExtents
             // Without a slide, adjustedVisualOrder is visualOrder and tabOffsetInGroup
             // walks each alignment in that same order. No location sort is needed.
-            let offsets tab = this.buttonOffsetsFor edge (Some(max 1 (int (ts.lengthOf tab)))) |> AddTabButton.placementOffsets buttons
+            let offsets tab = this.buttonOffsetsFor edge (Some(max 1 (int (ts.lengthOf tab)))) closeAll |> AddTabButton.placementOffsets buttons
             let startValue, headValue, _, firstValue =
                 AddTabButton.endpointValues (fun t -> this.getTabAlign(t) = TopLeft) needFirst offsets ts.visualOrder.list
             let startTail = startValue |> Option.map snd |> Option.defaultValue trailing
@@ -3525,6 +3539,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     // Drag capture belongs to another window, so this strip may miss MouseUp.
     member this.endDragCapture() =
+        closeAllDragEdgeCell.set(None)
         tooltipDragActive <- false
         capturedCell.set(None)
 

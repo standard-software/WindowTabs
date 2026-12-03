@@ -27,6 +27,8 @@
   "CloseAllTabsButtonBehavior": "Perilaku tombol tutup semua tab",
   "CloseAllTabsButtonDisplay": "Tampilan tombol tutup semua tab",
   "CloseAllShowHidden": "Jangan tampilkan",
+  "CloseAllFirstStart": "Sisi pertama yang memiliki tab / Awal",
+  "CloseAllFirstEnd": "Sisi pertama yang memiliki tab / Akhir",
   "CloseAllTopStart": "Tab atas / Ujung kiri",
   "CloseAllTopEnd": "Tab atas / Ujung kanan",
   "CloseAllLeftStart": "Tab kiri / Ujung atas",

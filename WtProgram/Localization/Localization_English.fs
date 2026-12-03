@@ -56,6 +56,8 @@ module Localization_English =
         ("CloseAllTabsButtonBehavior", "Close-all-tabs button behavior")
         ("CloseAllTabsButtonDisplay", "Close-all-tabs button display")
         ("CloseAllShowHidden", "Do not show")
+        ("CloseAllFirstStart", "First edge with tabs / Start")
+        ("CloseAllFirstEnd", "First edge with tabs / End")
         ("CloseAllTopStart", "Top tabs / Left end")
         ("CloseAllTopEnd", "Top tabs / Right end")
         ("CloseAllLeftStart", "Left tabs / Top end")

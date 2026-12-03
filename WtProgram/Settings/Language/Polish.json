@@ -27,6 +27,8 @@
   "CloseAllTabsButtonBehavior": "Działanie przycisku zamykania wszystkich kart",
   "CloseAllTabsButtonDisplay": "Wyświetlanie przycisku zamykania wszystkich kart",
   "CloseAllShowHidden": "Nie pokazuj",
+  "CloseAllFirstStart": "Pierwsza krawędź z kartami / Początek",
+  "CloseAllFirstEnd": "Pierwsza krawędź z kartami / Koniec",
   "CloseAllTopStart": "Górne karty / Lewy koniec",
   "CloseAllTopEnd": "Górne karty / Prawy koniec",
   "CloseAllLeftStart": "Lewe karty / Górny koniec",

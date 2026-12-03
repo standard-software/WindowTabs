@@ -27,6 +27,8 @@
   "CloseAllTabsButtonBehavior": "Comportamento del pulsante Chiudi tutte le schede",
   "CloseAllTabsButtonDisplay": "Visualizzazione del pulsante Chiudi tutte le schede",
   "CloseAllShowHidden": "Non mostrare",
+  "CloseAllFirstStart": "Primo lato con schede / Inizio",
+  "CloseAllFirstEnd": "Primo lato con schede / Fine",
   "CloseAllTopStart": "Schede superiori / Estremità sinistra",
   "CloseAllTopEnd": "Schede superiori / Estremità destra",
   "CloseAllLeftStart": "Schede a sinistra / Estremità superiore",

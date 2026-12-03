@@ -27,6 +27,8 @@
   "CloseAllTabsButtonBehavior": "Hành vi của nút đóng tất cả thẻ",
   "CloseAllTabsButtonDisplay": "Hiển thị nút đóng tất cả thẻ",
   "CloseAllShowHidden": "Không hiển thị",
+  "CloseAllFirstStart": "Cạnh có thẻ đầu tiên / Đầu",
+  "CloseAllFirstEnd": "Cạnh có thẻ đầu tiên / Cuối",
   "CloseAllTopStart": "Thẻ trên / Đầu bên trái",
   "CloseAllTopEnd": "Thẻ trên / Đầu bên phải",
   "CloseAllLeftStart": "Thẻ trái / Đầu trên",

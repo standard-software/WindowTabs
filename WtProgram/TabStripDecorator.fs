@@ -909,7 +909,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             TabEdges.edgesOf allowed
             |> List.filter (fun edge -> try TabEdgeSettings.addTabButton root edge with _ -> false)
             |> Set.ofList)
-        let closeAll = try TabEdgeSettings.closeAllSettings root with _ -> Map.empty
+        let closeAll = try TabEdgeSettings.closeAllPosition root with _ -> TabEdgeSettings.closeAllDefault
         this.ts.setCloseAll(closeAll)
 
     // A window for each allowed edge other than the top that has none yet,
@@ -4734,6 +4734,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         if this.invokeSync (fun () ->
             this.ts.hasCloseAllOn edge && not (TabEdges.isAllowed this.ts.allowedEdges edge)) then false else
         let accepted = this.invokeSync <| fun() ->
+            this.ts.beginCloseAllDrag()
             let dragInfo = data :?> TabDragInfo
             let (Tab(hwnd)) = dragInfo.tab
 #if DEBUG
@@ -5536,6 +5537,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             let dispatch = if ownDragBlock.IsSome then this.invokeSync else this.invokeAsync
             dispatch <| fun() ->
                 let beginDrag() =
+                    this.ts.beginCloseAllDrag()
                     this.ts.tooltipDragging <- true
                     isDraggingCell.value <- true
                     group.repairStripZorder("drag-begin")

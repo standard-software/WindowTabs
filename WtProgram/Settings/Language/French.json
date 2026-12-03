@@ -27,6 +27,8 @@
   "CloseAllTabsButtonBehavior": "Comportement du bouton de fermeture de tous les onglets",
   "CloseAllTabsButtonDisplay": "Affichage du bouton de fermeture de tous les onglets",
   "CloseAllShowHidden": "Ne pas afficher",
+  "CloseAllFirstStart": "Premier côté avec onglets / Début",
+  "CloseAllFirstEnd": "Premier côté avec onglets / Fin",
   "CloseAllTopStart": "Onglets du haut / Extrémité gauche",
   "CloseAllTopEnd": "Onglets du haut / Extrémité droite",
   "CloseAllLeftStart": "Onglets de gauche / Extrémité haute",

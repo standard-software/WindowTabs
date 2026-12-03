@@ -27,6 +27,8 @@
   "CloseAllTabsButtonBehavior": "关闭所有标签页按钮的行为",
   "CloseAllTabsButtonDisplay": "关闭所有标签页按钮的显示",
   "CloseAllShowHidden": "不显示",
+  "CloseAllFirstStart": "首个有标签页的边 / 起始端",
+  "CloseAllFirstEnd": "首个有标签页的边 / 末端",
   "CloseAllTopStart": "顶部标签页 / 左端",
   "CloseAllTopEnd": "顶部标签页 / 右端",
   "CloseAllLeftStart": "左侧标签页 / 顶端",

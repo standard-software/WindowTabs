@@ -206,23 +206,27 @@ module TabEdgeSettings =
     [<Literal>]
     let closeAllButtonKey = "CloseAllTabsButtonPosition"
 
+    type CloseAllPosition = FixedEdge of Edge * bool | FirstEdge of bool
+
     /// Every place the button can stand at, in the order the settings dialog
     /// lists them, each with the name the file keeps it under: the edge, and
     /// whether the button is at the edge's start (its left end, or the top
     /// end of a left or right edge).
-    let closeAllChoices : (string * (Edge * bool) option) list =
+    let closeAllChoices : (string * CloseAllPosition option) list =
         [ "none", None
-          "topStart", Some(Edge.Top, true)
-          "topEnd", Some(Edge.Top, false)
-          "leftStart", Some(Edge.Left, true)
-          "leftEnd", Some(Edge.Left, false)
-          "rightStart", Some(Edge.Right, true)
-          "rightEnd", Some(Edge.Right, false)
-          "bottomStart", Some(Edge.Bottom, true)
-          "bottomEnd", Some(Edge.Bottom, false) ]
+          "firstStart", Some(FirstEdge true)
+          "firstEnd", Some(FirstEdge false)
+          "topStart", Some(FixedEdge(Edge.Top, true))
+          "topEnd", Some(FixedEdge(Edge.Top, false))
+          "leftStart", Some(FixedEdge(Edge.Left, true))
+          "leftEnd", Some(FixedEdge(Edge.Left, false))
+          "rightStart", Some(FixedEdge(Edge.Right, true))
+          "rightEnd", Some(FixedEdge(Edge.Right, false))
+          "bottomStart", Some(FixedEdge(Edge.Bottom, true))
+          "bottomEnd", Some(FixedEdge(Edge.Bottom, false)) ]
 
     /// Default position for a missing or unrecognized setting.
-    let closeAllDefault : (Edge * bool) option = Some(Edge.Top, false)
+    let closeAllDefault : CloseAllPosition option = Some(FirstEdge false)
 
     [<Literal>]
     let closeAllModeKey = "CloseAllTabsButtonMode"
@@ -249,10 +253,18 @@ module TabEdgeSettings =
         |> Option.map snd
         |> Option.defaultValue closeAllDefault
 
-    let closeAllSettings (root: JObject) : Map<Edge, CloseAllEdge> =
-        let position = closeAllPosition root
+    /// Resolve lazily: fixed and hidden positions never inspect occupied edges.
+    let resolveCloseAll position firstEdge =
+        match position with
+        | Some(FixedEdge(edge, atStart)) -> Some(edge, atStart)
+        | Some(FirstEdge atStart) -> firstEdge() |> Option.map (fun edge -> edge, atStart)
+        | None -> None
+
+    let closeAllSettings (position: CloseAllPosition option) (occupiedEdges: Edge list) : Map<Edge, CloseAllEdge> =
+        let resolved = resolveCloseAll position (fun () ->
+            priority |> List.tryFind (fun edge -> List.contains edge occupiedEdges))
         priority |> List.map (fun edge ->
-            let selected = position |> Option.filter (fun (e, _) -> e = edge)
+            let selected = resolved |> Option.filter (fun (e, _) -> e = edge)
             edge, { atStart = selected |> Option.exists snd
                     atEnd = selected |> Option.exists (snd >> not) }) |> Map.ofList
 

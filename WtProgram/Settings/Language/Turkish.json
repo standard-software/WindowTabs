@@ -27,6 +27,8 @@
   "CloseAllTabsButtonBehavior": "Tüm sekmeleri kapat düğmesinin davranışı",
   "CloseAllTabsButtonDisplay": "Tüm sekmeleri kapat düğmesinin görünümü",
   "CloseAllShowHidden": "Gösterme",
+  "CloseAllFirstStart": "Sekme içeren ilk kenar / Başlangıç",
+  "CloseAllFirstEnd": "Sekme içeren ilk kenar / Bitiş",
   "CloseAllTopStart": "Üst sekmeler / Sol uç",
   "CloseAllTopEnd": "Üst sekmeler / Sağ uç",
   "CloseAllLeftStart": "Sol sekmeler / Üst uç",

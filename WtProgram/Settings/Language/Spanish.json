@@ -27,6 +27,8 @@
   "CloseAllTabsButtonBehavior": "Comportamiento del botón Cerrar todas las pestañas",
   "CloseAllTabsButtonDisplay": "Visualización del botón Cerrar todas las pestañas",
   "CloseAllShowHidden": "No mostrar",
+  "CloseAllFirstStart": "Primer lado con pestañas / Inicio",
+  "CloseAllFirstEnd": "Primer lado con pestañas / Final",
   "CloseAllTopStart": "Pestañas superiores / Extremo izquierdo",
   "CloseAllTopEnd": "Pestañas superiores / Extremo derecho",
   "CloseAllLeftStart": "Pestañas izquierdas / Extremo superior",
