@@ -1235,6 +1235,17 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let startEnd, endStart, hasStart, hasEnd = (this.tsOn edge).groupExtents
             AddTabButton.positions area button hasStart hasEnd startEnd endStart
 
+    // Use the same alignment and pinned widths as the tab layout. Scrolling
+    // side rows keep the leading reservation before their scroll control.
+    member private this.firstTabStartOn (edge: TabEdges.Edge) =
+        match this.acrossOf edge with
+        | Some(layout) ->
+            if layout.viewStart > 0 || layout.placed.IsEmpty then 0.0
+            else layout.placed |> List.map (fun (_, _, y, _) -> float y) |> List.min
+        | None ->
+            let _, endStart, hasStart, hasEnd = (this.tsOn edge).groupExtents
+            if hasStart || not hasEnd then 0.0 else endStart
+
     // Rectangles are relative to the tab area, before its leading offset.
     member private this.plusButtonsOn (edge: TabEdges.Edge) : (AddTabButton.Slot * Rectangle) list =
         let button = this.addButtonLength edge
@@ -1269,7 +1280,12 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 let anchorLength =
                     if layout.addLength > 0 then layout.addLength
                     else layout.closeEnds |> List.tryPick (fun (first, _, size) -> if first then None else Some size) |> Option.defaultValue 0
-                AddTabButton.followingCloseEnds layout (this.buttonGap edge) (this.buttonPositionsOn edge anchorLength)
+                let positions = this.buttonPositionsOn edge anchorLength
+                // Only a leading button follows the first tab.
+                let firstTabStart =
+                    if layout.closeEnds |> List.exists (fun (first, _, _) -> first) then this.firstTabStartOn edge
+                    else 0.0
+                AddTabButton.followingCloseEnds layout (this.buttonGap edge) positions firstTabStart
             ends |> List.map (fun (atStart, at, length) ->
                 let rect =
                     if TabEdges.runsHorizontally edge then Rectangle(at, offset, length, full.height - 1)

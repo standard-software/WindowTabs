@@ -83,12 +83,15 @@ module AddTabButton =
                     elif float (at + button) <= floor endStart then Some(AtStart, at)
                     else None)
 
-    /// Move the trailing close button with the last add position. Without an
+    /// Move the leading close button immediately before the first tab and the
+    /// trailing close button with the last add position. Without an
     /// add button, use the same position with the close button's own length.
     /// The reserved end remains the upper bound when tabs fill the strip.
-    let followingCloseEnds (layout: Layout) spacing (positions: (Slot * int) list) =
+    let followingCloseEnds (layout: Layout) spacing (positions: (Slot * int) list) firstTabStart =
         layout.closeEnds |> List.map (fun (atStart, at, size) ->
-            if atStart || List.isEmpty positions then atStart, at, size
+            if atStart then
+                true, at + max 0 (min layout.tabLength (int (floor firstTabStart))), size
+            elif List.isEmpty positions then atStart, at, size
             else
                 let last = positions |> List.map snd |> List.max
                 let afterAdd = if layout.addLength > 0 then layout.addLength + max 0 spacing else 0
