@@ -2,6 +2,13 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.03_next9
+
+- "Close-all-tabs button display" gained two positions
+  - "First edge with tabs / Start" and "First edge with tabs / End"
+  - The first edge is the first of top, left, right, bottom with tabs
+  - The default is now "First edge with tabs / End"
+
 ## version ss_2026.12.03_next8
 
 - The add-tab [+] and close-all-tabs [x] buttons sit where the side of
