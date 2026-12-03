@@ -2,6 +2,13 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.03_next7
+
+- No gap between the add-tab button [+] and the close-all-tabs button [x]
+- The gap between a tab and the button next to it follows "Tab overlap"
+  - Same gap as between two tabs, for every tab style and edge
+  - With a large overlap the button overlaps the tab, drawn above it
+
 ## version ss_2026.12.03_next6
 
 - The close-all-tabs button [x] at the start of the tabs stays next to
