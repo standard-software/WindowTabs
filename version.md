@@ -2,6 +2,13 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.03_next8
+
+- The add-tab [+] and close-all-tabs [x] buttons sit where the side of
+  a next tab would be, at half its height, for every tab style
+  - Their border meets the tab's side when "Tab overlap" makes tabs meet
+- No blank is left between the outer button and the end of the tabs' edge
+
 ## version ss_2026.12.03_next7
 
 - No gap between the add-tab button [+] and the close-all-tabs button [x]
