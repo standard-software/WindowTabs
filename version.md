@@ -2,77 +2,28 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
-## version ss_2026.12.03_next10
+## version ss_2026.12.05
 
-- The confirmation of the close-all-tabs button [x] gained a filter
-  and a button on the "Select All" row
-  - Filter by tab direction (all, top, left, right, bottom); shown when
-    the group has tabs on two or more edges
-  - Hidden tabs keep their checks and are not closed
-  - "Check selected tabs only" / "Check unselected tabs only" button
-
-## version ss_2026.12.03_next9
-
-- "Close-all-tabs button display" gained two positions
-  - "First edge with tabs / Start" and "First edge with tabs / End"
-  - The first edge is the first of top, left, right, bottom with tabs
-  - The default is now "First edge with tabs / End"
-
-## version ss_2026.12.03_next8
-
-- The add-tab [+] and close-all-tabs [x] buttons sit where the side of
-  a next tab would be, at half its height, for every tab style
-  - Their border meets the tab's side when "Tab overlap" makes tabs meet
-- No blank is left between the outer button and the end of the tabs' edge
-
-## version ss_2026.12.03_next7
-
-- No gap between the add-tab button [+] and the close-all-tabs button [x]
-- The gap between a tab and the button next to it follows "Tab overlap"
-  - Same gap as between two tabs, for every tab style and edge
-  - With a large overlap the button overlaps the tab, drawn above it
-
-## version ss_2026.12.03_next6
-
-- The close-all-tabs button [x] at the start of the tabs stays next to
-  the first tab when the tabs are aligned to the far end
-- The Interaction page shows the display row of the close-all-tabs
-  button above its behavior row
-
-## version ss_2026.12.03_next5
-
-- The tab list of the close-all confirmation shows the full name of
-  a cut-off row in a tooltip that follows dark mode
-
-## version ss_2026.12.03_next4
-
-- The confirmation of the close-all-tabs button [x] lists the tabs
-  - Each tab has a check box, all checked at first, with "Select All"
-  - OK closes only the checked tabs
-
-## version ss_2026.12.03_next3
-
+- Tab menu
+  - Added "Link tabs from another group to this group"
+    - Links all tabs of the chosen group, or one tab of it
+  - "Close tab" now comes right after "New tab"
+- Close-all-tabs button [x]
+  - Added the positions "First edge with tabs / Start" and
+    "First edge with tabs / End"
+    - The first edge is the first of top, left, right, bottom with tabs
+    - The default is now "First edge with tabs / End"
+  - The confirmation dialog lists the tabs and closes only the checked ones
+- Placement of the add-tab [+] and [x] buttons
+  - No gap between the two buttons
+  - The gap between a tab and a button follows the "Tab overlap" setting
 - Tab color themes
   - Wider steps between the normal, mouse-over and selected backgrounds
     of the newer themes
   - Adjusted the greens of the two Yamanote themes, Carbon Lime and
     the mouse-over border of four dark themes
-  - The chosen theme is saved by its kind and name and selected at startup
-  - Deleting a user theme switches to the stored Custom colors
-- The menu of the close-all-tabs button [x] writes the counts of selected
-  and unselected tabs inline
-
-## version ss_2026.12.03_next2
-
-- Added "Link tabs from another group to this group" to the tab menu
-  - Links all tabs of the chosen group, or one tab of it
-- Reordered the tab menu
-  - "Close tab" now comes right after "New tab"
-  - The items for the tab group are set apart from the position items
 - A selected tab keeps its selected colors under the mouse
   - The Color page lists "Mouse over" before "Selected"
-
-## version ss_2026.12.03_next1
 
 ## version ss_2026.12.03
 
