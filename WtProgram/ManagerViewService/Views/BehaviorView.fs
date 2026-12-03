@@ -217,8 +217,8 @@ type InteractionView() =
         let fields = List2([
             ("TabCloseButton", buttonModeChoice "tabCloseButton" ["TabCloseActiveOnly"; "TabCloseAll"; "TabCloseNone"])
             ("TabPinButton", buttonModeChoice "tabPinButton" ["TabPinActiveOnly"; "TabPinAll"; "TabPinNone"])
-            ("CloseAllTabsButtonBehavior", closeAllControls :> Control)
             ("CloseAllTabsButtonDisplay", closeAllPositionControl)
+            ("CloseAllTabsButtonBehavior", closeAllControls :> Control)
             ("", new Panel() :> Control)
             ("SnapDetectionMode", snapMarginControls)
             ("ChangeTabPositionOnSnap", snapChangeTabPositionChoice)
