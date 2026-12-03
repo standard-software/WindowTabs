@@ -41,10 +41,22 @@ module AddTabButton =
         tabStart: int
         tabLength: int
         addLength: int
+        before: int
+        after: int
     }
 
-    /// Reserve positive spacing; transparent tab ends can be reclaimed when drawing.
-    /// This leaves room even when compression reduces the end insets.
+    // Tabs may use the neighbouring buttons' space, but not cross the strip ends.
+    let private limitOffsets firstSize tailSize (leading, trailing) =
+        (if firstSize > 0 then max (-firstSize) leading else leading),
+        (if tailSize > 0 then max (-tailSize) trailing else trailing)
+
+    let placementOffsets (layout: Layout) offsets =
+        let firstSize = layout.tabStart - layout.before
+        let tailSize = layout.addLength + (layout.closeEnds |> List.sumBy (fun (first, _, size) -> if first then 0 else size))
+        limitOffsets firstSize tailSize offsets
+
+    /// Signed reservation returns overlapped space to the tabs.
+    /// Retain the same offsets for placement; final rectangles are bounded separately.
     /// Adjacent add and close buttons share an edge, with no intervening gap.
     let layout wanted stripLength hasTabs showAdd atStart atEnd (leading, trailing) =
         let total = max 0 stripLength
@@ -52,13 +64,15 @@ module AddTabButton =
         let hasLeading = ends |> List.exists (fun (start, _, _) -> start)
         let hasTrailing = ends |> List.exists (fun (start, _, _) -> not start)
         let sizes = ends |> List.sumBy (fun (_, _, size) -> size)
-        let before = if hasLeading then max 0 leading else 0
-        let add = if hasTabs && showAdd then length wanted (total - sizes - before - max 0 trailing) else 0
-        let after = if hasTrailing || add > 0 then max 0 trailing else 0
+        let firstSize = ends |> List.tryPick (fun (start, _, size) -> if start then Some size else None) |> Option.defaultValue 0
+        let add = if hasTabs && showAdd then length wanted (total - sizes - (if hasLeading then max 0 leading else 0) - max 0 trailing) else 0
+        let lastSize = ends |> List.sumBy (fun (first, _, size) -> if first then 0 else size)
+        let leading, trailing = limitOffsets firstSize (lastSize + add) (leading, trailing)
+        let before = if hasLeading then min leading (max 0 (total - sizes - add)) else 0
+        let after = if hasTrailing || add > 0 then min trailing (max 0 (total - sizes - add - before)) else 0
         let reserved = sizes + before + after
-        let start = (ends |> List.tryPick (fun (start, _, size) -> if start then Some size else None) |> Option.defaultValue 0) + before
-        { closeEnds = ends; closeReservation = reserved; tabStart = start
-          tabLength = max 0 (total - reserved - add); addLength = add }
+        { closeEnds = ends; closeReservation = reserved; tabStart = firstSize + before
+          tabLength = max 0 (total - reserved - add); addLength = add; before = before; after = after }
 
     /// Show a button only for an alignment group containing real tabs.
     let slots (hasStart: bool) (hasEnd: bool) =
@@ -104,6 +118,7 @@ module AddTabButton =
     let followingCloseEnds (layout: Layout) leading (positions: (Slot * int) list) firstTabStart =
         layout.closeEnds |> List.map (fun (atStart, at, size) ->
             if atStart then
+                let leading = if firstTabStart <= 0.0 then layout.before else fst (placementOffsets layout (leading, 0))
                 true, layout.tabStart - size - leading + max 0 (min layout.tabLength (int (floor firstTabStart))), size
             elif List.isEmpty positions then atStart, at, size
             else

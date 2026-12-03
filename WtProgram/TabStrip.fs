@@ -585,7 +585,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         else size.height - 1
 
     // Read appearance without asking for a layout: layout itself reserves these offsets.
-    member private this.buttonOffsetsFor (edge: TabEdges.Edge) lengthOverride reserve =
+    member private this.buttonOffsetsFor (edge: TabEdges.Edge) lengthOverride =
         let a =
             match edgePlacementCell.value.TryFind(edge) with
             | Some(_, appearance, _) when edge <> TabEdges.Edge.Top -> appearance
@@ -597,13 +597,10 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 let rows = TabEdgeLayout.rowsWithMargins (Dpi.px (this.scaleOn edge)) a.tabHeight a.tabOverlap margins
                 rows.length, max 1 (this.logicalSizeOf edge).height, rows.overlap
             else defaultArg lengthOverride a.tabMaxWidth, max 1 (a.tabHeight - 1), a.tabOverlap
-        let first, last = TabShape.endInsets a.tabShape length height band
+        let first, last = TabShape.buttonInsets a.tabShape length height band
         let insets =
             if not (TabEdges.runsHorizontally edge) && not (this.isAcross edge) && not (this.sideTextClockwise edge) then last, first
             else first, last
-        // Narrow rounded shoulders can increase their inset as their radius shrinks.
-        // Reserve the box-side upper bound, then place against the actual outline.
-        let insets = if reserve && not (this.isAcross edge) then TabShape.boxInset band, TabShape.boxInset band else insets
         let offsets = AddTabButton.offsets insets overlap
         if this.isAcross edge then
             // A scroll control, not a tab, borders each reserved button place.
@@ -616,14 +613,14 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             else offsets
         else offsets
 
-    member private this.buttonOffsets edge = this.buttonOffsetsFor edge None false
+    member private this.buttonOffsets edge = this.buttonOffsetsFor edge None
 
     member private this.buttonLayout (edge: TabEdges.Edge) =
         let size = this.logicalSizeOf edge
         let hasTabs = not (this.bandOf edge).isEmpty
         AddTabButton.layout (this.buttonWanted edge size) size.width hasTabs
             (this.addButtonsEnabledOn edge) (hasTabs && this.hasCloseAllOn edge && this.closeAllAtStart edge)
-            (hasTabs && this.hasCloseAllOn edge && this.closeAllAtEnd edge) (this.buttonOffsetsFor edge None true)
+            (hasTabs && this.hasCloseAllOn edge && this.closeAllAtEnd edge) (this.buttonOffsetsFor edge None)
 
     // Use the decorator placement for both tabs and empty-edge drop targets.
     member private this.placementOf (edge: TabEdges.Edge) : (Rect * TabAppearanceInfo * float) option =
@@ -1238,14 +1235,13 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // work in this size, as they did in the whole strip.
     member private this.tabAreaSizeOf (edge: TabEdges.Edge) : Sz =
         let size = this.logicalSizeOf edge
-        let button = this.addButtonLength edge + this.closeButtonLength edge
-        if button <= 0 then size else Sz(size.width - button, size.height)
+        Sz((this.buttonLayout edge).tabLength, size.height)
 
     // Compute shared button positions only while idle; dragging hides all buttons.
     // A hidden add button can supply the same anchor for the trailing close button.
     member private this.buttonPositionsOn (edge: TabEdges.Edge) (buttons: AddTabButton.Layout) button needFirst =
         let area = (this.logicalSizeOf edge).width - buttons.addLength - buttons.closeReservation
-        let leading, trailing = this.buttonOffsets edge
+        let leading, trailing = this.buttonOffsets edge |> AddTabButton.placementOffsets buttons
         match this.acrossOf edge with
         | Some(layout) ->
             let band = (this.bandOf edge).list
@@ -1263,20 +1259,19 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let firstStart =
                 if not needFirst || layout.viewStart > 0 || layout.placed.IsEmpty then 0.0
                 else layout.placed |> List.map (fun (_, _, y, _) -> float y) |> List.min
-            let positions = AddTabButton.positions (area + trailing) button (List.exists isStart band) (List.exists (isStart >> not) band) (startEnd + float trailing) (endStart - float leading)
+            let positions = AddTabButton.positions (area + buttons.after) button (List.exists isStart band) (List.exists (isStart >> not) band) (if startEnd >= float area then float(area + buttons.after) else startEnd + float trailing) (endStart - float leading)
             positions, leading, firstStart
         | None ->
             let ts = this.tsOn edge
             let startEnd, endStart, hasStart, hasEnd = ts.groupExtents
             // Without a slide, adjustedVisualOrder is visualOrder and tabOffsetInGroup
             // walks each alignment in that same order. No location sort is needed.
-            let offsets tab = this.buttonOffsetsFor edge (Some(max 1 (int (ts.lengthOf tab)))) false
-            let startValue, headValue, endValue, firstValue =
+            let offsets tab = this.buttonOffsetsFor edge (Some(max 1 (int (ts.lengthOf tab)))) |> AddTabButton.placementOffsets buttons
+            let startValue, headValue, _, firstValue =
                 AddTabButton.endpointValues (fun t -> this.getTabAlign(t) = TopLeft) needFirst offsets ts.visualOrder.list
             let startTail = startValue |> Option.map snd |> Option.defaultValue trailing
             let endHead = headValue |> Option.map fst |> Option.defaultValue leading
-            let endTail = endValue |> Option.map snd |> Option.defaultValue trailing
-            let positions = AddTabButton.positions (area + (if hasEnd then endTail else startTail)) button hasStart hasEnd (startEnd + float startTail) (endStart - float endHead)
+            let positions = AddTabButton.positions (area + buttons.after) button hasStart hasEnd (if startEnd >= float area then float(area + buttons.after) else startEnd + float startTail) (endStart - float endHead)
             positions, (firstValue |> Option.map fst |> Option.defaultValue 0), (if hasStart || not hasEnd then 0.0 else endStart)
 
     // Rectangles are relative to the tab area, before its leading offset.
@@ -1352,7 +1347,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // is being dragged: the buttons take no part in a drag.
     member private this.addButtonAt (edge: TabEdges.Edge) (pt: Pt) : AddTabButton.Slot option =
         try
-            if slideCell.value.IsSome || this.addButtonLength edge + this.closeButtonLength edge <= 0 then None
+            if slideCell.value.IsSome then None
             else
                 let pt = pt.add(this.addButtonCropOrigin edge)
                 this.addButtonsOn edge
@@ -1405,9 +1400,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member private this.withAddButtons (edge: TabEdges.Edge) (tabs: Img) : Img =
         let composed =
             try
-                let close = this.closeButtonLength edge
-                let button = this.addButtonLength edge
-                if button + close <= 0 then None
+                let layout = this.buttonLayout edge
+                if layout.addLength <= 0 && layout.closeEnds.IsEmpty then None
                 else
                     let logical = this.logicalSizeOf edge
                     let horizontal = TabEdges.runsHorizontally edge
@@ -1424,28 +1418,16 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                         g.CompositingMode <- CompositingMode.SourceCopy
                         let bg = if this.transparent then Color.FromArgb(0, 0, 0, 0) else Color.FromArgb(1, 1, 1, 1)
                         use brush = new SolidBrush(bg)
-                        if close <= 0 then
-                            g.DrawImageUnscaled(tabs.bitmap, 0, 0)
-                            let kept =
-                                if horizontal then Rectangle(full.width - button, 0, button, full.height)
-                                else Rectangle(0, full.height - button, full.width, button)
-                            g.CompositingMode <- CompositingMode.SourceCopy
-                            g.FillRectangle(brush, kept)
-                        else
-                            // The tabs' picture is the layout's: it goes past
-                            // the close-all button's place at the start, and
-                            // every kept place is background.
-                            g.FillRectangle(brush, Rectangle(0, 0, img.width, img.height))
-                            let start = this.tabAreaStart edge
-                            let area = (if horizontal then full.width else full.height) - button - close
-                            if area > 0 then
-                                if horizontal then
-                                    g.SetClip(Rectangle(start, 0, area, full.height))
-                                    g.DrawImageUnscaled(tabs.bitmap, start, 0)
-                                else
-                                    g.SetClip(Rectangle(0, start, full.width, area))
-                                    g.DrawImageUnscaled(tabs.bitmap, 0, start)
-                                g.ResetClip()
+                        g.FillRectangle(brush, Rectangle(0, 0, img.width, img.height))
+                        let start, area = layout.tabStart, layout.tabLength
+                        if area > 0 then
+                            if horizontal then
+                                g.SetClip(Rectangle(start, 0, area, full.height))
+                                g.DrawImageUnscaled(tabs.bitmap, start, 0)
+                            else
+                                g.SetClip(Rectangle(0, start, full.width, area))
+                                g.DrawImageUnscaled(tabs.bitmap, 0, start)
+                            g.ResetClip()
                         g.CompositingMode <- CompositingMode.SourceOver
                         for (slot, r) in buttons do
                             this.drawAddButton g r appearance scale (hoverOf slot) (match slot with AddTabButton.CloseAll _ -> true | _ -> false)

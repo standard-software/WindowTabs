@@ -293,6 +293,52 @@ module TabShape =
                 endInsetsCache.[key] <- insets
                 insets)
 
+    // Anchor at half height, including the outline's implicit connecting segments.
+    let private buttonInsetsCache = System.Collections.Generic.Dictionary<string * int * int * int, int * int>()
+    let buttonInsets shape length height edgeWidth =
+        let shape = normalize shape
+        let key = shape, length, height, edgeWidth
+        lock buttonInsetsCache (fun () ->
+            match buttonInsetsCache.TryGetValue key with
+            | true, insets -> insets
+            | _ ->
+                let insets =
+                    if length <= 0 then 0, 0
+                    else
+                        let crossings =
+                            if height <= 0 || edgeWidth < 0 then []
+                            else
+                                use path = new GraphicsPath()
+                                outline shape (float32 length) (float32 height) 0.0f (float32 edgeWidth) |> addToPath path
+                                // Flatten only on a cache miss. This also preserves the original
+                                // S-curve's implicit lines between its overlapping Beziers.
+                                path.Flatten(null, 0.0001f)
+                                let middle = float height / 2.0
+                                path.PathPoints |> Array.pairwise |> Array.toList
+                                |> List.collect (fun (a,b) ->
+                                    let ay, by = float a.Y, float b.Y
+                                    if ay = by then
+                                        if ay = middle then [float a.X; float b.X] else []
+                                    elif middle >= min ay by && middle <= max ay by then
+                                        [float a.X + (middle - ay) / (by - ay) * float(b.X - a.X)]
+                                    else [])
+                        let centre = float(length - 1) / 2.0
+                        let left, right =
+                            match crossings with
+                            | [] -> centre, centre
+                            | _ ->
+                                let first, last = List.min crossings, List.max crossings
+                                // If compressed heads cross or leave the image, use its centre.
+                                if first < 0.0 || last > float length || first > centre || last < centre then centre, centre
+                                else first, last
+                        // Avoid moving an integer border by one column due to flattening noise.
+                        let snap (x: float) = let nearest = Math.Round(x) in if abs(x - nearest) <= 0.001 then nearest else x
+                        let column x = max 0 (min (length - 1) x)
+                        column (int (ceil (snap left))), column (length - 1 - int (floor (snap right)))
+                if buttonInsetsCache.Count >= 512 then buttonInsetsCache.Clear()
+                buttonInsetsCache.[key] <- insets
+                insets)
+
     /// Fixed end margins keep row allocation independent of the outline.
     /// Shape-specific border extents remain inside the same image.
     let sideMargins width edgeWidth =
