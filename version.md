@@ -2,6 +2,13 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.03_next6
+
+- The close-all-tabs button [x] at the start of the tabs stays next to
+  the first tab when the tabs are aligned to the far end
+- The Interaction page shows the display row of the close-all-tabs
+  button above its behavior row
+
 ## version ss_2026.12.03_next5
 
 - The tab list of the close-all confirmation shows the full name of

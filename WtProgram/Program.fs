@@ -221,7 +221,7 @@ type PendingRegroup = {
 }
 
 type Program() as this =
-    let version = "ss_2026.12.03_next5"
+    let version = "ss_2026.12.03_next6"
     let isStandAlone = System.Diagnostics.Debugger.IsAttached
 
     let Cell = CellScope()
