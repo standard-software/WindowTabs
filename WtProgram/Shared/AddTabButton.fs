@@ -30,8 +30,10 @@ module AddTabButton =
         [ if atStart && size > 0 then yield true, 0, size
           if atEnd && size > 0 then yield false, stripLength - size, size ]
 
-    /// One and a half times the existing scaled tab-outline inset, rounded up.
-    let gap (tabInset: int) = (3 * max 0 tabInset + 1) / 2
+    /// Match neighbouring outlines, retaining negative spacing as overlap.
+    let offsets (leading, trailing) overlap =
+        let gap = leading + trailing - overlap
+        gap - leading, gap - trailing
 
     type Layout = {
         closeEnds: (bool * int * int) list
@@ -41,26 +43,36 @@ module AddTabButton =
         addLength: int
     }
 
-    /// Reserve the add/close gap only if the add button fits.
-    /// Keep the leading placement and reserve an outer gap after a trailing close button.
-    let layout wanted stripLength hasTabs showAdd atStart atEnd spacing =
+    /// Reserve positive spacing; transparent tab ends can be reclaimed when drawing.
+    /// This leaves room even when compression reduces the end insets.
+    /// Adjacent add and close buttons share an edge, with no intervening gap.
+    let layout wanted stripLength hasTabs showAdd atStart atEnd (leading, trailing) =
         let total = max 0 stripLength
-        let spacing = max 0 spacing
-        let available = if atEnd then max 0 (total - spacing) else total
-        let ends = if hasTabs then closeEnds wanted available atStart atEnd else []
-        let outer = if ends |> List.exists (fun (start, _, _) -> not start) then spacing else 0
-        let reserved = outer + (ends |> List.sumBy (fun (_, _, size) -> size))
-        let between = if ends |> List.exists (fun (start, _, _) -> not start) then spacing else 0
-        let add = if hasTabs && showAdd then length wanted (total - reserved - between) else 0
-        let reserved = reserved + (if add > 0 then between else 0)
-        let start = ends |> List.tryPick (fun (start, _, size) -> if start then Some size else None) |> Option.defaultValue 0
+        let ends = if hasTabs then closeEnds wanted total atStart atEnd else []
+        let hasLeading = ends |> List.exists (fun (start, _, _) -> start)
+        let hasTrailing = ends |> List.exists (fun (start, _, _) -> not start)
+        let sizes = ends |> List.sumBy (fun (_, _, size) -> size)
+        let before = if hasLeading then max 0 leading else 0
+        let add = if hasTabs && showAdd then length wanted (total - sizes - before - max 0 trailing) else 0
+        let after = if hasTrailing || add > 0 then max 0 trailing else 0
+        let reserved = sizes + before + after
+        let start = (ends |> List.tryPick (fun (start, _, size) -> if start then Some size else None) |> Option.defaultValue 0) + before
         { closeEnds = ends; closeReservation = reserved; tabStart = start
-          tabLength = total - reserved - add; addLength = add }
+          tabLength = max 0 (total - reserved - add); addLength = add }
 
     /// Show a button only for an alignment group containing real tabs.
     let slots (hasStart: bool) (hasEnd: bool) =
         [ if hasStart then yield AtStart
           if hasEnd then yield AtEnd ]
+
+    /// Idle layout preserves order within each alignment. Evaluate only distinct ends.
+    let endpointValues isStart needFirst value tabs =
+        let startTabs, endTabs = List.partition isStart tabs
+        let startTail, endHead, endTail = List.tryLast startTabs, List.tryHead endTabs, List.tryLast endTabs
+        let first = if needFirst then List.tryHead (if List.isEmpty startTabs then endTabs else startTabs) else None
+        let values = [startTail; endHead; endTail; first] |> List.choose id |> List.distinct |> List.map (fun tab -> tab, value tab)
+        let get tab = tab |> Option.map (fun t -> values |> List.find (fun (u, _) -> u = t) |> snd)
+        get startTail, get endHead, get endTail, get first
 
     /// Where each button starts along the strip. `area` is the length the
     /// tabs are laid out in (the strip less one button), `startEnd` where the
@@ -71,8 +83,10 @@ module AddTabButton =
     /// between the groups, and left out while that space is too narrow for
     /// it; with no end group it can always fall back on the kept place.
     let positions (area: int) (button: int) (hasStart: bool) (hasEnd: bool) (startEnd: float) (endStart: float) : (Slot * int) list =
-        if button <= 0 || area < 0 then []
+        if button <= 0 then []
         else
+            // Signed overlap can move the reserved anchor before the strip.
+            let area = max 0 area
             slots hasStart hasEnd |> List.choose (fun slot ->
                 match slot with
                 | CloseAll _ -> None
@@ -87,15 +101,24 @@ module AddTabButton =
     /// trailing close button with the last add position. Without an
     /// add button, use the same position with the close button's own length.
     /// The reserved end remains the upper bound when tabs fill the strip.
-    let followingCloseEnds (layout: Layout) spacing (positions: (Slot * int) list) firstTabStart =
+    let followingCloseEnds (layout: Layout) leading (positions: (Slot * int) list) firstTabStart =
         layout.closeEnds |> List.map (fun (atStart, at, size) ->
             if atStart then
-                true, at + max 0 (min layout.tabLength (int (floor firstTabStart))), size
+                true, layout.tabStart - size - leading + max 0 (min layout.tabLength (int (floor firstTabStart))), size
             elif List.isEmpty positions then atStart, at, size
             else
                 let last = positions |> List.map snd |> List.max
-                let afterAdd = if layout.addLength > 0 then layout.addLength + max 0 spacing else 0
+                let afterAdd = if layout.addLength > 0 then layout.addLength else 0
                 false, min at (layout.tabStart + last + afterAdd), size)
+
+    /// Limit overlap only when the painted rectangle would leave the strip.
+    let clampRectangle width height (rect: System.Drawing.Rectangle) =
+        let w, h = max 0 (min width rect.Width), max 0 (min height rect.Height)
+        System.Drawing.Rectangle(max 0 (min rect.X (width - w)), max 0 (min rect.Y (height - h)), w, h)
+
+    /// Buttons own their full painted rectangles, including overlap with tabs.
+    let hitAt (x, y) (buttons: (Slot * System.Drawing.Rectangle) list) =
+        buttons |> List.rev |> List.tryPick (fun (slot, r) -> if r.Contains(x, y) then Some slot else None)
 
     /// A press on a button and the release that makes it a click: the state
     /// after a mouse button went down or up, and the pressed button when the

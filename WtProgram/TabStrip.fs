@@ -584,17 +584,46 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             | None -> 0
         else size.height - 1
 
-    // The default rounded tab's visible end inset supplies the spacing unit.
-    // Keep it independent of the selected shape and of compressed tab widths.
-    member private this.buttonGap (edge: TabEdges.Edge) =
-        TabShape.boxInset (Dpi.px (this.scaleOn edge) TabShape.edgeBand) |> AddTabButton.gap
+    // Read appearance without asking for a layout: layout itself reserves these offsets.
+    member private this.buttonOffsetsFor (edge: TabEdges.Edge) lengthOverride reserve =
+        let a =
+            match edgePlacementCell.value.TryFind(edge) with
+            | Some(_, appearance, _) when edge <> TabEdges.Edge.Top -> appearance
+            | _ -> this.appearance
+        let band = Dpi.px (this.scaleOn edge) TabShape.edgeBand
+        let length, height, overlap =
+            if this.isAcross edge then
+                let margins = TabShape.sideMargins a.tabMaxWidth band
+                let rows = TabEdgeLayout.rowsWithMargins (Dpi.px (this.scaleOn edge)) a.tabHeight a.tabOverlap margins
+                rows.length, max 1 (this.logicalSizeOf edge).height, rows.overlap
+            else defaultArg lengthOverride a.tabMaxWidth, max 1 (a.tabHeight - 1), a.tabOverlap
+        let first, last = TabShape.endInsets a.tabShape length height band
+        let insets =
+            if not (TabEdges.runsHorizontally edge) && not (this.isAcross edge) && not (this.sideTextClockwise edge) then last, first
+            else first, last
+        // Narrow rounded shoulders can increase their inset as their radius shrinks.
+        // Reserve the box-side upper bound, then place against the actual outline.
+        let insets = if reserve && not (this.isAcross edge) then TabShape.boxInset band, TabShape.boxInset band else insets
+        let offsets = AddTabButton.offsets insets overlap
+        if this.isAcross edge then
+            // A scroll control, not a tab, borders each reserved button place.
+            let size = this.logicalSizeOf edge
+            let candidate = AddTabButton.layout (this.buttonWanted edge size) size.width true
+                                (this.addButtonsEnabledOn edge) (this.hasCloseAllOn edge && this.closeAllAtStart edge)
+                                (this.hasCloseAllOn edge && this.closeAllAtEnd edge) offsets
+            let count = (this.bandOf edge).list.Length
+            if count > 0 && (count - 1) * (length - overlap) + length > candidate.tabLength then 0, 0
+            else offsets
+        else offsets
+
+    member private this.buttonOffsets edge = this.buttonOffsetsFor edge None false
 
     member private this.buttonLayout (edge: TabEdges.Edge) =
         let size = this.logicalSizeOf edge
         let hasTabs = not (this.bandOf edge).isEmpty
         AddTabButton.layout (this.buttonWanted edge size) size.width hasTabs
             (this.addButtonsEnabledOn edge) (hasTabs && this.hasCloseAllOn edge && this.closeAllAtStart edge)
-            (hasTabs && this.hasCloseAllOn edge && this.closeAllAtEnd edge) (this.buttonGap edge)
+            (hasTabs && this.hasCloseAllOn edge && this.closeAllAtEnd edge) (this.buttonOffsetsFor edge None true)
 
     // Use the decorator placement for both tabs and empty-edge drop targets.
     member private this.placementOf (edge: TabEdges.Edge) : (Rect * TabAppearanceInfo * float) option =
@@ -1212,10 +1241,11 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let button = this.addButtonLength edge + this.closeButtonLength edge
         if button <= 0 then size else Sz(size.width - button, size.height)
 
-    // Shared positions follow the extents used to draw tabs, including animation.
+    // Compute shared button positions only while idle; dragging hides all buttons.
     // A hidden add button can supply the same anchor for the trailing close button.
-    member private this.buttonPositionsOn (edge: TabEdges.Edge) button =
-        let area = (this.tabAreaSizeOf edge).width
+    member private this.buttonPositionsOn (edge: TabEdges.Edge) (buttons: AddTabButton.Layout) button needFirst =
+        let area = (this.logicalSizeOf edge).width - buttons.addLength - buttons.closeReservation
+        let leading, trailing = this.buttonOffsets edge
         match this.acrossOf edge with
         | Some(layout) ->
             let band = (this.bandOf edge).list
@@ -1230,29 +1260,32 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let endStart =
                 if endRows.IsEmpty then float area
                 else endRows |> List.map (fun (_, _, y, _) -> float y) |> List.min
-            AddTabButton.positions area button (List.exists isStart band) (List.exists (isStart >> not) band) startEnd endStart
+            let firstStart =
+                if not needFirst || layout.viewStart > 0 || layout.placed.IsEmpty then 0.0
+                else layout.placed |> List.map (fun (_, _, y, _) -> float y) |> List.min
+            let positions = AddTabButton.positions (area + trailing) button (List.exists isStart band) (List.exists (isStart >> not) band) (startEnd + float trailing) (endStart - float leading)
+            positions, leading, firstStart
         | None ->
-            let startEnd, endStart, hasStart, hasEnd = (this.tsOn edge).groupExtents
-            AddTabButton.positions area button hasStart hasEnd startEnd endStart
-
-    // Use the same alignment and pinned widths as the tab layout. Scrolling
-    // side rows keep the leading reservation before their scroll control.
-    member private this.firstTabStartOn (edge: TabEdges.Edge) =
-        match this.acrossOf edge with
-        | Some(layout) ->
-            if layout.viewStart > 0 || layout.placed.IsEmpty then 0.0
-            else layout.placed |> List.map (fun (_, _, y, _) -> float y) |> List.min
-        | None ->
-            let _, endStart, hasStart, hasEnd = (this.tsOn edge).groupExtents
-            if hasStart || not hasEnd then 0.0 else endStart
+            let ts = this.tsOn edge
+            let startEnd, endStart, hasStart, hasEnd = ts.groupExtents
+            // Without a slide, adjustedVisualOrder is visualOrder and tabOffsetInGroup
+            // walks each alignment in that same order. No location sort is needed.
+            let offsets tab = this.buttonOffsetsFor edge (Some(max 1 (int (ts.lengthOf tab)))) false
+            let startValue, headValue, endValue, firstValue =
+                AddTabButton.endpointValues (fun t -> this.getTabAlign(t) = TopLeft) needFirst offsets ts.visualOrder.list
+            let startTail = startValue |> Option.map snd |> Option.defaultValue trailing
+            let endHead = headValue |> Option.map fst |> Option.defaultValue leading
+            let endTail = endValue |> Option.map snd |> Option.defaultValue trailing
+            let positions = AddTabButton.positions (area + (if hasEnd then endTail else startTail)) button hasStart hasEnd (startEnd + float startTail) (endStart - float endHead)
+            positions, (firstValue |> Option.map fst |> Option.defaultValue 0), (if hasStart || not hasEnd then 0.0 else endStart)
 
     // Rectangles are relative to the tab area, before its leading offset.
-    member private this.plusButtonsOn (edge: TabEdges.Edge) : (AddTabButton.Slot * Rectangle) list =
-        let button = this.addButtonLength edge
+    member private this.plusButtonsOn (edge: TabEdges.Edge) (layout: AddTabButton.Layout) positions : (AddTabButton.Slot * Rectangle) list =
+        let button = layout.addLength
         if button <= 0 || slideCell.value.IsSome then []
         else
             let full = this.logicalSizeOf edge
-            this.buttonPositionsOn edge button |> List.map (fun (slot, at) ->
+            positions |> List.map (fun (slot, at) ->
                 if this.isAcross edge then
                     let standsOnRight = (edge = TabEdges.Edge.Left) <> (this.edgeDraw edge).inside
                     let width = min button full.height
@@ -1270,22 +1303,12 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // one: following the tabs at the trailing end, placed across the strip as an
     // add-tab button is (against the window's frame on a strip written
     // across).
-    member private this.closeButtonOn (edge: TabEdges.Edge) : (AddTabButton.Slot * Rectangle) list =
+    member private this.closeButtonOn (edge: TabEdges.Edge) layout positions leading firstTabStart : (AddTabButton.Slot * Rectangle) list =
         if slideCell.value.IsSome then []
         else
             let full = this.logicalSizeOf edge
             let offset = match this.directionOn edge with TabUp -> 0 | TabDown -> 1
-            let ends =
-                let layout = this.buttonLayout edge
-                let anchorLength =
-                    if layout.addLength > 0 then layout.addLength
-                    else layout.closeEnds |> List.tryPick (fun (first, _, size) -> if first then None else Some size) |> Option.defaultValue 0
-                let positions = this.buttonPositionsOn edge anchorLength
-                // Only a leading button follows the first tab.
-                let firstTabStart =
-                    if layout.closeEnds |> List.exists (fun (first, _, _) -> first) then this.firstTabStartOn edge
-                    else 0.0
-                AddTabButton.followingCloseEnds layout (this.buttonGap edge) positions firstTabStart
+            let ends = AddTabButton.followingCloseEnds layout leading positions firstTabStart
             ends |> List.map (fun (atStart, at, length) ->
                 let rect =
                     if TabEdges.runsHorizontally edge then Rectangle(at, offset, length, full.height - 1)
@@ -1302,9 +1325,23 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // close-all button - each with its rectangle in the strip window's
     // coordinates (the whole strip, before a shrunk strip is cropped).
     member private this.addButtonsOn (edge: TabEdges.Edge) : (AddTabButton.Slot * Rectangle) list =
-        let plus = this.plusButtonsOn edge
-        if not (this.hasCloseAllOn edge) then plus
-        else this.closeButtonOn edge @ (plus |> List.map (fun (slot, r) -> slot, this.offsetTabRect edge r))
+        if slideCell.value.IsSome then []
+        else
+            let layout = this.buttonLayout edge
+            let needFirst = layout.closeEnds |> List.exists (fun (first, _, _) -> first)
+            let anchorLength =
+                if layout.addLength > 0 then layout.addLength
+                else layout.closeEnds |> List.tryPick (fun (first, _, size) -> if first then None else Some size) |> Option.defaultValue 0
+            let positions, leading, firstTabStart =
+                if anchorLength > 0 || needFirst then this.buttonPositionsOn edge layout anchorLength needFirst
+                else [], 0, 0.0
+            let plus = this.plusButtonsOn edge layout positions
+            let buttons =
+                if not (this.hasCloseAllOn edge) then plus
+                else this.closeButtonOn edge layout positions leading firstTabStart @ (plus |> List.map (fun (slot, r) -> slot, this.offsetTabRect edge r))
+            let size = this.logicalSizeOf edge
+            let width, height = if TabEdges.runsHorizontally edge then size.width, size.height else size.height, size.width
+            buttons |> List.map (fun (slot, rect) -> slot, AddTabButton.clampRectangle width height rect)
 
     member private this.addButtonCropOrigin edge =
         if edge = TabEdges.Edge.Top && this.isShrunkOn edge && this.direction = TabDirection.TabDown then
@@ -1319,7 +1356,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             else
                 let pt = pt.add(this.addButtonCropOrigin edge)
                 this.addButtonsOn edge
-                |> List.tryPick (fun (slot, r) -> if r.Contains(pt.x, pt.y) then Some slot else None)
+                |> AddTabButton.hitAt (pt.x, pt.y)
         with _ -> None
 
     // The reserved tail never belongs to a tab, including during a slide;

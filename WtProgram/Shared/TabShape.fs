@@ -271,6 +271,28 @@ module TabShape =
             | Line(a, b) -> path.AddLine(a, b)
             | Bezier(a, b, c, d) -> path.AddBezier(a, b, c, d)
 
+    // Bound retained geometry during resizing. Cache only values, never GDI objects.
+    let private endInsetsCache = System.Collections.Generic.Dictionary<string * int * int * int, int * int>()
+
+    /// Visible end columns of the outline, including its one-pixel border.
+    /// Outward feet and asymmetric cut sides must not use the box inset.
+    let endInsets shape length height edgeWidth =
+        let key = normalize shape, length, height, edgeWidth
+        lock endInsetsCache (fun () ->
+            match endInsetsCache.TryGetValue key with
+            | true, insets -> insets
+            | _ ->
+                use path = new GraphicsPath()
+                outline (normalize shape) (float32 length) (float32 height) 0.0f (float32 edgeWidth)
+                |> addToPath path
+                let bounds = path.GetBounds()
+                let leading = max 0 (int (floor bounds.Left))
+                let trailing = max 0 (length - 1 - int (ceil bounds.Right))
+                let insets = leading, trailing
+                if endInsetsCache.Count >= 512 then endInsetsCache.Clear()
+                endInsetsCache.[key] <- insets
+                insets)
+
     /// Fixed end margins keep row allocation independent of the outline.
     /// Shape-specific border extents remain inside the same image.
     let sideMargins width edgeWidth =
