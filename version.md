@@ -2,6 +2,15 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.03_next10
+
+- The confirmation of the close-all-tabs button [x] gained a filter
+  and a button on the "Select All" row
+  - Filter by tab direction (all, top, left, right, bottom); shown when
+    the group has tabs on two or more edges
+  - Hidden tabs keep their checks and are not closed
+  - "Check selected tabs only" / "Check unselected tabs only" button
+
 ## version ss_2026.12.03_next9
 
 - "Close-all-tabs button display" gained two positions
