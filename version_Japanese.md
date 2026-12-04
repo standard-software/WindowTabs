@@ -2,6 +2,8 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.12.05_next1
+
 ## version ss_2026.12.05
 
 - タブメニュー
