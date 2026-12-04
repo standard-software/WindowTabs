@@ -2,6 +2,17 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.05_next2
+
+- Centre alignment for the tabs of an edge
+  - The tab menu gained "Center all tabs" for the tab's edge
+    (middle on the left and right edges); kept per tab group
+  - "Center" joined the choices of the default tab placement of each edge
+    - Used for new tab groups; a change is applied to every tab group
+  - Snapping realigns a centred edge like an aligned one
+  - A leading close-all-tabs button [x] stays next to the first tab
+- The align-all menu item of the current placement is greyed
+
 ## version ss_2026.12.05_next1
 
 ## version ss_2026.12.05
