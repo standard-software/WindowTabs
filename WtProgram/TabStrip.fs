@@ -977,7 +977,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                     bgColor = tabBgColor.value.tryFind(tab)
                     fillColor = tabFillColor.value.tryFind(tab)
                     underlineColor = tabUnderlineColor.value.tryFind(tab)
-                    borderColor = tabBorderColor.value.tryFind(tab)
+                    borderColor = this.shownBorderColor tab
                     TabDisplayInfo.text = ti.text
                     icon = this.tabIconAt scale ti
                     textFont = textFont
@@ -1053,12 +1053,19 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     // What a row shows of its tab: the top strip's display values, in the
     // strip's own font.
+    // A filled tab also gets the border of its color: the fill's color at
+    // the opacity of the border colors. Drawing only; nothing is saved.
+    member private this.shownBorderColor (tab: Tab) : Color option =
+        tabBorderColor.value.tryFind(tab)
+        |> Option.orElseWith (fun () ->
+            tabFillColor.value.tryFind(tab) |> Option.map (fun fill -> Color.FromArgb(0xE6, fill)))
+
     member private this.acrossInfo (scale: float) (tab: Tab) (textFont: Font) : TabDisplayInfo =
         let ti = this.tabInfo(tab)
         { bgColor = tabBgColor.value.tryFind(tab)
           fillColor = tabFillColor.value.tryFind(tab)
           underlineColor = tabUnderlineColor.value.tryFind(tab)
-          borderColor = tabBorderColor.value.tryFind(tab)
+          borderColor = this.shownBorderColor tab
           TabDisplayInfo.text = ti.text
           icon = this.tabIconAt scale ti
           textFont = textFont
