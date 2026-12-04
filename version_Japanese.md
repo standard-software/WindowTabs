@@ -2,6 +2,10 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.12.05_next4
+
+- 背景色を付けたタブは、枠線も同じ色で描く
+
 ## version ss_2026.12.05_next3
 
 - 自動グループ化で、新しいタブを同じアプリのタブの隣に置くとき、

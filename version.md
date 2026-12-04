@@ -2,6 +2,10 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.05_next4
+
+- A tab with a fill color also draws its border in that color
+
 ## version ss_2026.12.05_next3
 
 - Auto-grouping: a new tab placed beside a tab of the same app now takes
