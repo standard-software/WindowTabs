@@ -2,6 +2,13 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.05_next6
+
+- Added "Switch the active tab with the mouse wheel" (off by default)
+  - Turn the wheel over a tab; Ctrl, Shift and Alt can be required
+  - Goes through the top, left, right and bottom tabs in order, and wraps
+- The Actions page lists the tab preview row before the hover-activate row
+
 ## version ss_2026.12.05_next5
 
 - A tab the user closed gets back only its colors and its name when the
