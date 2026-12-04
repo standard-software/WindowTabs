@@ -428,6 +428,8 @@ type Program() as this =
     // is still available when the closed tab is recorded after its window
     // has already been destroyed
     let windowInfoCache = Cell.create(Map2() : Map2<IntPtr, string * string>)
+    // Runtime evidence only: a shell removal did not destroy this window.
+    let hiddenAliveClosedTabs = Cell.create(Set.empty<IntPtr>)
     // Carries a matched ClosedTabInfo from tryClosedTabRestore to the
     // positioning step at the end of addWindowToGroup
     let pendingClosedTabRestores = Cell.create(Map2() : Map2<IntPtr, ClosedTabInfo>)
@@ -1435,6 +1437,10 @@ type Program() as this =
          | Some(seenAt) -> monotonic.ElapsedMilliseconds - seenAt >= seedFallbackGraceMs
          | None -> false)
 
+    member private this.closedTabRestoreMode(hwnd, info: ClosedTabInfo) =
+        ClosedTabClaim.restoreMode info.isRestoreSeed
+            (hiddenAliveClosedTabs.value.Contains info.closedHwnd) (info.closedHwnd = hwnd)
+
     // Consume one specific cache entry (the one a peek settled on).
     member private this.takeClosedTabEntry(hwnd, info: ClosedTabInfo) =
         let eligible =
@@ -1447,15 +1453,18 @@ type Program() as this =
         match ClosedTabClaim.take hwnd (fun e -> eligible && obj.ReferenceEquals(e, info))
                                   claimedWindows.value closedTabCache.value with
         | Some(entry, claimed, remaining) ->
-            // Replace all current state, whether inherited or changed by the user.
-            if explicitWindows.value.tryFind(hwnd).IsSome then
+            // Full restores replace explicit state; appearance-only early claims
+            // must retain existing values when the record has no value.
+            if explicitWindows.value.tryFind(hwnd).IsSome &&
+               this.closedTabRestoreMode(hwnd, entry) = ClosedTabClaim.FullState then
                 windowNameOverride.map(fun m -> m.remove hwnd)
-                windowPinned.map(fun s -> s.remove hwnd)
                 windowFillColor.map(fun m -> m.remove hwnd)
                 windowUnderlineColor.map(fun m -> m.remove hwnd)
                 windowBorderColor.map(fun m -> m.remove hwnd)
+                windowPinned.map(fun s -> s.remove hwnd)
                 windowAlignment.map(fun m -> m.remove hwnd)
                 windowEdges.map(fun m -> m.remove hwnd)
+            hiddenAliveClosedTabs.map(Set.remove entry.closedHwnd)
             claimedWindows.set(claimed)
             closedTabCache.set(remaining)
             this.refreshAmbiguousEntries()
@@ -1494,9 +1503,33 @@ type Program() as this =
             // Unlike moveTab, this does not apply smart-pin to the arrival.
             wg.ts.setVisualOrder(desired |> List.map Tab)
 
-    // Closed-tab restore: when a window matching a recorded closed tab
-    // appears, restore its tab state and put it back into its former group.
-    // Runs before category/exe auto-grouping in findGroupForWindow.
+    // Closed records restore appearance without reserving any layout state.
+    member private this.restoreClosedTabAppearance(hwnd: IntPtr, replaceMissing, name: string option, fill, underline, border) =
+        if replaceMissing || name.IsSome then
+            windowNameOverride.map(fun m -> m.add hwnd name)
+        let apply (colors: Cell<Map2<IntPtr, Color>>) value =
+            colors.map(fun m ->
+                match value with
+                | Some color -> m.add hwnd color
+                | None when replaceMissing -> m.remove hwnd
+                | None -> m)
+        apply windowFillColor fill
+        apply windowUnderlineColor underline
+        apply windowBorderColor border
+        match this.groupOfWindow hwnd with
+        | Some (:? GroupInfo as gi) ->
+            gi.invokeGroup <| fun () ->
+                try
+                    let wg = gi.group
+                    let tab = Tab(hwnd)
+                    if replaceMissing || name.IsSome then wg.setTabName(hwnd, name)
+                    if replaceMissing || fill.IsSome then wg.ts.setTabFillColor(tab, fill)
+                    if replaceMissing || underline.IsSome then wg.ts.setTabUnderlineColor(tab, underline)
+                    if replaceMissing || border.IsSome then wg.ts.setTabBorderColor(tab, border)
+                with _ -> ()
+        | _ -> ()
+
+    // Seeds restore layout; closed tabs apply appearance and fall through to grouping.
     member this.tryClosedTabRestore(window:Window) =
         if this.suppressExplicitRestore(window.hwnd, window.text) then None else
         let exePath = try window.pid.processPath with _ -> ""
@@ -1518,23 +1551,30 @@ type Program() as this =
         // it. Restoring nothing is better: entries are kept for thirty days,
         // so a window whose title comes back gets its place back with it.
         let matched =
-            // A late claim moving between groups already reserved this entry.
+            // A reservation continues a full-state claim already consumed by
+            // the late path, including its consumed hidden-window evidence.
             let reserved = pendingClosedTabRestores.value.tryFind(window.hwnd)
             let entry =
                 match reserved with
-                | Some info -> Some info
+                | Some info -> Some(info, ClosedTabClaim.FullState)
                 | None ->
                     this.peekClosedTabMatch(window.hwnd, exePath, windowTitle)
-                    |> Option.bind (fun info -> this.takeClosedTabEntry(window.hwnd, info))
-            entry |> Option.map (applicableState true)
+                    |> Option.bind (fun info ->
+                        let mode = this.closedTabRestoreMode(window.hwnd, info)
+                        this.takeClosedTabEntry(window.hwnd, info)
+                        |> Option.map (fun entry -> entry, mode))
+            entry |> Option.map (fun (info, mode) -> applicableState true info, mode)
         (match matched with
-         | Some(i) -> RestoreTrace.log (fun () -> sprintf "claim(early) hwnd=%X token=%X rank=%d align=%A pin=%b title=%s"
+         | Some(i, _) -> RestoreTrace.log (fun () -> sprintf "claim(early) hwnd=%X token=%X rank=%d align=%A pin=%b title=%s"
                                                       (window.hwnd.ToInt64()) ((groupRefHandle i.groupRef).ToInt64()) i.tabIndex i.tabAlign i.isPinned windowTitle)
          | None ->
             if closedTabCache.value |> List.exists (fun e -> e.isRestoreSeed && sameExePath e.exePath exePath) then
                 RestoreTrace.log (fun () -> sprintf "claim(early) hwnd=%X NONE title=%s" (window.hwnd.ToInt64()) windowTitle))
         match matched with
-        | Some(info) ->
+        | Some(info, ClosedTabClaim.ColorsAndName) ->
+            this.restoreClosedTabAppearance(window.hwnd, false, info.renamedTabName, info.fillColor, info.underlineColor, info.borderColor)
+            None
+        | Some(info, ClosedTabClaim.FullState) ->
             let hwnd = window.hwnd
 #if DEBUG
             // Claim runs on the main thread. Sample native geometry without
@@ -1590,6 +1630,7 @@ type Program() as this =
         try
             // A destroy event may be missed after a window leaves its group.
             // Clear only dead windows, never merely detached or renamed ones.
+            hiddenAliveClosedTabs.map(Set.filter (fun h -> os.windowFromHwnd(h).isWindow))
             let dead = claimedWindows.value |> Set.filter (fun h -> not (os.windowFromHwnd(h).isWindow))
             if not dead.IsEmpty then
                 claimedWindows.map(fun claimed -> Set.difference claimed dead)
@@ -1648,6 +1689,12 @@ type Program() as this =
                                                                     (hwnd.ToInt64()) windowTitle waiting.Length
                                                                     (waiting |> List.map (fun i -> i.windowTitle) |> String.concat " | ")))
                     match peeked with
+                    | Some(info, ambiguous) when this.closedTabRestoreMode(hwnd, info) = ClosedTabClaim.ColorsAndName ->
+                        match this.takeClosedTabEntry(hwnd, info) with
+                        | Some entry ->
+                            let state = applicableState (not ambiguous) entry
+                            this.restoreClosedTabAppearance(hwnd, true, state.renamedTabName, state.fillColor, state.underlineColor, state.borderColor)
+                        | None -> ()
                     | Some(info, ambiguous) ->
                         let currentGroup = this.groupOfWindow hwnd
                         // A claim may rejoin a hidden group through the same safe
@@ -2178,6 +2225,7 @@ type Program() as this =
                     // its state in the global maps. Its place is remembered
                     // instead, for the destroy that may follow.
                     if window.isWindow.not then
+                        hiddenAliveClosedTabs.map(Set.remove hwnd)
                         if closedRecorded.Add(hwnd) then this.recordClosedTab(hwnd, gi)
                         windowFillColor.map(fun m -> m.remove hwnd)
                         windowUnderlineColor.map(fun m -> m.remove hwnd)
@@ -2598,7 +2646,10 @@ type Program() as this =
             match evt with
             | ShellEvent.HSHELL_WINDOWDESTROYED ->
                 // Shell removal can also mean a live window was hidden to tray.
-                if not (os.windowFromHwnd(hwnd).isWindow) then
+                if os.windowFromHwnd(hwnd).isWindow then
+                    hiddenAliveClosedTabs.map(Set.add hwnd)
+                else
+                    hiddenAliveClosedTabs.map(Set.remove hwnd)
                     Services.filter.forgetWindowTabbing(hwnd)
                 isSubscribed.value.tryFind(hwnd).iter <| fun dispose -> dispose.Dispose()
                 // Direct removal + lightweight cleanup instead of expensive full window scan.
@@ -3699,7 +3750,7 @@ type Program() as this =
                 let desktops = { VirtualDesktopGroups.current = registryCurrent; VirtualDesktopGroups.listed = listed }
                 let savedIn =
                     planned
-                    |> List.mapi (fun gi g -> g.tabs |> List.choose (fun t -> t.live |> Option.map (fun h -> h, (gi, homes.[gi]))))
+                    |> List.mapi (fun gi g -> g.tabs |> List.filter (fun t -> not t.saved.closedByUser) |> List.choose (fun t -> t.live |> Option.map (fun h -> h, (gi, homes.[gi]))))
                     |> List.concat
                     |> List.groupBy fst
                     |> List.map (fun (h, xs) -> h, List.map snd xs)
@@ -3733,13 +3784,28 @@ type Program() as this =
                 let restoreAllowed = try TabEdgeSettings.allowedOf Services.settings.root with _ -> TabEdges.topOnly
 
                 for (gi, g) in List.indexed planned do
+                    // Already-open closed records use normal grouping after startup,
+                    // just like records claimed when their windows arrive later.
+                    for t in g.tabs do
+                        if t.live.IsSome && ClosedTabClaim.restoreMode (not t.saved.closedByUser)
+                            (hiddenAliveClosedTabs.value.Contains t.saved.hwnd) (t.saved.hwnd = t.live.Value) = ClosedTabClaim.ColorsAndName then
+                            let hwnd = t.live.Value
+                            let e = t.applied
+                            claimedWindows.map(Set.add hwnd)
+                            this.restoreClosedTabAppearance(hwnd, false, e.renamedTabName,
+                                e.fillColor |> Option.bind parseColorRRGGBBAA,
+                                e.underlineColor |> Option.bind parseColorRRGGBBAA,
+                                e.borderColor |> Option.bind parseColorRRGGBBAA)
+#if DEBUG
+                            lock completionGate (fun () -> dispatched.Add((gi,t.rank)) |> ignore)
+#endif
                     let matched =
                         g.tabs
-                        |> List.filter (fun t -> t.live.IsSome && goesInto gi t.live.Value)
+                        |> List.filter (fun t -> not t.saved.closedByUser && t.live.IsSome && goesInto gi t.live.Value)
                         |> TabEdges.residentsFirst restoreAllowed (fun t -> TabEdges.edgeOfSaved t.applied.edge)
 #if DEBUG
                     for ti,t in List.indexed g.tabs do
-                        if t.live.IsSome && not (matched |> List.exists (fun x -> x.rank = t.rank)) then
+                        if not t.saved.closedByUser && t.live.IsSome && not (matched |> List.exists (fun x -> x.rank = t.rank)) then
                             lock completionGate (fun () -> rejected.[(gi,ti)] <- "desktop-target-or-stale-read")
 #endif
                     matched |> List.iteri (fun i t ->

@@ -3,6 +3,12 @@ namespace Bemo
 open System
 
 module ClosedTabClaim =
+    type RestoreMode = FullState | ColorsAndName
+
+    // Applies to consumed cache records, not temporarily untabbed live windows.
+    let restoreMode isRestoreSeed wasHiddenAlive sameHandle =
+        if isRestoreSeed || (wasHiddenAlive && sameHandle) then FullState else ColorsAndName
+
     let sameIdentity (path, title) (otherPath, otherTitle) =
         AppPath.sameApp path otherPath && title = otherTitle
 
