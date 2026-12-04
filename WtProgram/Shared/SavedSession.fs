@@ -35,6 +35,7 @@ module SavedSession =
         // In saved tab order. The file has no index field: the sequence IS
         // the order.
         windows: SavedTab list
+        centeredTabEdges: string list
         tabPosition: string option
         snapMargin: string option
         // None in a file written before the lock became per-group.
@@ -71,6 +72,7 @@ module SavedSession =
         stripOrder: IntPtr list
         mirrorOrder: IntPtr list
         seeds: PendingTab list
+        centeredTabEdges: string list
         tabPosition: string option
         snapMargin: string option
         lockPosition: bool option
@@ -141,7 +143,7 @@ module SavedSession =
         groups |> List.iter (fun (g, stateOf) ->
             let windows = mergedOrder g.stripOrder g.mirrorOrder |> List.choose stateOf
             groupToSavedJson windows g.seeds g.tabPosition g.snapMargin g.lockPosition g.desktop
-            |> Option.iter (fun o -> arr.Add(o)))
+            |> Option.iter (fun o -> writeCenteredTabEdges g.centeredTabEdges o; arr.Add(o)))
         arr
 
     let write (stateOf: IntPtr -> SavedTab option) (groups: GroupToSave list) : JArray =
@@ -153,6 +155,7 @@ module SavedSession =
         groupsArray
         |> Seq.map (fun t ->
             { windows = groupWindows t
+              centeredTabEdges = groupCenteredTabEdges t
               tabPosition = groupTabPosition t
               snapMargin = groupSnapMarginMode t
               lockPosition = groupLockPosition t
@@ -215,6 +218,7 @@ module SavedSession =
 
     type PlannedGroup = {
         tabs: PlannedTab list
+        centeredTabEdges: string list
         tabPosition: string option
         snapMargin: string option
         lockPosition: bool option
@@ -529,6 +533,7 @@ module SavedSession =
                       outcome = outcome })
             let savedOrder = g.windows |> List.map (fun t -> t.hwnd)
             { tabs = tabs
+              centeredTabEdges = g.centeredTabEdges
               tabPosition = g.tabPosition
               snapMargin = g.snapMargin
               lockPosition = g.lockPosition

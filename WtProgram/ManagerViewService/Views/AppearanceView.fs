@@ -108,9 +108,18 @@ type AppearanceView() as this =
         combo :> Control
 
     let defaultTabPositionCombo =
-        placementChoice "tabPositionByDefault"
-            (fun mode -> if mode = "TopLeft" then "TopLeft" else "TopRight")
-            ["TopLeft", "AlignTopLeft"; "TopRight", "AlignTopRight"]
+        let combo = EdgeRows.choice (["AlignTopLeft"; "AlignCenter"; "AlignTopRight"] |> List.map Localization.getString)
+        let refresh () =
+            combo.SelectedIndex <- TabEdgeSettings.placementChoices |> List.findIndex ((=) (TabEdgeSettings.placementOf Services.settings.root TabEdges.Edge.Top))
+        refresh ()
+        placementRefreshers.Add refresh
+        combo.SelectedIndexChanged.Add(fun _ ->
+            if not suppressEvents && combo.SelectedIndex >= 0 then
+                let root = Services.settings.root
+                let placement = TabEdgeSettings.placementChoices.[combo.SelectedIndex]
+                Services.settings.root <- TabEdgeSettings.withPlacement root TabEdges.Edge.Top placement
+                TabEdgeSettings.changed.Trigger())
+        combo :> Control
 
     let tabVerticalDirectionCombo =
         placementChoice "tabVerticalDirection"

@@ -141,6 +141,18 @@ type MonitorScreen(mon: Mon) =
     override this.GetHashCode() = mon.hMonitor.GetHashCode()
 
 type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge -> unit) as this =
+    // A detached snap must not copy the source's centered state back afterwards.
+    let detachedCenteredOverrides = System.Collections.Generic.Dictionary<IntPtr, Set<TabEdges.Edge>>()
+    let detachedCentered hwnd =
+        match detachedCenteredOverrides.TryGetValue(hwnd) with
+        | true, centered -> centered
+        | _ -> group.centeredTabEdges
+    let notifyDetached (hwnd, edge) =
+        let centered = detachedCentered hwnd |> Set.filter ((=) edge)
+        detachedCenteredOverrides.Remove(hwnd) |> ignore
+        Services.program.markDetachedCenteredEdges hwnd centered
+        notifyDetached(hwnd, edge)
+
     // Static registry for all TabStripDecorator instances
     static let mutable decorators = System.Collections.Generic.Dictionary<IntPtr, TabStripDecorator>()
     // Roughly when WindowTabs started: the first group is decorated within a
@@ -612,6 +624,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     // may replace it afterwards, but a destination default must not replace it.
     member private this.rememberDetachedTabs(hwnds: IntPtr list) =
         for hwnd in hwnds do
+            detachedCenteredOverrides.Remove(hwnd) |> ignore
             let tab = Tab(hwnd)
             Services.program.setWindowAlignment(hwnd, Some(this.ts.getTabAlign(tab)))
             Services.program.setWindowAlignmentEdge(hwnd, this.ts.edgeOf(tab))
@@ -1879,6 +1892,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         match tabsInOrder with
         | [] | [_] -> ()
         | firstHwnd :: remainingHwnds ->
+            let centered = detachedCentered firstHwnd
+            for hwnd in remainingHwnds do detachedCenteredOverrides.Remove(hwnd) |> ignore
             let states =
                 tabsInOrder |> List.map (fun h ->
                     let tab = Tab(h)
@@ -1922,6 +1937,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             // Step 3: move the remaining tabs into the freshly created group.
             match newGroupFound with
             | Some targetDecorator ->
+                targetDecorator.group.invokeSync(fun () ->
+                    targetDecorator.group.centeredTabEdges <- centered |> Set.filter (fun edge -> states |> Map.exists (fun _ (e, _, _) -> e = edge)))
                 Services.program.suspendTabMonitoring()
                 try
                     remainingHwnds |> List.iter (fun tabHwnd ->
@@ -2767,20 +2784,26 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     // the vertical component; corner snaps affect both axes. setAlignAll updates
     // visible tabs for a group snap or persists alignment before detaching.
     // Read the current group before detaching for the uniformity check.
-    // TabEdges.snapRealignTabs uses the edge supplied by edgeOf, sharing the
+    // TabEdges.snapRealignWithCentered uses the edge supplied by edgeOf, sharing the
     // alignment rule with Desktop.dragDrop and the top-only path.
     member private this.applySnapRealignOn(tabHwnds: IntPtr list, edgeOf: IntPtr -> TabEdges.Edge, snapDirection: string, setAlignAll: IntPtr list -> TabAlign -> unit) =
         let mode = this.snapRealignMode()
         if (mode = "change" || mode = "always") && not tabHwnds.IsEmpty then
             let toAlign a = if a = TopLeft then TabEdges.AlignStart else TabEdges.AlignEnd
-            let tabs = tabHwnds |> List.map (fun h -> h, edgeOf h, toAlign (group.getTabAlign h))
-            for (hwnds, desired) in TabEdges.snapRealignTabsMode mode snapDirection tabs do
+            let tabs = tabHwnds |> List.map (fun h -> edgeOf h, toAlign (group.getTabAlign h))
+            let realigned = TabEdges.snapRealignWithCentered group.centeredTabEdges mode snapDirection tabs
+            for (edge, desired) in realigned do
+                let hwnds = tabHwnds |> List.filter (fun h -> edgeOf h = edge)
                 setAlignAll hwnds (if desired = TabEdges.AlignStart then TopLeft else TopRight)
 
     // Detached tabs retain their edges; snap alignment follows each retained axis.
     member private this.applySnapRealign(tabHwnds: IntPtr list, snapDirection: string, setAlignAll: IntPtr list -> TabAlign -> unit) =
         let edgeOf h = TabEdges.fallback this.ts.allowedEdges (this.ts.edgeOf(Tab h))
         this.applySnapRealignOn(tabHwnds, edgeOf, snapDirection, fun hwnds alignment ->
+            let edge = edgeOf hwnds.Head
+            for hwnd in tabHwnds do
+                let centered = TabEdges.centeredAfterSnap (detachedCentered hwnd) [edge, alignment]
+                detachedCenteredOverrides.[hwnd] <- centered
             setAlignAll hwnds alignment
             // Persist the edge that owns the newly computed alignment before arrival.
             hwnds |> List.iter (fun h -> Services.program.setWindowAlignmentEdge(h, edgeOf h)))
@@ -2790,7 +2813,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     // and are left alone by a left or right one.
     // Bulk-align so the tabs keep their relative order.
     member private this.applyGroupSnapRealign(snapDirection: string) =
-        this.applySnapRealignOn(group.visualOrder.list, (fun h -> this.ts.edgeOf(Tab h)), snapDirection, fun hs a -> group.setTabsAlign(hs, a))
+        this.applySnapRealignOn(group.visualOrder.list, (fun h -> this.ts.edgeOf(Tab h)), snapDirection, fun hs a -> group.setEdgeAlign(this.ts.edgeOf(Tab hs.Head), a))
 
     member private this.sizeWorkArea(sourceScreen: MonitorScreen, targetScreen: MonitorScreen) =
         let area = targetScreen.WorkingArea
@@ -3669,12 +3692,15 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             })
 
         let tabPositionSubMenu =
+            let edge = this.ts.edgeOf (Tab hwnd)
+            let centered = this.ts.isEdgeCentered edge
             let currentAlignment = group.getTabAlign(hwnd)
             let allTopLeft = allTabsTargets |> List.forall (fun h -> group.getTabAlign(h) = TopLeft)
             let allTopRight = allTabsTargets |> List.forall (fun h -> group.getTabAlign(h) = TopRight)
             let shortTabName = TabNameHelper.truncate (this.ts.tabInfo(Tab(hwnd)).text)
             let alignTargets = this.actionTargets(hwnd)
             let isMultiSelect = alignTargets.Length > 1
+            let containsCentered = alignTargets |> List.exists (fun h -> this.ts.isEdgeCentered (this.ts.edgeOf (Tab h)))
             // Per-tab item gating: union of targets in multi-select,
             // just the right-clicked tab otherwise.
             let allTargetsLeft = alignTargets |> List.forall (fun h -> group.getTabAlign(h) = TopLeft)
@@ -3686,7 +3712,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 else
                     TabNameHelper.format (Localization.getString(menuKey "AlignThisTabLeft" "AlignThisTabTop")) shortTabName
             let leftItemFlags =
-                let disable = if isMultiSelect then allTargetsLeft else currentAlignment = TopLeft
+                let disable = containsCentered || (if isMultiSelect then allTargetsLeft else currentAlignment = TopLeft)
                 if disable then List2([MenuFlags.MF_GRAYED]) else List2()
             let leftItem =
                 CmiRegular({
@@ -3702,7 +3728,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 else
                     TabNameHelper.format (Localization.getString(menuKey "AlignThisTabRight" "AlignThisTabBottom")) shortTabName
             let rightItemFlags =
-                let disable = if isMultiSelect then allTargetsRight else currentAlignment = TopRight
+                let disable = containsCentered || (if isMultiSelect then allTargetsRight else currentAlignment = TopRight)
                 if disable then List2([MenuFlags.MF_GRAYED]) else List2()
             let rightItem =
                 CmiRegular({
@@ -3715,23 +3741,26 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             CmiPopUp({
                 text = Localization.getString("TabAlignMenu")
                 image = None
-                items = List2([
-                    leftItem
-                    rightItem
-                    CmiSeparator
+                items = List2((if centered || containsCentered then [] else [leftItem; rightItem; CmiSeparator]) @ [
                     CmiRegular({
                         text = String.Format(Localization.getString(menuKey "AlignAllTopLeftFormat" "AlignAllToTopFormat"), allTabsEdgeName)
                         image = None
-                        flags = if allTopLeft then List2([MenuFlags.MF_GRAYED]) else List2()
+                        flags = if allTopLeft && not centered then List2([MenuFlags.MF_GRAYED]) else List2()
                         click = fun() ->
-                            group.setTabsAlign(allTabsTargets, TopLeft)
+                            group.setEdgeAlign(edge, TopLeft)
+                    })
+                    CmiRegular({
+                        text = String.Format(Localization.getString("AlignAllCenterFormat"), allTabsEdgeName)
+                        image = None
+                        flags = if centered then List2([MenuFlags.MF_GRAYED]) else List2()
+                        click = fun() -> this.ts.setEdgeCentered(edge)
                     })
                     CmiRegular({
                         text = String.Format(Localization.getString(menuKey "AlignAllTopRightFormat" "AlignAllToBottomFormat"), allTabsEdgeName)
                         image = None
-                        flags = if allTopRight then List2([MenuFlags.MF_GRAYED]) else List2()
+                        flags = if allTopRight && not centered then List2([MenuFlags.MF_GRAYED]) else List2()
                         click = fun() ->
-                            group.setTabsAlign(allTabsTargets, TopRight)
+                            group.setEdgeAlign(edge, TopRight)
                     })
                 ])
                 flags = List2()
@@ -5437,6 +5466,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                       sourceSnapTabMarginMode = group.snapTabMarginMode
                                       sourceLockWindowPosition = group.lockWindowPosition
                                       sourceTabAligns = (hwnd :: selectedSnapshot) |> List.map group.getTabAlign
+                                      sourceCenteredTabEdges = group.centeredTabEdges
                                       sourceTabEdges = (hwnd :: selectedSnapshot) |> List.map (fun h -> h, group.tabEdge h) |> Map.ofList })
                             // From the strip the tab is on.
                             Services.dragDrop.beginDrag(this.ts.hwndOf(this.ts.edgeOf tab), dragImage, imageOffset, ptScreen, dragInfo)

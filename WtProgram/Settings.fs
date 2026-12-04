@@ -1143,4 +1143,11 @@ type Settings(isStandAlone) as this =
                     this.settings |> ignore
                 let _, json = snapshot.value.Value
                 this.cloneSettingsJson(json)
-            and set(value) = this.settingsJson <- value
+            and set(value) =
+                let before = (x :> ISettings).root
+                let requested = TabEdgeSettings.placementChanges before value
+                this.settingsJson <-
+                    if requested.IsEmpty then value
+                    else TabEdgeSettings.withSavedPlacementChanges requested value
+                let changes = TabEdgeSettings.placementChanges before (x :> ISettings).root
+                if not changes.IsEmpty then TabEdgeSettings.placementChanged.Trigger(changes)

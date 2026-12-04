@@ -121,6 +121,9 @@ type GroupInfo() as this =
         member x.removeWindow hwnd = this.removeWindow hwnd
         member x.switchWindow(next,force) = this.switchWindow(next, force)
         member x.activateIndex(index) = this.activateIndex(index)
+        member x.centeredTabEdges
+            with get() = _group.centeredTabEdges
+            and set(value) = this.invokeGroup <| fun() -> _group.centeredTabEdges <- value
         member x.perGroupTabPositionValue
             with get() : string = _group.perGroupTabPositionValue
             and set(value:string) = this.invokeGroup <| fun() -> _group.perGroupTabPositionValue <- value
@@ -194,6 +197,7 @@ type Desktop(notify:IDesktopNotification) as this =
     member private this.isDragging = isDraggingCell.value || pendingSnapDrops > 0
     member private this.createGroup() =
         let group = GroupInfo()
+        let seededCentered = TabEdgeSettings.initialCenteredEdges Services.settings.root
         groupCell.map(fun g -> g.add(group))
         group.invokeGroup <| fun() -> 
             let ig = group.cast<IGroup>()
@@ -204,6 +208,8 @@ type Desktop(notify:IDesktopNotification) as this =
                     notify.dragDrop(hwnd, None, Some edge)
                     notify.dragEnd()
             ).ignore
+            // The strip exists only after the decorator is built.
+            group.group.centeredTabEdges <- seededCentered
         group.cast<IGroup>() 
 
     // (windowOffset removed: it had no callers and read the RAW, unscaled
@@ -254,7 +260,7 @@ type Desktop(notify:IDesktopNotification) as this =
 
     // Variant B uses the menu's 50-percent geometry. Group creation continues
     // only after the position-first DPI transition, without blocking the UI.
-    member private this.snapDroppedWindow(window: Window, mon: Mon, pt: Pt, dragInfo: TabDragInfo, edges: Map<IntPtr, TabEdges.Edge>, complete: unit -> unit) =
+    member private this.snapDroppedWindow(window: Window, mon: Mon, pt: Pt, dragInfo: TabDragInfo, edges: Map<IntPtr, TabEdges.Edge>, complete: Set<TabEdges.Edge> -> unit) =
         let hwnd = window.hwnd
         let margin = dragInfo.sourceFrameMargins.[hwnd]
         let snapDirection, area = this.dropSnapArea(mon, pt, dragInfo, edges)
@@ -276,7 +282,7 @@ type Desktop(notify:IDesktopNotification) as this =
                     let aligns =
                         List.zip handles dragInfo.sourceTabAligns
                         |> List.map (fun (h, a) -> edges.[h], (if a = TopLeft then TabEdges.AlignStart else TabEdges.AlignEnd))
-                    let realigned = TabEdges.snapRealignMode realignMode snapDirection aligns |> Map.ofList
+                    let realigned = TabEdges.snapRealignWithCentered dragInfo.sourceCenteredTabEdges realignMode snapDirection aligns |> Map.ofList
                     for h in handles do
                         match Map.tryFind edges.[h] realigned with
                         | Some alignment ->
@@ -285,7 +291,7 @@ type Desktop(notify:IDesktopNotification) as this =
                     DragTrace.log (fun () ->
                         sprintf "Desktop.snapDroppedWindow: hwnd=%X pt=%A direction=%s bounds=%A restoreSize=%A"
                             (hwnd.ToInt64()) pt snapDirection (x, y, width, height) dragInfo.sourceRestoreSize)
-                    complete()
+                    complete(TabEdges.centeredAfterSnap dragInfo.sourceCenteredTabEdges (Map.toList realigned))
             finally
                 pendingSnapDrops <- pendingSnapDrops - 1
                 // dragEnd may have arrived while the timer was pending. Keep
@@ -404,7 +410,7 @@ type Desktop(notify:IDesktopNotification) as this =
             // below, unchanged.
             let snapMonitor = this.dropSnapMonitor(pt)
 
-            let completeDrop() =
+            let completeDrop centered =
                 // Multi-select drag-detach continuation. Case C:
                 //   selected tabs were hideOffScreen'd by dragExit; we tell
                 //   Program to spare them from removeUntabableWindows for a
@@ -418,6 +424,7 @@ type Desktop(notify:IDesktopNotification) as this =
                     Services.program.suspendTabMonitoring()
                     try
                         let newGroup = this.createGroup()
+                        newGroup.centeredTabEdges <- centered |> Set.filter (fun e -> dragInfo.sourceTabEdges |> Map.exists (fun _ source -> source = e))
                         if snapMonitor.IsSome then newGroup.snapTabMarginMode <- dragInfo.sourceSnapTabMarginMode
                         newGroup.lockWindowPosition <- dragInfo.sourceLockWindowPosition
                         let addDetached h =
@@ -448,6 +455,7 @@ type Desktop(notify:IDesktopNotification) as this =
                     // Recover Z order after a foreign body hover, once dropped.
                     if not (List.isEmpty dragInfo.transferOrder) then
                         os.setZorder(List2([WindowHandleTypes.HWND_TOP; hwnd]))
+                    Services.program.markDetachedCenteredEdges hwnd (centered |> Set.filter ((=) dragInfo.sourceTabEdges.[hwnd]))
                     Services.program.markDetachedLock hwnd dragInfo.sourceLockWindowPosition
                     notify.dragDrop(hwnd, (snapMonitor |> Option.map (fun _ -> dragInfo.sourceSnapTabMarginMode)), Some edges.[hwnd])
             match snapMonitor with
@@ -517,7 +525,7 @@ type Desktop(notify:IDesktopNotification) as this =
                     // Move window position only
                     window.setPositionOnly adjustedX adjustedY
 
-                completeDrop()
+                completeDrop dragInfo.sourceCenteredTabEdges
 
         member x.dragEnd() = invoker.asyncInvoke <| fun() ->
             this.hideSnapPreview()

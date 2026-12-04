@@ -204,6 +204,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     let selectedTabsCell = Cell.create(Set2<Tab>())
     // Tabs of windows that are on another virtual desktop.
     let dimmedTabsCell = Cell.create(Set2<Tab>())
+    let centeredEdgesCell = Cell.create(Set.empty<TabEdges.Edge>)
+    [<VolatileField>]
+    let mutable centeredEdgesSnapshot = Set.empty<TabEdges.Edge>
     let tabAlignmentCell = Cell.create(Map2<Tab, TabAlign>())
     [<VolatileField>]
     let mutable tabAlignmentSnapshot = Map2<Tab, TabAlign>()
@@ -439,6 +442,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         Cell.listen <| fun() ->
             pinnedTabsSnapshot <- pinnedTabsCell.value
         Cell.listen <| fun() ->
+            centeredEdgesSnapshot <- centeredEdgesCell.value
             tabAlignmentSnapshot <- tabAlignmentCell.value
         Cell.listen <| fun() ->
             visualOrderSnapshot <- visualOrderCell.value
@@ -750,6 +754,13 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 this.placedTabs |> List.map (fun (p: TabEdges.Placed<Tab>) ->
                     let alignment = tabAlignmentCell.value.tryFind(p.id) |> Option.defaultValue (this.defaultAlignOn p.edge)
                     { p with align = if alignment = TopLeft then TabEdges.AlignStart else TabEdges.AlignEnd })
+            let targetAlignment =
+                (this.bandOf edge).list |> List.tryLast |> Option.map this.getTabAlign
+                |> Option.defaultValue (this.defaultAlignOn edge)
+            let before = before |> List.map (fun p ->
+                if p.edge <> edge && this.isEdgeCentered p.edge && not (this.isEdgeCentered edge) && List.contains p.id tabs then
+                    { p with align = if targetAlignment = TopLeft then TabEdges.AlignStart else TabEdges.AlignEnd }
+                else p)
             let after = TabEdges.moveFromMenu allowedEdgesCell.value edge tabs before
             let order = visualOrderCell.value.list
             let moving = after |> List.filter (fun p -> this.edgeOf p.id <> p.edge) |> List.map (fun p -> p.id) |> Set.ofList
@@ -984,10 +995,11 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 match this.slide with
                 | Some(tab, _) when others && this.edgeOf tab <> edge -> None
                 | slide -> slide
+            centered = this.isEdgeCentered edge
             forcedSlideAlignment = None
             direction = direction
             tabAlignments =
-                if isTop then tabAlignmentCell.value
+                if isTop && not (this.isEdgeCentered edge) then tabAlignmentCell.value
                 else
                     (this.bandOf edge).list
                     |> List.fold (fun (values: Map2<Tab, TabAlign>) tab ->
@@ -1082,23 +1094,31 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 { tab = t; tabAlign = (if this.getTabAlign(t) = TopLeft then TabEdges.AlignStart else TabEdges.AlignEnd); tabPinned = pinned t }
             let strip = band |> List.map stripTab
             let dragGroup = dragGroupCell.value |> List.filter (fun t -> List.contains t band)
+            let mutable previewPins = Map.empty<Tab, bool>
             let starts =
                 match this.slide with
                 | Some(pivot, at) when List.contains pivot band ->
                     let moving = if List.isEmpty dragGroup then [ pivot ] else dragGroup
                     let content = at - viewStart + scroll
-                    let index, align = TabEdges.dropPositionAt lengths strip dragGroup pivot content
+                    let index, align = TabEdges.dropPositionWithCentered (this.isEdgeCentered edge) lengths strip dragGroup pivot content
                     let without = strip |> List.filter (fun s -> not (List.contains s.tab moving))
                     let index = max 0 (min without.Length index)
                     let arriving = moving |> List.map (fun t -> { stripTab t with tabAlign = align })
+                    let preview : TabEdges.StripTab<Tab> list =
+                        if this.isEdgeCentered edge then
+                            TabEdges.moveIntoStripWithCentered centeredEdgesCell.value edge moving index None this.placedTabs
+                            |> List.filter (fun p -> p.edge = edge)
+                            |> List.map (fun p -> { tab=p.id; tabAlign=TabEdges.AlignStart; tabPinned=p.pinned })
+                        else List.truncate index without @ arriving @ List.skip index without
+                    previewPins <- preview |> List.map (fun t -> t.tab, t.tabPinned) |> Map.ofList
                     let resting =
-                        TabEdges.tabStartsAt lengths (List.truncate index without @ arriving @ List.skip index without)
+                        TabEdges.tabStartsWithCentered (this.isEdgeCentered edge) lengths preview
                         |> List.filter (fun (t, _) -> not (List.contains t moving))
                     let pitch = rows.length - rows.overlap
                     let pivotIndex = moving |> List.findIndex ((=) pivot)
                     let pivotStart = max 0 (min (layoutLength - rows.length) content)
                     resting @ (moving |> List.mapi (fun i t -> t, pivotStart + (i - pivotIndex) * pitch))
-                | _ -> TabEdges.tabStartsAt lengths strip
+                | _ -> TabEdges.tabStartsWithCentered (this.isEdgeCentered edge) lengths strip
             let standsOnRight = (edge = TabEdges.Edge.Left) <> (this.edgeDraw edge).inside
             let column = max 1 bounds.size.width
             // Horizontal rows keep the same width when pinned; pin state is shown by the button.
@@ -1117,7 +1137,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                               buttonModes = buttonModesCell.value
                               displayInfo = this.acrossInfo scale t textFont
                               size = Sz(column, rows.length)
-                              isPinned = pinned t
+                              isPinned = previewPins |> Map.tryFind t |> Option.defaultValue (pinned t)
                               standsOnRight = standsOnRight
                               band = rows.band
                               iconSide = rows.icon
@@ -1286,7 +1306,15 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let startTail = startValue |> Option.map snd |> Option.defaultValue trailing
             let endHead = headValue |> Option.map fst |> Option.defaultValue leading
             let positions = AddTabButton.positions (area + buttons.after) button hasStart hasEnd (if startEnd >= float area then float(area + buttons.after) else startEnd + float startTail) (endStart - float endHead)
-            positions, (firstValue |> Option.map fst |> Option.defaultValue 0), (if hasStart || not hasEnd then 0.0 else endStart)
+            let firstStart =
+                if not needFirst then 0.0
+                elif ts.centered then
+                    // Anchor to the rendered origin inside the reserved tab area.
+                    ts.adjustedVisualOrder.tryHead
+                    |> Option.map (fun tab -> float ((ts.tabLocation tab).x))
+                    |> Option.defaultValue 0.0
+                elif hasStart || not hasEnd then 0.0 else endStart
+            positions, (firstValue |> Option.map fst |> Option.defaultValue 0), firstStart
 
     // Rectangles are relative to the tab area, before its leading offset.
     member private this.plusButtonsOn (edge: TabEdges.Edge) (layout: AddTabButton.Layout) positions : (AddTabButton.Slot * Rectangle) list =
@@ -2735,8 +2763,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let dragGroup = dragGroupCell.value |> List.filter (fun t -> this.edgeOf t = edge)
             let moving = if List.isEmpty dragGroup then [ pivot ] else dragGroup
             let before = this.placedTabs
-            let index, targetAlign = TabEdges.dropPositionAt lengths (TabEdges.stripTabsOf edge before) dragGroup pivot at
-            let after = TabEdges.moveIntoStrip edge moving index (Some targetAlign) before
+            let index, targetAlign = TabEdges.dropPositionWithCentered (this.isEdgeCentered edge) lengths (TabEdges.stripTabsOf edge before) dragGroup pivot at
+            let after = TabEdges.moveIntoStripWithCentered centeredEdgesCell.value edge moving index (Some targetAlign) before
             let align =
                 match after |> List.tryFind (fun p -> p.id = pivot) with
                 | Some(p) when p.align = TabEdges.AlignStart -> TopLeft
@@ -2777,7 +2805,23 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // left neighbor decides instead. If the group has no neighbor at all
     // in its alignment, the existing pin state is preserved.
     member this.moveTabs(tabs: Tab list, targetIndex: int, ?newAlignment: TabAlign) =
-        if List.isEmpty tabs then () else
+        if List.isEmpty tabs then ()
+        elif tabs |> List.forall (fun t -> this.edgeOf t = this.edgeOf tabs.Head && this.isEdgeCentered (this.edgeOf t)) then
+            let edge = this.edgeOf tabs.Head
+            let without = visualOrderCell.value.list |> List.filter (fun t -> not (List.contains t tabs))
+            let index = without |> List.truncate (max 0 targetIndex) |> List.filter (fun t -> this.edgeOf t = edge) |> List.length
+            let after = TabEdges.moveIntoStripWithCentered centeredEdgesCell.value edge tabs index None this.placedTabs
+            Cell.beginUpdate()
+            for p in after do
+                if List.contains p.id tabs then
+                    pinnedTabsCell.set(if p.pinned then pinnedTabsCell.value.add(p.id) else pinnedTabsCell.value.remove(p.id))
+            visualOrderCell.set(List2(after |> List.map (fun p -> p.id)))
+            Cell.endUpdate()
+            for t in tabs do
+                let index = visualOrderCell.value.tryFindIndex((=) t) |> Option.defaultValue 0
+                monitor.tabMoved(t, index)
+                tabMovedEvent.Trigger(t, index)
+        else
         Cell.beginUpdate()
         match newAlignment with
         | Some(a) ->
@@ -2955,9 +2999,32 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // second copy of the rule would not be checking this one.
     // With tabs on several edges the zones are TabEdges': the edge first,
     // then these four. A top tab's zone is the same number either way.
+    member this.centeredTabEdges
+        with get() = centeredEdgesSnapshot
+        and set(value) =
+            Cell.beginUpdate()
+            try
+                centeredEdgesCell.set(value)
+                centeredEdgesSnapshot <- value
+                this.normalizeVisualOrder()
+            finally Cell.endUpdate()
+
+    member this.isEdgeCentered edge = TabEdges.isCentered centeredEdgesCell.value edge
+
+    member this.setEdgeCentered(edge) =
+        this.centeredTabEdges <- TabEdges.setCentered centeredEdgesCell.value edge true
+
+    member this.setEdgeAlign(edge, align) =
+        Cell.beginUpdate()
+        centeredEdgesCell.set(TabEdges.setCentered centeredEdgesCell.value edge false)
+        centeredEdgesSnapshot <- centeredEdgesCell.value
+        this.setTabsAlign((this.bandOf edge).list, align)
+        Cell.endUpdate()
+
     member this.visualZoneOf(tab) =
-        TabEdges.rank (this.edgeOf tab) * 4
-        + TabOrder.zoneOf (this.getTabAlign(tab) = TopLeft) (pinnedTabsCell.value.contains(tab))
+        TabEdges.zoneWithCentered centeredEdgesCell.value (this.edgeOf tab)
+            (if this.getTabAlign(tab) = TopLeft then TabEdges.AlignStart else TabEdges.AlignEnd)
+            (pinnedTabsCell.value.contains(tab))
 
     // Re-sort the stored list into canonical visual order while preserving the
     // relative order within each zone (stable sort).
@@ -3115,6 +3182,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     // Change alignment of same-alignment tabs to the left (including the tab itself)
     member this.alignLeftTabs(tab, newAlignment) =
+        if this.isEdgeCentered (this.edgeOf tab) then () else
         let group = this.sameAlignGroup(tab)
         match group |> List.tryFindIndex ((=) tab) with
         | Some idx ->
@@ -3126,6 +3194,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     // Change alignment of same-alignment tabs to the right (including the tab itself)
     member this.alignRightTabs(tab, newAlignment) =
+        if this.isEdgeCentered (this.edgeOf tab) then () else
         let group = this.sameAlignGroup(tab)
         match group |> List.tryFindIndex ((=) tab) with
         | Some idx ->
@@ -3151,22 +3220,26 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member this.clearTabAlign(tab) = this.clearTabsAlign([tab])
 
     member this.setTabAlign(tab, newAlignment) =
-        let (Tab hwnd) = tab
-        Services.program.setWindowAlignmentEdge(hwnd, this.edgeOf tab)
-        tabAlignmentCell.map(fun m -> m.add tab newAlignment)
-        // Restore canonical visual ordering after changing alignment
-        this.normalizeVisualOrder()
+        if TabEdges.canAlignTabs centeredEdgesCell.value ([tab] |> List.map this.edgeOf) then
+            let (Tab hwnd) = tab
+            Services.program.setWindowAlignmentEdge(hwnd, this.edgeOf tab)
+            tabAlignmentCell.map(fun m -> m.add tab newAlignment)
+            // Restore canonical visual ordering after changing alignment
+            this.normalizeVisualOrder()
+
 
     // Change several tabs' alignment as ONE operation (single map update +
     // single normalize). Aligning them one at a time sends each converted tab
     // to the far end of the destination zone in turn, which reverses the
     // group's relative order on an all-left <-> all-right switch.
     member this.setTabsAlign(tabs: Tab list, newAlignment) =
-        for (Tab hwnd as tab) in tabs do
-            Services.program.setWindowAlignmentEdge(hwnd, this.edgeOf tab)
-        tabAlignmentCell.map(fun m ->
-            tabs |> List.fold (fun (acc: Map2<Tab, TabAlign>) t -> acc.add t newAlignment) m)
-        this.normalizeVisualOrder()
+        if TabEdges.canAlignTabs centeredEdgesCell.value (tabs |> List.map this.edgeOf) then
+            for (Tab hwnd as tab) in tabs do
+                Services.program.setWindowAlignmentEdge(hwnd, this.edgeOf tab)
+            tabAlignmentCell.map(fun m ->
+                tabs |> List.fold (fun (acc: Map2<Tab, TabAlign>) t -> acc.add t newAlignment) m)
+            this.normalizeVisualOrder()
+
 
     member this.setEdgeDefaultAlignments(values) =
         if edgeDefaultAlignments.value <> values then
@@ -3177,6 +3250,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         TabEdges.defaultAlignment edge defaultAlignmentCell.value edgeDefaultAlignments.value
 
     member this.getTabAlign(tab) =
+        if this.isEdgeCentered (this.edgeOf tab) then TopLeft else
         match tabAlignmentCell.value.tryFind(tab) with
         | Some(a) -> a
         | None -> this.defaultAlignOn (this.edgeOf tab)
@@ -3240,6 +3314,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let scaledTabStrip = {
             baseTabStrip with
                 size = Sz(previewWidth, baseTabStrip.size.height)
+                centered = false
                 tabAlignments = singleTabAligns
                 visualOrder = List2([tab])  // Only the dragged tab
                 zorder = List2([tab])
@@ -3321,6 +3396,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let scaledTabStrip = {
             baseTabStrip with
                 size = Sz(previewWidth, baseTabStrip.size.height)
+                centered = false
                 tabAlignments = singleTabAligns
                 visualOrder = List2([tab])  // Only the dragged tab
                 zorder = List2([tab])

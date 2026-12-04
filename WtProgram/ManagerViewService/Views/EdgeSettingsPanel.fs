@@ -541,7 +541,7 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
         textOptions.Controls.Add(textCombo, 0, 0)
         textOptions.Controls.Add(textBottomCombo, 1, 0)
     let alignCombo =
-        EdgeRows.choice (if sideways then [ text "AlignTop"; text "AlignBottom" ] else [ text "AlignTopLeft"; text "AlignTopRight" ])
+        EdgeRows.choice (if sideways then [ text "AlignTop"; text "AlignMiddle"; text "AlignBottom" ] else [ text "AlignTopLeft"; text "AlignCenter"; text "AlignTopRight" ])
     let directionCombo = EdgeRows.choice [ text "TabVerticalAuto"; text "TabVerticalAlwaysDown" ]
     let shapeCombo, fitShapes =
         EdgeRows.shapeCombo edge
@@ -680,8 +680,9 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
             pinned.width.Enabled <- pinned.specify.Checked
             write (fun root -> TabEdgeSettings.writeBool root edge "tabPinnedTabWidthIcon" pinned.iconOnly.Checked))
         alignCombo.SelectedIndexChanged.Add(fun _ ->
-            let align = if alignCombo.SelectedIndex = 1 then TabEdges.AlignEnd else TabEdges.AlignStart
-            write (fun root -> TabEdgeSettings.writeString root edge "tabAlignment" (TabEdgeSettings.alignName align)))
+            if not refreshing && alignCombo.SelectedIndex >= 0 then
+                Services.settings.root <- TabEdgeSettings.withPlacement Services.settings.root edge TabEdgeSettings.placementChoices.[alignCombo.SelectedIndex]
+                TabEdgeSettings.changed.Trigger())
         directionCombo.SelectedIndexChanged.Add(fun _ ->
             let direction = if directionCombo.SelectedIndex = 1 then TabEdges.Direction.AlwaysInside else TabEdges.Direction.Outside
             write (fun root -> TabEdgeSettings.writeString root edge "tabDirection" (TabEdgeSettings.directionName direction)))
@@ -708,7 +709,7 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
                           tabShape = Some(shownShape ())
                           text = sideText ()
                           textBottomInside = if sideways then Some(textBottomCombo.SelectedIndex <> 1) else None
-                          align = Some(if alignCombo.SelectedIndex = 1 then TabEdges.AlignEnd else TabEdges.AlignStart)
+                          align = Some((TabEdgeSettings.edgeLayout Services.settings.root edge).defaultAlign)
                           direction = Some(if directionCombo.SelectedIndex = 1 then TabEdges.Direction.AlwaysInside else TabEdges.Direction.Outside)
                           outsideStart = Some(int outside.first.Value)
                           outsideEnd = Some(int outside.second.Value)
@@ -717,7 +718,7 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
         if not refreshing then
             let previousTopValues =
                 if edge = TabEdges.Edge.Bottom then
-                    ["tabAppearance"; "tabPositionByDefault"; "tabVerticalDirection"; "hideTabsWhenDownByDefault"; "hideTabsDelayMilliseconds"]
+                    ["tabAppearance"; "tabVerticalDirection"; "hideTabsWhenDownByDefault"; "hideTabsDelayMilliseconds"]
                     |> List.map (fun key -> key, Services.settings.getValue(key))
                 else []
             let root = Services.settings.root
@@ -751,7 +752,7 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
             pinned.specify.Checked <- not iconOnly
             pinned.width.Enabled <- not iconOnly
             EdgeRows.setNumber pinned.width (defaultArg v.tabPinnedTabWidth d.tabPinnedTabWidth)
-            alignCombo.SelectedIndex <- if layout.defaultAlign = TabEdges.AlignEnd then 1 else 0
+            alignCombo.SelectedIndex <- TabEdgeSettings.placementChoices |> List.findIndex ((=) (TabEdgeSettings.placementOf Services.settings.root edge))
             directionCombo.SelectedIndex <- if layout.direction = TabEdges.Direction.AlwaysInside then 1 else 0
             EdgeRows.setNumber outside.first (fst layout.outsideDistance)
             EdgeRows.setNumber outside.second (snd layout.outsideDistance)

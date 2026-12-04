@@ -304,6 +304,21 @@ module SavedTabState =
             | _ -> None)
         |> List.ofSeq
 
+    let groupCenteredTabEdges (groupToken: JToken) =
+        match groupToken with
+        | :? JObject as g ->
+            match valueOf g "centeredTabEdges" with
+            | Some (:? JArray as values) ->
+                [ "Top"; "Left"; "Right"; "Bottom" ]
+                |> List.filter (fun name -> values |> Seq.exists (fun v -> v.Type = JTokenType.String && string v = name))
+            | _ -> []
+        | _ -> []
+
+    let writeCenteredTabEdges names (group: JObject) =
+        let valid = [ "Top"; "Left"; "Right"; "Bottom" ] |> List.filter (fun n -> List.contains n names)
+        group.Remove("centeredTabEdges") |> ignore
+        if not valid.IsEmpty then group.Add("centeredTabEdges", JArray(valid |> List.map JValue))
+
     let groupTabPosition (groupToken: JToken) =
         match groupToken with
         | :? JObject as g -> stringOf g "tabPosition"

@@ -65,7 +65,7 @@ let strip shape overlap direction scale count right width =
         appearance = appearance
         buttonModes = (TabButtonPolicy.activeOnly, TabButtonPolicy.activeOnly)
         activeTabOverride = None
-        forcedSlideAlignment = None
+        centered = false; forcedSlideAlignment = None
         dimmedTabs = Set2<int>()
         hover = None
         captured = None

@@ -404,6 +404,106 @@ module TabEdgeSettings =
     let writeString (root: JObject) (edge: Edge) (key: string) (value: string) =
         put (edgeObject root edge) key (JValue(value))
 
+    /// Group placement is separate from the per-tab alignment retained for uncentering.
+    let placementChoices = [ "Start"; "Center"; "End" ]
+
+    let placementOf (root: JObject) edge =
+        let stored =
+            match propertyOf root (edgeKey edge) with
+            | Some(:? JObject as o) -> stringIn o "tabPlacement"
+            | _ -> None
+        match stored with
+        | Some "Center" -> "Center"
+        | _ ->
+            let align =
+                if edge = Edge.Top then
+                    if TabBehaviorPolicy.loadTabPosition (stringIn root "TabPositionByDefault") = "TopLeft" then AlignStart else AlignEnd
+                else (edgeLayout root edge).defaultAlign
+            if align = AlignStart then "Start" else "End"
+
+    /// Published only by an explicit settings edit, never by loading saved state.
+    let placementChanged = Event<(Edge * string) list>()
+
+    /// Compare effective choices so unrelated edits preserve group overrides.
+    let placementChanges before after =
+        priority |> List.choose (fun edge ->
+            let placement = placementOf after edge
+            if placementOf before edge = placement then None
+            else Some(edge, placement))
+
+    /// Apply the same edge edits to live groups and remembered group state.
+    let applyPlacementChanges changes centered =
+        changes |> List.fold (fun edges (edge, placement) -> setCentered edges edge (placement = "Center")) centered
+
+    /// Center preserves explicit per-tab alignment; only Start/End replace it.
+    let placementAlignment changes edge =
+        changes |> List.tryPick (fun (changedEdge, placement) ->
+            if changedEdge <> edge then None
+            else match placement with
+                 | "Start" -> Some SavedTabState.AlignLeft
+                 | "End" -> Some SavedTabState.AlignRight
+                 | _ -> None)
+
+    let applySavedTabPlacement changes (tab: SavedTabState.SavedTab) =
+        match placementAlignment changes (edgeOfSaved tab.edge) with
+        | Some align -> { tab with align = Some align }
+        | None -> tab
+
+    let applySavedGroupPosition changes position =
+        match placementAlignment changes Edge.Top with
+        | Some align -> Some(SavedTabState.formatAlign align)
+        | None -> position
+
+    /// Also update snapshots not loaded yet, such as startup while disabled.
+    let withSavedPlacementChanges changes (root: JObject) =
+        let result = root.DeepClone() :?> JObject
+        if not (List.isEmpty changes) then
+            match propertyOf result "SavedTabGroupsForRestart" with
+            | Some(:? JArray as groups) ->
+                for token in groups do
+                    match token with
+                    | :? JObject as group ->
+                        let centered =
+                            SavedTabState.groupCenteredTabEdges group
+                            |> centeredFromNames |> applyPlacementChanges changes |> centeredNames
+                        SavedTabState.writeCenteredTabEdges centered group
+                        placementAlignment changes Edge.Top |> Option.iter (fun align ->
+                            put group "tabPosition" (JValue(SavedTabState.formatAlign align)))
+                    | _ -> ()
+                    let windows =
+                        match token with
+                        | :? JArray as tabs -> Some tabs
+                        | :? JObject as group ->
+                            match propertyOf group "windows" with
+                            | Some(:? JArray as tabs) -> Some tabs
+                            | _ -> None
+                        | _ -> None
+                    windows |> Option.iter (fun tabs ->
+                        for tab in tabs do
+                            match tab with
+                            | :? JObject as saved ->
+                                let edge = stringIn saved SavedTabState.edgeKey |> Option.bind SavedTabState.parseEdge |> Option.defaultValue SavedTabState.EdgeTop
+                                placementAlignment changes (edgeOfSaved edge) |> Option.iter (fun align ->
+                                    put saved "tabAlignment" (JValue(SavedTabState.formatAlign align)))
+                            | _ -> ())
+            | _ -> ()
+        result
+
+    /// Defaults seed only new groups; saved or transferred group state replaces them.
+    let initialCenteredEdges root =
+        priority |> List.filter (fun edge -> placementOf root edge = "Center") |> Set.ofList
+
+    /// Return a new settings tree, retaining the previous alignment when centering.
+    let withPlacement (root: JObject) edge placement =
+        let result = root.DeepClone() :?> JObject
+        let mode = if List.contains placement placementChoices then placement else "Start"
+        writeString result edge "tabPlacement" mode
+        if mode <> "Center" then
+            let align = if mode = "End" then "TopRight" else "TopLeft"
+            if edge = Edge.Top then put result "TabPositionByDefault" (JValue(align))
+            else writeString result edge "tabAlignment" align
+        result
+
     /// The names the values are written with - read back by valuesOf.
     let alignName (align: Align) = match align with AlignStart -> "TopLeft" | AlignEnd -> "TopRight"
     let directionName (direction: Direction) =
@@ -465,7 +565,17 @@ module TabEdgeSettings =
             source.direction |> Option.iter (fun d ->
                 let mode = if d = Direction.AlwaysInside then TabBehaviorPolicy.verticalAlwaysDown else TabBehaviorPolicy.verticalAuto
                 put result "TabVerticalDirection" (JValue(mode)))
-        result
+        let destination =
+            match sourceEdge with
+            | Edge.Top -> Edge.Bottom | Edge.Bottom -> Edge.Top
+            | Edge.Left -> Edge.Right | Edge.Right -> Edge.Left
+        let placement =
+            if placementOf root sourceEdge = "Center" then "Center"
+            else
+                source.align
+                |> Option.map (fun align -> if align = AlignEnd then "End" else "Start")
+                |> Option.defaultValue (placementOf root sourceEdge)
+        withPlacement result destination placement
 
     /// A distance rounded to device pixels at the drawing scale.
     let scaledDistance (scale: float) (distance: int) = int (System.Math.Round(float distance * scale))

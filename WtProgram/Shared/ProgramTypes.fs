@@ -216,6 +216,7 @@ type IProgram =
     // with it. The group does not exist yet when the drop is handled, so the
     // value waits here under the window's handle, the way the snap margin of
     // a snap-on-detach does.
+    abstract member markDetachedCenteredEdges : IntPtr -> Set<TabEdges.Edge> -> unit
     abstract member markDetachedLock : IntPtr -> bool -> unit
 
 type IGroup =
@@ -233,6 +234,7 @@ type IGroup =
     // normalization, so order-sensitive readers must use this one.
     abstract member visualOrderThreadSafe: List2<IntPtr>
     abstract member destroy: unit -> unit
+    abstract member centeredTabEdges: Set<TabEdges.Edge> with get, set
     abstract member perGroupTabPositionValue: string with get, set
     abstract member snapTabHeightMargin: bool with get
     abstract member snapTabMarginMode: string with get, set

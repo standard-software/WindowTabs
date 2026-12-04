@@ -543,17 +543,6 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 elif not isDestroyed.value then
                     zorderCell.value.tryHead |> Option.iter (fun front -> this.requestTaskbarOrder(front, true))
 
-        // Listen for tabPositionByDefault changes (apply to all groups)
-        Services.settings.notifyValue "tabPositionByDefault" <| fun value ->
-            this.invokeAsync <| fun() ->
-                let position = unbox<string>(value)
-                perGroupTabPosition <- position
-                let alignment =
-                    match position with
-                    | "TopLeft" -> TopLeft
-                    | _ -> TopRight
-                ts.setAlignment(ts.direction, alignment)
-
         // Apply the dialog's mode to every group, including menu overrides.
         Services.settings.notifyValue "snapTabMarginMode" <| fun value ->
             this.invokeAsync <| fun() -> this.snapTabMarginMode <- unbox<string>(value)
@@ -1852,12 +1841,21 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     member this.getTabBorderColorThreadSafe(hwnd) = this.ts.getTabBorderColorThreadSafe(Tab(hwnd))
 
     member this.setTabAlign(hwnd, alignment : TabAlign) =
-        this.ts.setTabAlign(Tab(hwnd), alignment)
-        Services.program.setWindowAlignment(hwnd, Some(alignment))
+        if not (this.ts.isEdgeCentered (this.ts.edgeOf (Tab hwnd))) then
+            this.ts.setTabAlign(Tab(hwnd), alignment)
+            Services.program.setWindowAlignment(hwnd, Some(alignment))
     // Bulk variant: keeps the tabs' relative order (see TabStrip.setTabsAlign)
     member this.setTabsAlign(hwnds: IntPtr list, alignment : TabAlign) =
-        this.ts.setTabsAlign(hwnds |> List.map Tab, alignment)
-        hwnds |> List.iter (fun h -> Services.program.setWindowAlignment(h, Some(alignment)))
+        if hwnds |> List.forall (fun h -> not (this.ts.isEdgeCentered (this.ts.edgeOf (Tab h)))) then
+            this.ts.setTabsAlign(hwnds |> List.map Tab, alignment)
+            hwnds |> List.iter (fun h -> Services.program.setWindowAlignment(h, Some(alignment)))
+    member this.centeredTabEdges
+        with get() = this.ts.centeredTabEdges
+        and set(value) = this.ts.centeredTabEdges <- value
+    member this.setEdgeAlign(edge, alignment) =
+        this.ts.setEdgeAlign(edge, alignment)
+        this.ts.visualOrder.iter(fun (Tab h as t) ->
+            if this.ts.edgeOf t = edge then Services.program.setWindowAlignment(h, Some alignment))
     member this.getTabAlign(hwnd) = this.ts.getTabAlign(Tab(hwnd))
     // The edge of a tab of this group. Kept by the group and nowhere else: a
     // window shown on all desktops can be on the left in one desktop's group

@@ -613,6 +613,7 @@ type TabStripSprite<'id> when 'id : equality = {
     activeTabOverride: 'id option option
     size: Sz
     slide: ('id * int) option
+    centered: bool
     forcedSlideAlignment: TabAlign option
     tabAlignments: Map2<'id, TabAlign>
     direction: TabDirection
@@ -644,7 +645,7 @@ type TabStripSprite<'id> when 'id : equality = {
           "buttons", box this.buttonModes
           "hover", box (this.hover, this.captured)
           "order", box (this.visualOrder.list, this.zorder.list)
-          "geometry", box (this.size.record, this.scale, this.direction, this.tabAlignments.items.list)
+          "geometry", box (this.size.record, this.scale, this.direction, this.tabAlignments.items.list, this.centered)
           "transparent", box this.transparent
           "pins", box this.pinnedTabs.items.list
           "selection", box this.selectedTabs.items.list
@@ -681,6 +682,7 @@ type TabStripSprite<'id> when 'id : equality = {
     member private this.isPinned (tab: 'id) = this.pinnedTabs.contains(tab)
 
     member private this.getTabAlign (tab: 'id) =
+        if this.centered then TopLeft else
         match this.tabAlignments.tryFind(tab) with
         | Some(a) -> a
         | None -> TopLeft
@@ -797,7 +799,26 @@ type TabStripSprite<'id> when 'id : equality = {
             let unpinnedAvailable = availableWidth - pinnedTotal
             min (unpinnedAvailable / float(this.unpinnedCount)) this.unpinnedTabMaxLen
 
+    member private this.centeredPreview : TabStripSprite<'id> option =
+        if not this.centered then None else
+        match this.movedTab with
+        | None -> None
+        | Some(pivot, index, _) ->
+            let moving = if List.isEmpty this.dragGroup then [pivot] else this.dragGroup
+            let tabs = this.visualOrder.list |> List.map (fun t ->
+                TabEdges.placed t TabEdges.Edge.Top TabEdges.AlignStart (this.isPinned t))
+            let after = TabEdges.moveIntoStripWithCentered (Set.singleton TabEdges.Edge.Top) TabEdges.Edge.Top moving index None tabs
+            Some { this with
+                    slide = None; dragGroup = []
+                    visualOrder = List2(after |> List.map (fun t -> t.id))
+                    pinnedTabs = Set2(List2(after |> List.filter (fun t -> t.pinned) |> List.map (fun t -> t.id))) }
+
     member this.tabSpriteRec (tab:'id) : TabSprite<'id> =
+        match this.centeredPreview with
+        | Some preview -> preview.tabSpriteRec tab
+        | None -> this.rawTabSpriteRec tab
+
+    member private this.rawTabSpriteRec (tab:'id) : TabSprite<'id> =
         let isPinned = this.isPinned(tab)
         let tabLen = if isPinned then this.pinnedTabLength else this.unpinnedTabLength
         {
@@ -878,11 +899,13 @@ type TabStripSprite<'id> when 'id : equality = {
             let clampedPivot = between pivotBounds pivotX
             let offset = this.dragGroupOffsetOf tab
             Pt(clampedPivot + int(offset), this.tabYOffset)
+        | _ when this.centeredPreview.IsSome -> this.centeredPreview.Value.tabLocation tab
         | _ ->
             let adjusted = this.adjustedVisualOrder
             let tabAlignment = this.getAdjustedAlignment(tab)
             let groupTabs = adjusted.where(fun t -> this.getAdjustedAlignment(t) = tabAlignment)
             let groupStartX =
+                if this.centered then TabEdges.centeredOrigin (float this.size.width) (this.calcGroupWidth adjusted) else
                 match tabAlignment with
                 | TopLeft -> 0.0
                 | TopRight ->
@@ -906,7 +929,7 @@ type TabStripSprite<'id> when 'id : equality = {
         let adjusted = this.adjustedVisualOrder
         let startTabs = adjusted.where(fun t -> this.getAdjustedAlignment(t) = TopLeft)
         let endTabs = adjusted.where(fun t -> this.getAdjustedAlignment(t) = TopRight)
-        this.calcGroupWidth(startTabs),
+        (this.calcGroupWidth(startTabs) + (if this.centered then TabEdges.centeredOrigin (float this.size.width) (this.calcGroupWidth adjusted) else 0.0)),
         max 0.0 (float(this.size.width) - this.calcGroupWidth(endTabs)),
         not startTabs.isEmpty, not endTabs.isEmpty
 
@@ -925,6 +948,14 @@ type TabStripSprite<'id> when 'id : equality = {
 
     member this.movedTab : ('id * int * TabAlign) option =
         match this.slide with
+        | Some(tab, x) when this.centered ->
+            let strip : TabEdges.StripTab<_> list = this.visualOrder.list |> List.map (fun t ->
+                { tab = t; tabAlign = TabEdges.AlignStart; tabPinned = this.isPinned t })
+            let lengths : TabEdges.StripLengths =
+                { stripLength = float this.size.width; tabOverlap = this.tabOverlap
+                  pinnedLength = this.pinnedTabLength; unpinnedLength = this.unpinnedTabLength }
+            let index, _ = TabEdges.dropPositionWithCentered true lengths strip this.dragGroup tab x
+            Some(tab, index, TopLeft)
         | Some(tab, x) when this.forcedSlideAlignment.IsSome ->
             let align = this.forcedSlideAlignment.Value
             let strip : TabEdges.StripTab<_> list = this.visualOrder.list |> List.map (fun t ->
@@ -1169,6 +1200,7 @@ type TabStripSprite<'id> when 'id : equality = {
                 let leftTabs = adjusted.where(fun t -> this.getAdjustedAlignment(t) = TopLeft)
                 let rightTabs = adjusted.where(fun t -> this.getAdjustedAlignment(t) = TopRight)
                 let leftWidth = this.calcGroupWidth(leftTabs)
+                let leftStartX = if this.centered then TabEdges.centeredOrigin (float this.size.width) leftWidth else 0.0
                 let rightWidth = this.calcGroupWidth(rightTabs)
                 let rightStartX = float(this.size.width) - rightWidth
                 // The box shape (TabShape) draws nothing in the outer half of
@@ -1193,8 +1225,8 @@ type TabStripSprite<'id> when 'id : equality = {
                 // start, as tabLocation places it.)
                 let pastLead (groupStartX: float) = not isBox || x >= Math.Floor(groupStartX) + inset
                 let hit =
-                    if x < leftWidth - trimAfter leftTabs && pastLead 0.0 && not leftTabs.isEmpty then
-                        this.hitInGroup leftTabs 0.0 x
+                    if (not this.centered || x >= leftStartX) && x < leftStartX + leftWidth - trimAfter leftTabs && pastLead leftStartX && not leftTabs.isEmpty then
+                        this.hitInGroup leftTabs leftStartX x
                     elif x >= rightStartX && pastLead rightStartX && x < float(this.size.width) - trimAfter rightTabs && not rightTabs.isEmpty then
                         this.hitInGroup rightTabs rightStartX x
                     else

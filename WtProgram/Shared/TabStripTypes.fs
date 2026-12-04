@@ -46,6 +46,7 @@ and TabDragInfo = {
     //   suddenly become movable by being detached.
     sourceLockWindowPosition: bool
     sourceTabAligns: List<TabAlign>
+    sourceCenteredTabEdges: Set<TabEdges.Edge>
     sourceTabEdges: Map<IntPtr, TabEdges.Edge>
     }
 

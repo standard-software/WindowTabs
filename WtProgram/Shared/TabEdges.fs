@@ -353,11 +353,32 @@ module TabEdges =
     let zoneOf (edge: Edge) (align: Align) (pinned: bool) =
         rank edge * 4 + TabOrder.zoneOf (align = AlignStart) pinned
 
+    /// Centering belongs to an edge, never to an individual tab.
+    let centeredNames centered = priority |> List.filter (fun e -> Set.contains e centered) |> List.map (sprintf "%A")
+    let centeredFromNames names = priority |> List.filter (fun e -> List.contains (sprintf "%A" e) names) |> Set.ofList
+
+    let isCentered (centered: Set<Edge>) edge = centered.Contains edge
+
+    let setCentered centered edge enabled =
+        if enabled then Set.add edge centered else Set.remove edge centered
+
+    let canAlignTabs centered edges = edges |> List.forall (isCentered centered >> not)
+
+    let zoneWithCentered centered edge align pinned =
+        zoneOf edge (if isCentered centered edge then AlignStart else align) pinned
+
+    /// The reserved trailing button is already subtracted from available.
+    /// Centering in that remainder centers tabs plus the trailing button.
+    let centeredOrigin available occupied = max 0.0 ((available - occupied) / 2.0)
+
     let zoneOfPlaced (p: Placed<'id>) = zoneOf p.edge p.align p.pinned
 
     /// TabStrip.normalizeVisualOrder (TabStrip.fs 758-762) over all four
     /// edges: a stable sort by zone.
     let normalize (tabs: Placed<'id> list) = tabs |> List.sortBy zoneOfPlaced
+
+    let normalizeWithCentered centered (tabs: Placed<'id> list) =
+        tabs |> List.sortBy (fun p -> zoneWithCentered centered p.edge p.align p.pinned)
 
     /// Menu moves preserve alignment and pin state, appending within destination zones.
     /// Tabs already on the destination stay in place, including mixed selections.
@@ -584,6 +605,35 @@ module TabEdges =
                             index <- i + 1
             (max 0 (min without.Length index), target)
 
+    let tabStartsWithCentered centered lengths strip =
+        if not centered then tabStartsAt lengths strip
+        else
+            let strip = strip |> List.map (fun t -> { t with tabAlign = AlignStart })
+            let occupied =
+                strip |> List.sumBy (fun t -> if t.tabPinned then lengths.pinnedLength else lengths.unpinnedLength)
+                |> fun total -> total - float (max 0 (strip.Length - 1)) * lengths.tabOverlap
+            let origin = centeredOrigin lengths.stripLength occupied
+            strip |> List.mapFold (fun offset t ->
+                let length = if t.tabPinned then lengths.pinnedLength else lengths.unpinnedLength
+                (t.tab, int (origin + offset)), offset + length - lengths.tabOverlap) 0.0
+            |> fst
+
+    let dropPositionWithCentered centered lengths strip dragGroup pivot at =
+        if not centered then dropPositionWithAlignment None lengths strip dragGroup pivot at
+        else
+            let moving = if List.isEmpty dragGroup then [pivot] else dragGroup
+            let lengthOf id = lengthIn strip lengths.pinnedLength lengths.unpinnedLength id
+            let occupied = strip |> List.sumBy (fun t -> lengthOf t.tab) |> fun total -> total - float (max 0 (strip.Length - 1)) * lengths.tabOverlap
+            let origin = centeredOrigin lengths.stripLength occupied
+            let pivotIndex = moving |> List.tryFindIndex ((=) pivot) |> Option.defaultValue 0
+            let pivotOffset = moving |> List.truncate pivotIndex |> List.sumBy (fun t -> lengthOf t - lengths.tabOverlap)
+            let head = float at - pivotOffset - origin
+            let without = strip |> List.filter (fun t -> not (List.contains t.tab moving))
+            let centers, _ = without |> List.mapFold (fun offset t ->
+                offset + lengthOf t.tab / 2.0, offset + lengthOf t.tab - lengths.tabOverlap) 0.0
+            let index = centers |> List.tryFindIndex (fun center -> head < center) |> Option.defaultValue without.Length
+            index, AlignStart
+
     let dropPositionAt lengths strip dragGroup pivot at =
         dropPositionWithAlignment None lengths strip dragGroup pivot at
 
@@ -745,6 +795,19 @@ module TabEdges =
             | None -> StartsGroup
         | _ -> StartsGroup
 
+    let moveIntoStripWithCentered centered edge moving index align (tabs: Placed<'id> list) =
+        if Set.isEmpty centered then moveIntoStrip edge moving index align tabs
+        else
+            let effective = tabs |> List.map (fun p -> if isCentered centered p.edge then { p with align = AlignStart } else p)
+            let alignment = if isCentered centered edge then Some AlignStart else align
+            moveIntoStrip edge moving index alignment effective
+            |> List.map (fun p ->
+                if isCentered centered p.edge then
+                    let original = tabs |> List.find (fun t -> t.id = p.id)
+                    { p with align = original.align }
+                else p)
+            |> normalizeWithCentered centered
+
     // ----------------------------------------------------------- snapping --
 
     /// Snap alignment, edge by edge: the tabs of a top or
@@ -772,6 +835,14 @@ module TabEdges =
             let candidates = if mode = "always" then aligns |> List.truncate 1 else aligns
             SnapGeometry.realignment (mode = "change" || mode = "always") direction candidates AlignStart AlignEnd
             |> Option.map (fun a -> edge, a))
+
+    let snapRealignWithCentered centered mode direction tabs =
+        // Centered tabs are visually uniform even when their retained alignments differ.
+        snapRealignMode mode direction (tabs |> List.map (fun (edge, align) ->
+            edge, if isCentered centered edge then AlignStart else align))
+
+    let centeredAfterSnap centered realigned =
+        realigned |> List.fold (fun edges (edge, _) -> Set.remove edge edges) centered
 
     // Retain the boolean entry point for callers using the legacy policy.
     let snapRealign enabled snapDirection tabs =
