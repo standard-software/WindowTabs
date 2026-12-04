@@ -2488,6 +2488,7 @@ type Program() as this =
                     // not beside it.
                     let newEdge = wg.ts.edgeOf newTab
                     let mutable lastSameExeIdx = -1
+                    let mutable lastSameExeTab = None
                     tabs.iteri(fun i t ->
                         if t <> newTab && wg.ts.edgeOf t = newEdge then
                             try
@@ -2495,12 +2496,16 @@ type Program() as this =
                                 let otherProcPath = os.windowFromHwnd(thwnd).pid.processPath
                                 if otherProcPath = procPath then
                                     lastSameExeIdx <- i
+                                    lastSameExeTab <- Some t
                             with _ -> ()
                     )
-                    if lastSameExeIdx >= 0 && not (wg.ts.isEdgeCentered newEdge) then
+                    if lastSameExeIdx >= 0 then
+                        // The new tab took the alignment of the edge's last tab;
+                        // beside the same-exe tab means in that tab's alignment.
+                        let sameAlign = lastSameExeTab |> Option.map wg.ts.getTabAlign |> Option.defaultValue (wg.ts.getTabAlign newTab)
                         match tabs.tryFindIndex((=) newTab) with
-                        | Some(curIdx) when curIdx <> lastSameExeIdx + 1 ->
-                            wg.ts.moveTab(newTab, lastSameExeIdx + 1)
+                        | Some(curIdx) when curIdx <> lastSameExeIdx + 1 || wg.ts.getTabAlign newTab <> sameAlign ->
+                            wg.ts.moveTab(newTab, lastSameExeIdx + 1, sameAlign)
                         | _ -> ()
             | _ -> ()
 
