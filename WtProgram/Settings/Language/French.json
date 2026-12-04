@@ -135,6 +135,7 @@
   "TabPinAll": "Bouton sur tous les onglets",
   "TabPinNone": "Icône uniquement",
   "EnableHoverActivate": "Activer l'onglet au survol de la souris",
+  "EnableWheelSwitchTab": "Changer l’onglet actif avec la molette de la souris",
   "LockWindowPosition": "Empêcher le déplacement des fenêtres et le redimensionnement par le haut",
   "ChangeTabPositionOnSnap": "Changer l’alignement des onglets lors de l’ancrage",
   "ChangeTabPositionOnSnapAlways": "Changer",

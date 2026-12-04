@@ -3717,6 +3717,13 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         nextTab.iter <| fun(nextTab) ->
             this.tabActivate(nextTab, force, userInitiated=true)
 
+    member this.switchWindowByWheel steps =
+        let order = this.ts.visualOrder
+        zorderCell.value.tryHead
+        |> Option.bind (fun hwnd -> order.tryFindIndex ((=) (Tab hwnd)))
+        |> Option.bind (fun index -> WheelSwitchTab.targetIndex order.count index steps)
+        |> Option.iter (fun index -> this.activateIndex(index, false))
+
     member this.switchWindow(next,force) =
         if this.windowCount > 1 then
             let order = this.ts.visualOrder

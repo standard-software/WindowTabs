@@ -135,6 +135,7 @@
   "TabPinAll": "所有标签均显示按钮",
   "TabPinNone": "仅显示图标",
   "EnableHoverActivate": "鼠标悬停时切换标签页",
+  "EnableWheelSwitchTab": "使用鼠标滚轮切换活动标签页",
   "LockWindowPosition": "禁止移动窗口和从顶边调整大小",
   "ChangeTabPositionOnSnap": "吸附时更改标签页对齐方式",
   "ChangeTabPositionOnSnapAlways": "更改",

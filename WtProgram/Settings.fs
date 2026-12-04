@@ -887,6 +887,10 @@ type Settings(isStandAlone) as this =
                         enableCtrlNumberHotKey = settingsJson.getBool("EnableCtrlNumberHotKey").def(false)
                         enableAltNumberHotKey = settingsJson.getBool("EnableAltNumberHotKey").def(false)
                         enableHoverActivate = settingsJson.getBool("EnableHoverActivate").def(false)
+                        enableWheelSwitchTab = settingsJson.getBool("EnableWheelSwitchTab").def(false)
+                        wheelSwitchTabCtrl = settingsJson.getBool("WheelSwitchTabCtrl").def(false)
+                        wheelSwitchTabShift = settingsJson.getBool("WheelSwitchTabShift").def(false)
+                        wheelSwitchTabAlt = settingsJson.getBool("WheelSwitchTabAlt").def(false)
                         enableTabPreview = settingsJson.getBool("EnableTabPreview").def(true)
                         tabPreviewDelay = settingsJson.getInt32("TabPreviewDelay").def(500)
                         tabPreviewSize = settingsJson.getInt32("TabPreviewSize").def(320)
@@ -999,6 +1003,10 @@ type Settings(isStandAlone) as this =
                         enableCtrlNumberHotKey = false
                         enableAltNumberHotKey = false
                         enableHoverActivate = false
+                        enableWheelSwitchTab = false
+                        wheelSwitchTabCtrl = false
+                        wheelSwitchTabShift = false
+                        wheelSwitchTabAlt = false
                         enableTabPreview = true
                         tabPreviewDelay = 500
                         tabPreviewSize = 320
@@ -1049,6 +1057,10 @@ type Settings(isStandAlone) as this =
             settingsJson.setBool("EnableCtrlNumberHotKey", settings.enableCtrlNumberHotKey)
             settingsJson.setBool("EnableAltNumberHotKey", settings.enableAltNumberHotKey)
             settingsJson.setBool("EnableHoverActivate", settings.enableHoverActivate)
+            settingsJson.setBool("EnableWheelSwitchTab", settings.enableWheelSwitchTab)
+            settingsJson.setBool("WheelSwitchTabCtrl", settings.wheelSwitchTabCtrl)
+            settingsJson.setBool("WheelSwitchTabShift", settings.wheelSwitchTabShift)
+            settingsJson.setBool("WheelSwitchTabAlt", settings.wheelSwitchTabAlt)
             settingsJson.setBool("EnableTabPreview", settings.enableTabPreview)
             settingsJson.setInt32("TabPreviewDelay", settings.tabPreviewDelay)
             settingsJson.setInt32("TabPreviewSize", settings.tabPreviewSize)

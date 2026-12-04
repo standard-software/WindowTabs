@@ -40,6 +40,10 @@ type SettingsRec = {
     // the dialog; HotKeyPolicy.numberKeyMode settles a file that has both.
     enableAltNumberHotKey: bool
     enableHoverActivate: bool
+    enableWheelSwitchTab: bool
+    wheelSwitchTabCtrl: bool
+    wheelSwitchTabShift: bool
+    wheelSwitchTabAlt: bool
     enableTabPreview: bool
     tabPreviewDelay: int
     tabPreviewSize: int

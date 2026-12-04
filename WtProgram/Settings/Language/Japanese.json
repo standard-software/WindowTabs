@@ -135,6 +135,7 @@
   "TabPinAll": "すべてのタブにボタン",
   "TabPinNone": "アイコン表示のみ",
   "EnableHoverActivate": "マウスオーバーでタブをアクティブにする",
+  "EnableWheelSwitchTab": "マウスホイールでアクティブなタブを切り替える",
   "LockWindowPosition": "ウィンドウの移動と上端リサイズを禁止",
   "ChangeTabPositionOnSnap": "スナップ時のタブ配置(寄せ)の変更",
   "ChangeTabPositionOnSnapAlways": "変更する",

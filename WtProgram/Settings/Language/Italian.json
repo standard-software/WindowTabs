@@ -135,6 +135,7 @@
   "TabPinAll": "Pulsante su tutte le schede",
   "TabPinNone": "Solo icona",
   "EnableHoverActivate": "Attiva la scheda al passaggio del mouse",
+  "EnableWheelSwitchTab": "Cambia la scheda attiva con la rotellina del mouse",
   "LockWindowPosition": "Impedisci lo spostamento delle finestre e il ridimensionamento dal bordo superiore",
   "ChangeTabPositionOnSnap": "Modifica dell’allineamento delle schede durante l’aggancio",
   "ChangeTabPositionOnSnapAlways": "Cambia",

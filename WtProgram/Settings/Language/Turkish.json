@@ -135,6 +135,7 @@
   "TabPinAll": "Tüm sekmelerde düğme",
   "TabPinNone": "Yalnızca simge",
   "EnableHoverActivate": "Sekmeyi etkinleştirmek için fareyle üzerine gelmeyi etkinleştir",
+  "EnableWheelSwitchTab": "Etkin sekmeyi fare tekerleğiyle değiştir",
   "LockWindowPosition": "Pencerelerin taşınmasını ve üst kenardan boyutlandırılmasını engelle",
   "ChangeTabPositionOnSnap": "Yaslama sırasında sekme hizalamasını değiştir",
   "ChangeTabPositionOnSnapAlways": "Değiştir",

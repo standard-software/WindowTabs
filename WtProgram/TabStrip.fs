@@ -31,6 +31,7 @@ type ITabStripMonitor =
     abstract member addTabClick : MouseButton * TabEdges.Edge * TabAlign * Pt -> unit
     abstract member tabClick : (MouseButton * Tab * TabPart * MouseAction * Pt) -> unit
     abstract member tabActivate : (Tab) -> unit
+    abstract member wheelSwitch : int -> unit
     abstract member tabClose : Tab -> unit
     abstract member tabPin : Tab -> unit
     abstract member tabMoved : Tab * int -> unit
@@ -140,6 +141,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     let Cell = CellScope(false, true)
     let renderCache = new StripRenderCache()
     let mutable destroyed = false
+    let mutable wheelRemainder = 0
+    let mutable wheelMask = 0
+    let mutable wheelEnabled = false
 #if DEBUG
     let mutable contentSource = "cells"
     let mutable lastContentSource = "initial"
@@ -458,6 +462,10 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             tabBorderColorSnapshot <- tabBorderColor.value
 
         let invoker = InvokerService.invoker
+        this.refreshWheelSettings()
+        for key in ["enableWheelSwitchTab"; "wheelSwitchTabCtrl"; "wheelSwitchTabShift"; "wheelSwitchTabAlt"] do
+            Services.settings.notifyValue key (fun _ ->
+                invoker.tryAsyncInvoke(fun () -> if not destroyed then this.refreshWheelSettings()) |> ignore)
         glassSubscription <- Some(TabGlass.subscribeChanged (fun () ->
             try
                 invoker.tryAsyncInvoke(fun () -> if not destroyed then this.update()) |> ignore
@@ -484,6 +492,36 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         Cell.listen <| fun() ->
             this.update()
        
+    member private this.refreshWheelSettings() =
+        let read key = Services.settings.getValue key |> unbox<bool>
+        wheelEnabled <- read "enableWheelSwitchTab"
+        wheelMask <- WheelSwitchTab.modifierMask (read "wheelSwitchTabCtrl") (read "wheelSwitchTabShift") (read "wheelSwitchTabAlt")
+        wheelRemainder <- 0
+        for hwnd in this.hwnd :: this.edgeHwnds do
+            WheelSwitchTargets.set hwnd wheelEnabled wheelMask
+
+    member private this.wheelSwitch(mask, delta) =
+        if WheelSwitchTab.matches wheelEnabled wheelMask mask then
+            dismissPreview()
+            let steps, remainder = WheelSwitchTab.accumulate wheelRemainder delta
+            wheelRemainder <- remainder
+            if steps <> 0 then monitor.wheelSwitch steps
+            true
+        else
+            wheelRemainder <- 0
+            false
+
+    member private this.nativeWheelSwitch(msg: Win32Message) =
+        if not wheelEnabled then false else
+        let bits = int64 msg.wParam
+        let mask = WheelSwitchTab.modifierMask ((bits &&& 8L) <> 0L) ((bits &&& 4L) <> 0L)
+                       (WinUserApi.GetKeyState(0x12) < 0s)
+        // A focused/captured receiver must not consume input outside its strip.
+        let hit = WinUserApi.WindowFromPoint(msg.lParam.location.POINT)
+        if hit = msg.hwnd then
+            this.wheelSwitch(mask, int (int16 ((bits >>> 16) &&& 0xFFFFL)))
+        else false
+
     member private this.inAltSwitch = isInAltTabCell.value
 
     member private this.layeredWindow = layeredWindowCell.value.Value
@@ -867,6 +905,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 let styleExe = WindowsExtendedStyles.WS_EX_LAYERED ||| WindowsExtendedStyles.WS_EX_TOOLWINDOW
                 let w = _os.createWindow (this.edgeWndProc edge) style styleExe
                 edgeWindows.[edge] <- w
+                WheelSwitchTargets.set w.hwnd wheelEnabled wheelMask
                 edgeHwndsSnapshot.publish(this.edgeHwnds)
                 w.hwnd
 
@@ -2156,6 +2195,10 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         | WindowMessages.WM_CANCELMODE ->
             this.captureLost msg
             msg.def()
+        | WheelSwitchTargets.message ->
+            this.wheelSwitch(int msg.wParam, int msg.lParam) |> ignore
+            0
+        | WindowMessages.WM_MOUSEWHEEL when this.nativeWheelSwitch(msg) -> 0
         | WindowMessages.WM_MOUSEACTIVATE ->
             MouseActivateReturnCodes.MA_NOACTIVATE
         | WindowMessages.WM_MOUSEMOVE ->
@@ -2195,6 +2238,10 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         // a click on a button is not a click on a tab.
         let button() = if this.isAcross edge then this.acrossButtonAt edge (mousePt()) else None
         match msg.msg with
+        | WheelSwitchTargets.message ->
+            this.wheelSwitch(int msg.wParam, int msg.lParam) |> ignore
+            0
+        | WindowMessages.WM_MOUSEWHEEL when this.nativeWheelSwitch(msg) -> 0
         | WindowMessages.WM_MOUSEACTIVATE -> MouseActivateReturnCodes.MA_NOACTIVATE
         | 0x0047 -> // WM_WINDOWPOSCHANGED: the glass backdrop stays directly below
             TabGlassHost.follow msg.hwnd
@@ -3692,6 +3739,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         eventHandlersCell.value.items.iter(fun d -> d.Dispose())
         // Each window's glass backdrop goes with it.
         for hwnd in this.hwnd :: [ for w in edgeWindows.Values -> w.hwnd ] do
+            WheelSwitchTargets.remove hwnd
             try TabGlass.forget hwnd with _ -> ()
         // Every edge's window, whatever happens to any one of them.
         for w in List.ofSeq edgeWindows.Values do

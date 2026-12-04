@@ -135,6 +135,7 @@
   "TabPinAll": "全部のタブにボタンやで",
   "TabPinNone": "アイコンだけやで",
   "EnableHoverActivate": "マウス乗せたらタブ切り替わるで",
+  "EnableWheelSwitchTab": "マウスホイールでアクティブなタブ切り替えるで",
   "LockWindowPosition": "ウィンドウの移動や上端のサイズ変更はさせへん",
   "ChangeTabPositionOnSnap": "スナップ時のタブ配置(寄せ)の変更やで",
   "ChangeTabPositionOnSnapAlways": "変える",

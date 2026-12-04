@@ -135,6 +135,7 @@
   "TabPinAll": "Botón en todas las pestañas",
   "TabPinNone": "Solo icono",
   "EnableHoverActivate": "Activar pestaña al pasar el cursor por encima",
+  "EnableWheelSwitchTab": "Cambiar la pestaña activa con la rueda del ratón",
   "LockWindowPosition": "Impedir mover ventanas y redimensionarlas desde el borde superior",
   "ChangeTabPositionOnSnap": "Cambiar la alineación de pestañas al acoplar",
   "ChangeTabPositionOnSnapAlways": "Cambiar",

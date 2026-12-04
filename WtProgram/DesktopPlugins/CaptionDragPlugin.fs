@@ -302,6 +302,13 @@ type CaptionDragPlugin() =
             let key = CaptionDragPolicy.primaryButtonKey ((HookThreadTiming.time "native.GetSystemMetrics" (fun () -> CaptionDragNative.GetSystemMetrics(23 (* SM_SWAPBUTTON *)))) <> 0)
             (HookThreadTiming.time "native.GetAsyncKeyState" (fun () -> CaptionDragNative.GetAsyncKeyState(key))) < 0s
 
+        // Only where the pointer hits a strip itself (a tab or a button): a
+        // transparent part of a strip window lets the wheel through to the
+        // window below, like a click.
+        let wheelStripAt x y =
+            let hit = CaptionDragNative.WindowFromPoint(CaptionDragNative.Point(x, y))
+            if (WheelSwitchTargets.tryMask hit).IsSome then hit else IntPtr.Zero
+
         let handleCallback code (message: IntPtr) (data: IntPtr) (pass: unit -> IntPtr) =
             if code < 0 || data = IntPtr.Zero then pass() else
             lastCallbackTick <- Environment.TickCount
@@ -320,7 +327,19 @@ type CaptionDragPlugin() =
             lastHookX <- x
             lastHookY <- y
             let msg = message.ToInt32()
-            if msg <> 0x201 && msg <> 0x202 then pass() else
+            if msg = 0x20A && WheelSwitchTargets.any() then
+                try
+                    let hwnd = wheelStripAt x y
+                    let held key = CaptionDragNative.GetAsyncKeyState(key) < 0s
+                    let mask = WheelSwitchTab.modifierMask (held 0x11) (held 0x10) (held 0x12)
+                    match WheelSwitchTargets.tryMask hwnd with
+                    | Some required when WheelSwitchTab.matches true required mask ->
+                        let delta = int (int16 ((Marshal.ReadInt32(data, 8) >>> 16) &&& 0xFFFF))
+                        if CaptionDragNative.PostMessageW(hwnd, uint32 WheelSwitchTargets.message, IntPtr(mask), IntPtr(delta)) then IntPtr(1)
+                        else pass()
+                    | _ -> pass()
+                with _ -> pass()
+            elif msg <> 0x201 && msg <> 0x202 then pass() else
             let started = Stopwatch.GetTimestamp()
             try
                 let mutable hitTestMs = 0.0
@@ -525,7 +544,7 @@ type CaptionDragPlugin() =
 #if DEBUG
                 not StallExperiment.noMouseHook &&
 #endif
-                (HookThreadTiming.time "targets.any" CaptionDragTargets.anyTarget) && not suspended
+                ((HookThreadTiming.time "targets.any" CaptionDragTargets.anyTarget) || WheelSwitchTargets.any()) && not suspended
             if not isEnabled then
                 state <- fst (CaptionDragPolicy.step 0u 0 0 state CaptionDragPolicy.Disable)
             let plan =
@@ -567,6 +586,7 @@ type CaptionDragPlugin() =
                 HookThreadTiming.time "timer.stop" (fun () -> timer.Stop())
 
         timer.Tick.Add(fun _ -> synchronize())
+        use wheelChanged = WheelSwitchTargets.changed.Publish.Subscribe(fun () -> wake())
         HookThreadTiming.time "dispatch.register" (fun () -> lock dispatchGate (fun () ->
             dispatch <- Some(fun () -> HookThreadTiming.time "control.wakePost" (fun () -> control.BeginInvoke(Action(synchronize))) |> ignore)))
         synchronize()

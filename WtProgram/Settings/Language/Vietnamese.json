@@ -135,6 +135,7 @@
   "TabPinAll": "Nút trên tất cả các thẻ",
   "TabPinNone": "Chỉ biểu tượng",
   "EnableHoverActivate": "Bật di chuột qua để kích hoạt thẻ",
+  "EnableWheelSwitchTab": "Chuyển thẻ đang hoạt động bằng con lăn chuột",
   "LockWindowPosition": "Ngăn di chuyển cửa sổ và thay đổi kích thước từ cạnh trên",
   "ChangeTabPositionOnSnap": "Thay đổi căn chỉnh thẻ khi neo",
   "ChangeTabPositionOnSnapAlways": "Thay đổi",

@@ -153,6 +153,7 @@ module Localization_English =
         ("IsTabbingEnabledForAllProcessesByDefault", "Enable tabs for all programs by default")
         ("EnableCtrlNumberHotKey", "Enable Ctrl+1, ...Ctrl+9 to activate tab")
         ("EnableHoverActivate", "Enable mouse hover to activate tab")
+        ("EnableWheelSwitchTab", "Switch the active tab with the mouse wheel")
 
         ("TabPositionByDefault", "Tab alignment")
         ("ChangeTabPositionOnSnap", "Change tab alignment on snap")

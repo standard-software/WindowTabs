@@ -135,6 +135,7 @@
   "TabPinAll": "Schaltfläche auf allen Tabs",
   "TabPinNone": "Nur Symbol",
   "EnableHoverActivate": "Tab durch Zeigen mit der Maus aktivieren",
+  "EnableWheelSwitchTab": "Aktiven Tab mit dem Mausrad wechseln",
   "LockWindowPosition": "Verschieben von Fenstern und Größenänderung an der Oberkante verhindern",
   "ChangeTabPositionOnSnap": "Tab-Ausrichtung beim Andocken ändern",
   "ChangeTabPositionOnSnapAlways": "Ändern",

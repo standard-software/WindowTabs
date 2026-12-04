@@ -135,6 +135,7 @@
   "TabPinAll": "Przycisk na wszystkich kartach",
   "TabPinNone": "Tylko ikona",
   "EnableHoverActivate": "Aktywuj kartę po wskazaniu myszą",
+  "EnableWheelSwitchTab": "Przełączaj aktywną kartę kółkiem myszy",
   "LockWindowPosition": "Blokuj przesuwanie okien i zmianę rozmiaru od górnej krawędzi",
   "ChangeTabPositionOnSnap": "Zmiana wyrównania kart przy przyciąganiu",
   "ChangeTabPositionOnSnapAlways": "Zmieniaj",

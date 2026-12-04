@@ -214,6 +214,20 @@ type InteractionView() =
             row.ColumnStyles.[1].SizeType <- SizeType.AutoSize
             snapMarginDelay.Margin <- Padding(10, 0, 0, 0)
 
+        let wheelControls =
+            let enabled = settingsCheckbox "enableWheelSwitchTab" :?> CheckBox
+            let modifiers =
+                ["wheelSwitchTabCtrl", "Ctrl+"; "wheelSwitchTabShift", "Shift+"; "wheelSwitchTabAlt", "Alt+"]
+                |> List.map (fun (key, caption) ->
+                    let checkbox = settingsCheckbox key :?> CheckBox
+                    checkbox.Text <- caption
+                    checkbox)
+            let refreshEnabled() = modifiers |> List.iter (fun checkbox -> checkbox.Enabled <- enabled.Checked)
+            refreshEnabled()
+            refreshers.Add(refreshEnabled)
+            enabled.CheckedChanged.Add(fun _ -> refreshEnabled())
+            BehaviorControls.row [1.0f; 1.0f; 1.0f; 1.0f] ((enabled :> Control) :: (modifiers |> List.map (fun c -> c :> Control)))
+
         let lockPositionCheckbox = settingsCheckbox "lockWindowPosition"
         let fields = List2([
             ("TabCloseButton", buttonModeChoice "tabCloseButton" ["TabCloseActiveOnly"; "TabCloseAll"; "TabCloseNone"])
@@ -226,8 +240,9 @@ type InteractionView() =
             ("SnapTabMarginMode", snapMarginEnabled)
             ("SnapOnDragDetach", settingsCheckbox "snapOnDragDetach")
             ("", new Panel() :> Control)
-            ("EnableHoverActivate", settingsCheckbox "enableHoverActivate")
             ("EnableTabPreview", previewControls)
+            ("EnableHoverActivate", settingsCheckbox "enableHoverActivate")
+            ("EnableWheelSwitchTab", wheelControls)
             ("", new Panel() :> Control)
             ("LockWindowPosition", lockPositionCheckbox)
         ])
@@ -250,7 +265,7 @@ type InteractionView() =
             formPanel.RowStyles.[row].Height <- float32 UIHelper.settingsRowHeightPx
 
         // Empty half-row gaps use the same layout as the System page.
-        for gapRow in [4; 9; 12] do
+        for gapRow in [4; 9; 13] do
             for column in 0 .. 1 do
                 let control = formPanel.GetControlFromPosition(column, gapRow)
                 formPanel.Controls.Remove(control)

@@ -5489,6 +5489,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 | _ -> ()
             | _ -> ()
 
+        member x.wheelSwitch steps = group.switchWindowByWheel steps
+
         member x.tabActivate((tab)) =
             group.tabActivate(tab, false, userInitiated=true)
 
