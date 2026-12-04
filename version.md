@@ -2,6 +2,15 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.05_next5
+
+- A tab the user closed gets back only its colors and its name when the
+  same window title opens again
+  - Its group, edge, alignment, pin and position are not restored; it joins
+    by auto-grouping, beside a tab of the same app
+  - Restoring across a quit or restart of WindowTabs is unchanged
+  - A window that was only hidden (to the tray) still returns to its place
+
 ## version ss_2026.12.05_next4
 
 - A tab with a fill color also draws its border in that color
