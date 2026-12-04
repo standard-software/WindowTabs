@@ -2,6 +2,14 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.05_next3
+
+- Auto-grouping: a new tab placed beside a tab of the same app now takes
+  that tab's alignment
+  - In a group with both left- and right-aligned tabs, the new tab could
+    stay at the other end
+  - A centred edge places the new tab beside the same app's tab too
+
 ## version ss_2026.12.05_next2
 
 - Centre alignment for the tabs of an edge
