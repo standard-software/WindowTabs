@@ -142,7 +142,6 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     let renderCache = new StripRenderCache()
     let mutable destroyed = false
     let mutable wheelRemainder = 0
-    let mutable wheelMask = 0
     let mutable wheelEnabled = false
 #if DEBUG
     let mutable contentSource = "cells"
@@ -228,6 +227,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     let mutable addTabPress : (TabEdges.Edge * AddTabButton.Slot * MouseButton) option = None
     let capturedCell = Cell.create(None : Option<Tab*TabPart>)
     let hoverCell = Cell.create(None : Option<Tab*TabPart>)
+    // Where the last mouse move was: the edge and the point as the strip got
+    // them, and the cursor on the screen.
+    let mutable hoverActivateLast : (TabEdges.Edge * Pt * System.Drawing.Point) option = None
     let slideCell = Cell.create(None)
     // Multi-tab drag group: set by the decorator on drag begin to the
     // contiguous selected range (in visualOrder). The first element is the
@@ -463,9 +465,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
         let invoker = InvokerService.invoker
         this.refreshWheelSettings()
-        for key in ["enableWheelSwitchTab"; "wheelSwitchTabCtrl"; "wheelSwitchTabShift"; "wheelSwitchTabAlt"] do
-            Services.settings.notifyValue key (fun _ ->
-                invoker.tryAsyncInvoke(fun () -> if not destroyed then this.refreshWheelSettings()) |> ignore)
+        Services.settings.notifyValue "enableWheelSwitchTab" (fun _ ->
+            invoker.tryAsyncInvoke(fun () -> if not destroyed then this.refreshWheelSettings()) |> ignore)
         glassSubscription <- Some(TabGlass.subscribeChanged (fun () ->
             try
                 invoker.tryAsyncInvoke(fun () -> if not destroyed then this.update()) |> ignore
@@ -495,13 +496,12 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member private this.refreshWheelSettings() =
         let read key = Services.settings.getValue key |> unbox<bool>
         wheelEnabled <- read "enableWheelSwitchTab"
-        wheelMask <- WheelSwitchTab.modifierMask (read "wheelSwitchTabCtrl") (read "wheelSwitchTabShift") (read "wheelSwitchTabAlt")
         wheelRemainder <- 0
         for hwnd in this.hwnd :: this.edgeHwnds do
-            WheelSwitchTargets.set hwnd wheelEnabled wheelMask
+            WheelSwitchTargets.set hwnd wheelEnabled
 
-    member private this.wheelSwitch(mask, delta) =
-        if WheelSwitchTab.matches wheelEnabled wheelMask mask then
+    member private this.wheelSwitch(delta) =
+        if wheelEnabled then
             dismissPreview()
             let steps, remainder = WheelSwitchTab.accumulate wheelRemainder delta
             wheelRemainder <- remainder
@@ -514,12 +514,10 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member private this.nativeWheelSwitch(msg: Win32Message) =
         if not wheelEnabled then false else
         let bits = int64 msg.wParam
-        let mask = WheelSwitchTab.modifierMask ((bits &&& 8L) <> 0L) ((bits &&& 4L) <> 0L)
-                       (WinUserApi.GetKeyState(0x12) < 0s)
         // A focused/captured receiver must not consume input outside its strip.
         let hit = WinUserApi.WindowFromPoint(msg.lParam.location.POINT)
         if hit = msg.hwnd then
-            this.wheelSwitch(mask, int (int16 ((bits >>> 16) &&& 0xFFFFL)))
+            this.wheelSwitch(int (int16 ((bits >>> 16) &&& 0xFFFFL)))
         else false
 
     member private this.inAltSwitch = isInAltTabCell.value
@@ -905,7 +903,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 let styleExe = WindowsExtendedStyles.WS_EX_LAYERED ||| WindowsExtendedStyles.WS_EX_TOOLWINDOW
                 let w = _os.createWindow (this.edgeWndProc edge) style styleExe
                 edgeWindows.[edge] <- w
-                WheelSwitchTargets.set w.hwnd wheelEnabled wheelMask
+                WheelSwitchTargets.set w.hwnd wheelEnabled
                 edgeHwndsSnapshot.publish(this.edgeHwnds)
                 w.hwnd
 
@@ -1731,6 +1729,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 let c = System.Windows.Forms.Cursor.Position
                 let outsideStrip = this.cursorOutsideStrips c
                 if outsideStrip then
+                    hoverActivateLast <- None
                     if hoverCell.value.IsSome then hoverCell.set(None)
                     this.setAddTabHover None
             with _ -> ()
@@ -1997,6 +1996,30 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         match mouse with
         | _ when staleLeave -> ()
         | MouseMove(pt) ->
+            let enableHoverActivate = Services.settings.getValue("enableHoverActivate").cast<bool>()
+            // The tab under the previous point is hit again in the layout of
+            // now: a tab that came under a resting pointer (the strip scrolled,
+            // the tabs were reordered) is where the pointer already is, and
+            // only leaving it for another tab activates.
+            let pointerMoved, previousTab =
+                if not enableHoverActivate then
+                    hoverActivateLast <- None
+                    false, None
+                else
+                    let cursor = System.Windows.Forms.Cursor.Position
+                    let moved, previous =
+                        match hoverActivateLast with
+                        | Some(lastEdge, lastPt, last) ->
+                            // On the same edge, the previous point is taken from
+                            // the screen through the point of now, so a strip
+                            // window that has moved since does not shift it.
+                            let at =
+                                if lastEdge = edge then Pt(pt.x + (last.X - cursor.X), pt.y + (last.Y - cursor.Y))
+                                else lastPt
+                            last <> cursor, this.hitOn lastEdge at |> Option.map fst
+                        | None -> true, None
+                    hoverActivateLast <- Some(edge, pt, cursor)
+                    moved, previous
             this.setPt(Some(pt))
             if window.hasCapture.not then
                 window.trackMouseLeave()
@@ -2029,8 +2052,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                     tooltipTimer.Stop()
                     tooltipForm.Visible <- false
             // Mouse hover to activate tab
-            let enableHoverActivate = Services.settings.getValue("enableHoverActivate").cast<bool>()
-            if enableHoverActivate && addTabPress.IsNone then
+            if enableHoverActivate && addTabPress.IsNone &&
+               HoverActivateOnEnter.enter previousTab (currentHit |> Option.map fst) pointerMoved then
                 currentHit.iter <| fun(hitTab, hitPart) ->
                     monitor.tabActivate(hitTab)
         | MouseClick(pt, btn, action) ->
@@ -2112,6 +2135,11 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 this.setPt(Some(clientPt))
                 hoverCell.set(this.hitWithAddButton edge clientPt addHit)
             else
+                // A leave of one edge's window must not forget a move that
+                // another edge's window has had since.
+                match hoverActivateLast with
+                | Some(lastEdge, _, _) when lastEdge <> edge -> ()
+                | _ -> hoverActivateLast <- None
                 this.setPt(None)
                 capturedCell.set(None)
                 hoverCell.set(None)
@@ -2196,7 +2224,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             this.captureLost msg
             msg.def()
         | WheelSwitchTargets.message ->
-            this.wheelSwitch(int msg.wParam, int msg.lParam) |> ignore
+            this.wheelSwitch(int msg.lParam) |> ignore
             0
         | WindowMessages.WM_MOUSEWHEEL when this.nativeWheelSwitch(msg) -> 0
         | WindowMessages.WM_MOUSEACTIVATE ->
@@ -2239,7 +2267,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let button() = if this.isAcross edge then this.acrossButtonAt edge (mousePt()) else None
         match msg.msg with
         | WheelSwitchTargets.message ->
-            this.wheelSwitch(int msg.wParam, int msg.lParam) |> ignore
+            this.wheelSwitch(int msg.lParam) |> ignore
             0
         | WindowMessages.WM_MOUSEWHEEL when this.nativeWheelSwitch(msg) -> 0
         | WindowMessages.WM_MOUSEACTIVATE -> MouseActivateReturnCodes.MA_NOACTIVATE

@@ -134,7 +134,7 @@
   "TabPinActiveOnly": "Tombol pada tab aktif, hanya ikon pada tab lain",
   "TabPinAll": "Tombol pada semua tab",
   "TabPinNone": "Hanya ikon",
-  "EnableHoverActivate": "Aktifkan tab dengan mengarahkan mouse",
+  "EnableHoverActivate": "Ganti tab aktif dengan mengarahkan mouse",
   "EnableWheelSwitchTab": "Ganti tab aktif dengan roda mouse",
   "LockWindowPosition": "Cegah pemindahan jendela dan pengubahan ukuran dari sisi atas",
   "ChangeTabPositionOnSnap": "Ubah perataan tab saat menempelkan",

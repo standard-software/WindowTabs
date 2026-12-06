@@ -134,7 +134,7 @@
   "TabPinActiveOnly": "활성 탭에만 버튼, 나머지는 아이콘만 표시",
   "TabPinAll": "모든 탭에 버튼",
   "TabPinNone": "아이콘만 표시",
-  "EnableHoverActivate": "마우스 오버로 탭 활성화",
+  "EnableHoverActivate": "마우스 오버로 활성 탭 전환",
   "EnableWheelSwitchTab": "마우스 휠로 활성 탭 전환",
   "LockWindowPosition": "창 이동 및 위쪽 가장자리 크기 조절 방지",
   "ChangeTabPositionOnSnap": "스냅 시 탭 정렬 변경",

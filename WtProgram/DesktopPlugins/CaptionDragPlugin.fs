@@ -307,7 +307,7 @@ type CaptionDragPlugin() =
         // window below, like a click.
         let wheelStripAt x y =
             let hit = CaptionDragNative.WindowFromPoint(CaptionDragNative.Point(x, y))
-            if (WheelSwitchTargets.tryMask hit).IsSome then hit else IntPtr.Zero
+            if WheelSwitchTargets.contains hit then hit else IntPtr.Zero
 
         let handleCallback code (message: IntPtr) (data: IntPtr) (pass: unit -> IntPtr) =
             if code < 0 || data = IntPtr.Zero then pass() else
@@ -330,14 +330,11 @@ type CaptionDragPlugin() =
             if msg = 0x20A && WheelSwitchTargets.any() then
                 try
                     let hwnd = wheelStripAt x y
-                    let held key = CaptionDragNative.GetAsyncKeyState(key) < 0s
-                    let mask = WheelSwitchTab.modifierMask (held 0x11) (held 0x10) (held 0x12)
-                    match WheelSwitchTargets.tryMask hwnd with
-                    | Some required when WheelSwitchTab.matches true required mask ->
+                    if WheelSwitchTargets.contains hwnd then
                         let delta = int (int16 ((Marshal.ReadInt32(data, 8) >>> 16) &&& 0xFFFF))
-                        if CaptionDragNative.PostMessageW(hwnd, uint32 WheelSwitchTargets.message, IntPtr(mask), IntPtr(delta)) then IntPtr(1)
+                        if CaptionDragNative.PostMessageW(hwnd, uint32 WheelSwitchTargets.message, IntPtr.Zero, IntPtr(delta)) then IntPtr(1)
                         else pass()
-                    | _ -> pass()
+                    else pass()
                 with _ -> pass()
             elif msg <> 0x201 && msg <> 0x202 then pass() else
             let started = Stopwatch.GetTimestamp()

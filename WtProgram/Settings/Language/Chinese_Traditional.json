@@ -134,7 +134,7 @@
   "TabPinActiveOnly": "僅作用中分頁顯示按鈕，其他分頁僅顯示圖示",
   "TabPinAll": "所有分頁皆顯示按鈕",
   "TabPinNone": "僅顯示圖示",
-  "EnableHoverActivate": "滑鼠懸停時切換分頁",
+  "EnableHoverActivate": "使用滑鼠懸停切換作用中的分頁",
   "EnableWheelSwitchTab": "使用滑鼠滾輪切換作用中的分頁",
   "LockWindowPosition": "禁止移動視窗和從頂邊調整大小",
   "ChangeTabPositionOnSnap": "吸附時變更分頁對齊方式",

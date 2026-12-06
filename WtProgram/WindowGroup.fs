@@ -3722,7 +3722,10 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         zorderCell.value.tryHead
         |> Option.bind (fun hwnd -> order.tryFindIndex ((=) (Tab hwnd)))
         |> Option.bind (fun index -> WheelSwitchTab.targetIndex order.count index steps)
-        |> Option.iter (fun index -> this.activateIndex(index, false))
+        // The wheel reaches the strip as a posted message and a hover is no
+        // click: neither lets this process take the foreground, and a plain
+        // request would only flash the target. Use the forced path.
+        |> Option.iter (fun index -> this.activateIndex(index, true))
 
     member this.switchWindow(next,force) =
         if this.windowCount > 1 then

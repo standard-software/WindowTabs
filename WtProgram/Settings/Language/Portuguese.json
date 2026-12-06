@@ -134,7 +134,7 @@
   "TabPinActiveOnly": "Botão na guia ativa, ícone nas restantes",
   "TabPinAll": "Botão em todas as guias",
   "TabPinNone": "Apenas ícone",
-  "EnableHoverActivate": "Ativar guia ao passar o mouse",
+  "EnableHoverActivate": "Alternar a guia ativa ao passar o mouse",
   "EnableWheelSwitchTab": "Alternar a guia ativa com a roda do mouse",
   "LockWindowPosition": "Impedir mover janelas e redimensioná-las pela borda superior",
   "ChangeTabPositionOnSnap": "Alterar o alinhamento das guias ao encaixar",

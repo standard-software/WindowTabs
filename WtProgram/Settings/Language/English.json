@@ -134,7 +134,7 @@
   "TabPinActiveOnly": "Button on the active tab only, icon on the others",
   "TabPinAll": "Button on all tabs",
   "TabPinNone": "Icon only",
-  "EnableHoverActivate": "Enable mouse hover to activate tab",
+  "EnableHoverActivate": "Switch the active tab by mouse hover",
   "EnableWheelSwitchTab": "Switch the active tab with the mouse wheel",
   "LockWindowPosition": "Prevent moving windows and resizing them from the top",
   "ChangeTabPositionOnSnap": "Change tab alignment on snap",

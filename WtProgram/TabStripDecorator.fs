@@ -5491,8 +5491,9 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
         member x.wheelSwitch steps = group.switchWindowByWheel steps
 
+        // Activation by mouse hover: forced, as for the wheel.
         member x.tabActivate((tab)) =
-            group.tabActivate(tab, false, userInitiated=true)
+            group.tabActivate(tab, true, userInitiated=true)
 
         member x.tabMoved(Tab(hwnd), index) =
             group.onTabMoved(hwnd, index)

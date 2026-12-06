@@ -152,7 +152,7 @@ module Localization_English =
         ("HideInactiveTabs", "Fade out tabs on inactive windows")
         ("IsTabbingEnabledForAllProcessesByDefault", "Enable tabs for all programs by default")
         ("EnableCtrlNumberHotKey", "Enable Ctrl+1, ...Ctrl+9 to activate tab")
-        ("EnableHoverActivate", "Enable mouse hover to activate tab")
+        ("EnableHoverActivate", "Switch the active tab by mouse hover")
         ("EnableWheelSwitchTab", "Switch the active tab with the mouse wheel")
 
         ("TabPositionByDefault", "Tab alignment")

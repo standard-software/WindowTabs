@@ -134,7 +134,7 @@
   "TabPinActiveOnly": "アクティブなタブのみボタン配置、他はアイコン表示のみ",
   "TabPinAll": "すべてのタブにボタン",
   "TabPinNone": "アイコン表示のみ",
-  "EnableHoverActivate": "マウスオーバーでタブをアクティブにする",
+  "EnableHoverActivate": "マウスオーバーでアクティブなタブを切り替える",
   "EnableWheelSwitchTab": "マウスホイールでアクティブなタブを切り替える",
   "LockWindowPosition": "ウィンドウの移動と上端リサイズを禁止",
   "ChangeTabPositionOnSnap": "スナップ時のタブ配置(寄せ)の変更",
