@@ -223,7 +223,7 @@ type DesktopManagerForm() =
         // The window's size in 96-dpi design units. Used twice below - to build
         // the window in design units, and to register what every later scale is
         // computed from - so the two cannot drift apart.
-        let designSize = Sz(800, 600)
+        let designSize = Sz(800, 616)
         tabs.iter <| fun view ->
             let page = TabPage(view.title)
             let control = view.control
@@ -288,7 +288,7 @@ type DesktopManagerForm() =
         // against the FULL monitor rectangle, not the working area: the user
         // accepts the bottom edge lying over the taskbar, and clamping to the
         // ~996-px working area is what cut the 175% dialog to 1400 x 996 and
-        // put a scrollbar on every tab. 800 x 600 at 175% is 1400 x 1050,
+        // put a scrollbar on every tab. 800 x 616 at 175% is 1400 x 1078,
         // which fits the 1920 x 1080 monitor whole. And Control.Scale sized
         // the frame through AdjustWindowRectEx, which answers for the system
         // DPI rather than the target monitor's, so the exact design size is

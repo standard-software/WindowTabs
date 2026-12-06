@@ -219,10 +219,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // The edges whose strip shows add-tab buttons (AddTabButton), as the
     // settings have them; an edge tabs may not use shows none.
     let addTabEdgesCell = Cell.create(Set.empty<TabEdges.Edge>)
-    // Saved close-all position; the first occupied edge is resolved from live tabs.
-    let closeAllCell = Cell.create(None: TabEdgeSettings.CloseAllPosition option)
-    // Some None also freezes an initially empty group for the whole drag.
-    let closeAllDragEdgeCell = Cell.create(None: TabEdges.Edge option option)
+    // Configured edge/end pairs; occupied bands determine visibility.
+    let closeAllCell = Cell.create(Set.empty<TabEdges.Edge * bool>)
     let addTabHoverCell = Cell.create(None : (TabEdges.Edge * AddTabButton.Slot) option)
     let mutable addTabPress : (TabEdges.Edge * AddTabButton.Slot * MouseButton) option = None
     let capturedCell = Cell.create(None : Option<Tab*TabPart>)
@@ -488,7 +486,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         // Input-cell notifications run after Cell computations have unwound.
         // Never mutate hover Cells from the rendering listener below.
         for changed in [(closeAllCell :> ICellOutput<_>).changed; (visualOrderCell :> ICellOutput<_>).changed;
-                        (tabEdgeCell :> ICellOutput<_>).changed; (closeAllDragEdgeCell :> ICellOutput<_>).changed] do
+                        (tabEdgeCell :> ICellOutput<_>).changed] do
             changed.Add(fun () -> this.clearStaleCloseAllInput())
         Cell.listen <| fun() ->
             this.update()
@@ -596,37 +594,28 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // The close-all button shares drawing and input with add-tab buttons.
     // Its place is reserved outside the tab layout on the selected edge.
 
-    member this.setCloseAll(place: TabEdgeSettings.CloseAllPosition option) =
-        if closeAllCell.value <> place then closeAllCell.set(place)
+    member this.setCloseAll(places: Set<TabEdges.Edge * bool>) =
+        if closeAllCell.value <> places then closeAllCell.set(places)
 
-    member private this.resolvedCloseAll =
-        TabEdgeSettings.resolveCloseAll closeAllCell.value (fun () ->
-            match closeAllDragEdgeCell.value with
-            | Some edge -> edge
-            | None -> TabEdges.priority |> List.tryFind (fun edge -> not (this.bandOf edge).isEmpty))
+    member private this.resolvedCloseAll = closeAllCell.value
 
     member private this.clearStaleCloseAllInput() =
-        let resolved = this.resolvedCloseAll |> Option.filter (fun (edge, _) -> not (this.bandOf edge).isEmpty)
+        let resolved = this.resolvedCloseAll |> Set.filter (fun (edge, _) -> not (this.bandOf edge).isEmpty)
         Cell.beginUpdate()
         try
             match addTabHoverCell.value with
-            | Some(edge, AddTabButton.CloseAll atStart) when resolved <> Some(edge, atStart) -> addTabHoverCell.set(None)
+            | Some(edge, AddTabButton.CloseAll atStart) when not (Set.contains (edge, atStart) resolved) -> addTabHoverCell.set(None)
             | _ -> ()
             match addTabPress with
-            | Some(edge, AddTabButton.CloseAll atStart, _) when resolved <> Some(edge, atStart) ->
+            | Some(edge, AddTabButton.CloseAll atStart, _) when not (Set.contains (edge, atStart) resolved) ->
                 addTabPress <- None
                 this.windowOf edge |> Option.iter (fun w -> if w.hasCapture then w.releaseCapture())
             | _ -> ()
         finally Cell.endUpdate()
 
-    member this.beginCloseAllDrag() =
-        if closeAllDragEdgeCell.value.IsNone then
-            // Fixed/hidden positions do not scan bands; only dynamic positions use the snapshot.
-            let edge = this.resolvedCloseAll |> Option.map fst
-            closeAllDragEdgeCell.set(Some edge)
-
     member this.hasCloseAllOn (edge: TabEdges.Edge) : bool =
-        this.resolvedCloseAll |> Option.exists (fun (selected, _) -> selected = edge && not (this.bandOf edge).isEmpty)
+        not (this.bandOf edge).isEmpty &&
+        (this.resolvedCloseAll |> Set.exists (fun (selected, _) -> selected = edge))
 
     // How long a button of an edge's strip wants to be: as long as the
     // strip's tabs are high - a square on every strip, a row written across
@@ -660,8 +649,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             // A scroll control, not a tab, borders each reserved button place.
             let size = this.logicalSizeOf edge
             let candidate = AddTabButton.layout (this.buttonWanted edge size) size.width true
-                                (this.addButtonsEnabledOn edge) (closeAll = Some(edge, true))
-                                (closeAll = Some(edge, false)) offsets
+                                (this.addButtonsEnabledOn edge) (Set.contains (edge, true) closeAll)
+                                (Set.contains (edge, false) closeAll) offsets
             let count = (this.bandOf edge).list.Length
             if count > 0 && (count - 1) * (length - overlap) + length > candidate.tabLength then 0, 0
             else offsets
@@ -672,8 +661,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let size = this.logicalSizeOf edge
         let hasTabs = not (this.bandOf edge).isEmpty
         AddTabButton.layout (this.buttonWanted edge size) size.width hasTabs
-            (this.addButtonsEnabledOn edge) (closeAll = Some(edge, true))
-            (closeAll = Some(edge, false)) (this.buttonOffsetsFor edge None closeAll)
+            (this.addButtonsEnabledOn edge) (Set.contains (edge, true) closeAll)
+            (Set.contains (edge, false) closeAll) (this.buttonOffsetsFor edge None closeAll)
 
     // Use the decorator placement for both tabs and empty-edge drop targets.
     member private this.placementOf (edge: TabEdges.Edge) : (Rect * TabAppearanceInfo * float) option =
@@ -3697,7 +3686,6 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     // Drag capture belongs to another window, so this strip may miss MouseUp.
     member this.endDragCapture() =
-        closeAllDragEdgeCell.set(None)
         tooltipDragActive <- false
         capturedCell.set(None)
 

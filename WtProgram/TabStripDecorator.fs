@@ -241,12 +241,6 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     // top (TabEdgeSettings), read with the allowed edges: when the group
     // starts and whenever the dialog changes them.
     let mutable edgeValues : Map<TabEdges.Edge, TabEdgeSettings.EdgeValues> = Map.empty
-    // The same values of the edge the group's close-all button stands on
-    // (AddTabButton.CloseAll), when that is an edge other than the top that
-    // tabs may not use: the button is placed by that edge's page all the
-    // same. The edge is not added to the edges tabs may use, and no tab can
-    // be put on it. None with no button on such an edge, and then nothing
-    // below differs.
     // The windows of the other edges as registered for drops and files,
     // taken off again as the strip destroys them.
     let mutable edgeRegistrations : (IntPtr * OleDropTarget option) list = []
@@ -922,7 +916,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             TabEdges.edgesOf allowed
             |> List.filter (fun edge -> try TabEdgeSettings.addTabButton root edge with _ -> false)
             |> Set.ofList)
-        let closeAll = try TabEdgeSettings.closeAllPosition root with _ -> TabEdgeSettings.closeAllDefault
+        let closeAll = try TabEdgeSettings.closeAllPositions root with _ -> Set.singleton (TabEdges.Edge.Top, false)
         this.ts.setCloseAll(closeAll)
 
     // A window for each allowed edge other than the top that has none yet,
@@ -4766,7 +4760,6 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         if this.invokeSync (fun () ->
             this.ts.hasCloseAllOn edge && not (TabEdges.isAllowed this.ts.allowedEdges edge)) then false else
         let accepted = this.invokeSync <| fun() ->
-            this.ts.beginCloseAllDrag()
             let dragInfo = data :?> TabDragInfo
             let (Tab(hwnd)) = dragInfo.tab
 #if DEBUG
@@ -5573,7 +5566,6 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             let dispatch = if ownDragBlock.IsSome then this.invokeSync else this.invokeAsync
             dispatch <| fun() ->
                 let beginDrag() =
-                    this.ts.beginCloseAllDrag()
                     this.ts.tooltipDragging <- true
                     isDraggingCell.value <- true
                     group.repairStripZorder("drag-begin")

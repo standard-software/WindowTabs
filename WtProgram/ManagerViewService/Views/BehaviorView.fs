@@ -75,7 +75,7 @@ type InteractionView() =
             try
                 let mode = TabEdgeSettings.closeAllConfirmation Services.settings.root
                 combo.SelectedIndex <- modes |> List.findIndex (fun (_, m) -> m = mode)
-                combo.Enabled <- not (List.isEmpty (TabEdgeSettings.closeAllPositions Services.settings.root))
+                combo.Enabled <- not (Set.isEmpty (TabEdgeSettings.closeAllPositions Services.settings.root))
             finally refreshingMode <- false
         refresh()
         combo.SelectedIndexChanged.Add(fun _ ->
@@ -85,29 +85,6 @@ type InteractionView() =
         combo.Disposed.Add(fun _ -> subscription.Dispose())
         refresh, host
     do refreshers.Add refreshCloseAll
-
-    let closeAllPositionControl =
-        let choices = TabEdgeSettings.closeAllChoices
-        let keys = ["CloseAllShowHidden"; "CloseAllFirstStart"; "CloseAllFirstEnd";
-                    "CloseAllTopStart"; "CloseAllTopEnd";
-                    "CloseAllLeftStart"; "CloseAllLeftEnd"; "CloseAllRightStart";
-                    "CloseAllRightEnd"; "CloseAllBottomStart"; "CloseAllBottomEnd"]
-        let combo = EdgeRows.choice (keys |> List.map Localization.getString)
-        let fit() = EdgeRows.fitChoiceWidth combo
-        fit()
-        combo.FontChanged.Add(fun _ -> fit())
-        combo.DropDown.Add(fun _ -> fit())
-        let mutable updating = false
-        let refresh() =
-            updating <- true
-            try combo.SelectedIndex <- choices |> List.findIndex (fun (_, value) -> value = TabEdgeSettings.closeAllPosition Services.settings.root)
-            finally updating <- false
-        refresh()
-        refreshers.Add refresh
-        combo.SelectedIndexChanged.Add(fun _ ->
-            if not updating && combo.SelectedIndex >= 0 then
-                writeEdge (fun root -> TabEdgeSettings.writeCloseAllPosition root (snd choices.[combo.SelectedIndex])))
-        combo :> Control
 
     let settingsProperty name =
         {
@@ -218,7 +195,6 @@ type InteractionView() =
         let fields = List2([
             ("TabCloseButton", buttonModeChoice "tabCloseButton" ["TabCloseActiveOnly"; "TabCloseAll"; "TabCloseNone"])
             ("TabPinButton", buttonModeChoice "tabPinButton" ["TabPinActiveOnly"; "TabPinAll"; "TabPinNone"])
-            ("CloseAllTabsButtonDisplay", closeAllPositionControl)
             ("CloseAllTabsButtonBehavior", closeAllControls :> Control)
             ("", new Panel() :> Control)
             ("SnapDetectionMode", snapMarginControls)
@@ -251,7 +227,7 @@ type InteractionView() =
             formPanel.RowStyles.[row].Height <- float32 UIHelper.settingsRowHeightPx
 
         // Empty half-row gaps use the same layout as the System page.
-        for gapRow in [4; 9; 13] do
+        for gapRow in [3; 8; 12] do
             for column in 0 .. 1 do
                 let control = formPanel.GetControlFromPosition(column, gapRow)
                 formPanel.Controls.Remove(control)

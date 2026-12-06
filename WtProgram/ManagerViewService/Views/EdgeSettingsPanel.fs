@@ -61,22 +61,38 @@ module EdgeRows =
         button.Click.Add(fun _ -> onClick ())
         button
 
-    let addTabButton edge write =
-        // The same control as the other yes/no rows of the dialog (BoolEditor).
-        let check = new SettingsCheckBox(Anchor = AnchorStyles.Left)
-        check.MinimumSize <- check.Size
-        check.Margin <- Padding(0, SettingsField.heightPx / 2, 0, marginPx)
+    let edgeButtons edge write =
+        let mutable refreshing = false
+        let makeCheck text key =
+            let check = new SettingsCheckBox(Text = text, AutoSize = true, Anchor = AnchorStyles.Left)
+            check.Margin <- Padding(0, 0, SettingsDpi.px 12, 0)
+            check.CheckedChanged.Add(fun _ ->
+                if not refreshing then
+                    write (fun root -> TabEdgeSettings.writeBool root edge key check.Checked))
+            check
+        let add = makeCheck "+" TabEdgeSettings.addTabButtonKey
+        let first = makeCheck "x" TabEdgeSettings.closeAllButtonStartKey
+        let last = makeCheck "x" TabEdgeSettings.closeAllButtonEndKey
         let refresh () =
-            check.Checked <- TabEdgeSettings.addTabButton Services.settings.root edge
+            refreshing <- true
+            try
+                let root = Services.settings.root
+                let close = (TabEdgeSettings.closeAllSettings root).[edge]
+                add.Checked <- TabEdgeSettings.addTabButton root edge
+                first.Checked <- close.atStart
+                last.Checked <- close.atEnd
+            finally refreshing <- false
         refresh()
-        check.CheckedChanged.Add(fun _ ->
-            write (fun root -> TabEdgeSettings.writeBool root edge TabEdgeSettings.addTabButtonKey check.Checked))
-        let row = rowTable 1
-        let label = caption (Localization.getString "AddTabButton")
-        label.Margin <- check.Margin
-        place row label 0 0
-        place row check 1 0
-        check, refresh, row
+        let rows = rowTable 2
+        for index, key, checks in
+            [ 0, "TabButtonsStart", [first]
+              1, "TabButtonsEnd", [add; last] ] do
+            let host = new FlowLayoutPanel(AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Left,
+                                          Margin = Padding(0, marginPx, 0, marginPx))
+            for check in checks do host.Controls.Add check
+            place rows (caption (Localization.getString key)) 0 index
+            place rows host 1 index
+        (add, first, last), refresh, rows
 
     let pageHeader (check: CheckBox) key onClick =
         let header = rowTable 1
@@ -567,7 +583,7 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
         for combo in [alignCombo; directionCombo] do
             combo.Anchor <- AnchorStyles.Left ||| AnchorStyles.Right
         grid
-    let addButton, refreshAddButton, addButtonRow = EdgeRows.addTabButton edge write
+    let (addButton, closeStart, closeEnd), refreshAddButton, addButtonRow = EdgeRows.edgeButtons edge write
     do
         panel.Controls.Add(placementPanel, 0, 2)
         panel.Controls.Add(addButtonRow, 0, 3)
@@ -699,6 +715,8 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
     member private this.copyToOpposite() =
         let source = { TabEdgeSettings.noValues with
                           addTabButton = Some addButton.Checked
+                          closeAllButtonStart = Some closeStart.Checked
+                          closeAllButtonEnd = Some closeEnd.Checked
                           hideMode = Some(fst (TabEdgeSettings.hideSettings Services.settings.root edge))
                           hideDelay = Some(snd (TabEdgeSettings.hideSettings Services.settings.root edge))
                           tabHeight = Some(int heightInput.Value)

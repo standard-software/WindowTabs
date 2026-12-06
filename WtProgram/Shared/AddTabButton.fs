@@ -11,7 +11,7 @@ module AddTabButton =
     /// The group of tabs a button belongs to: the one against the start of
     /// the strip (left, or top on a left or right strip) or against its end.
     ///
-    /// CloseAll identifies the group's single close-all button ([x]). It looks and is pressed like an add-tab
+    /// CloseAll identifies a close-all button at one end of an edge ([x]). It looks and is pressed like an add-tab
     /// button and belongs to no group of tabs. At the trailing end it follows
     /// the last add-tab button, or the last tab when add buttons are hidden.
     type Slot =

@@ -58,6 +58,12 @@ module TabEdgeSettings =
     [<Literal>]
     let addTabButtonKey = "addTabButton"
 
+    [<Literal>]
+    let closeAllButtonStartKey = "closeAllButtonStart"
+
+    [<Literal>]
+    let closeAllButtonEndKey = "closeAllButtonEnd"
+
     // Keys are read without regard to case, as the saved tabs' keys are.
     let private propertyOf (o: JObject) (key: string) =
         o.Properties()
@@ -126,6 +132,8 @@ module TabEdgeSettings =
         insideStart: int option
         insideEnd: int option
         addTabButton: bool option
+        closeAllButtonStart: bool option
+        closeAllButtonEnd: bool option
     }
 
     let noValues = {
@@ -146,6 +154,8 @@ module TabEdgeSettings =
         insideStart = None
         insideEnd = None
         addTabButton = None
+        closeAllButtonStart = None
+        closeAllButtonEnd = None
     }
 
     // "TopLeft" / "TopRight" as a saved tab writes them - the start and the
@@ -192,7 +202,9 @@ module TabEdgeSettings =
               outsideEnd = distance "tabOutsideDistanceEnd"
               insideStart = distance "tabInsideDistanceStart"
               insideEnd = distance "tabInsideDistanceEnd"
-              addTabButton = boolIn o addTabButtonKey }
+              addTabButton = boolIn o addTabButtonKey
+              closeAllButtonStart = boolIn o closeAllButtonStartKey
+              closeAllButtonEnd = boolIn o closeAllButtonEndKey }
         | _ -> noValues
 
     /// Whether an edge's strip shows the add-tab button (AddTabButton). Kept
@@ -201,32 +213,6 @@ module TabEdgeSettings =
     /// file has no value every edge shows the button.
     let addTabButton (root: JObject) (edge: Edge) =
         defaultArg (valuesOf root edge).addTabButton true
-
-    /// One global position; previous per-edge settings are intentionally ignored.
-    [<Literal>]
-    let closeAllButtonKey = "CloseAllTabsButtonPosition"
-
-    type CloseAllPosition = FixedEdge of Edge * bool | FirstEdge of bool
-
-    /// Every place the button can stand at, in the order the settings dialog
-    /// lists them, each with the name the file keeps it under: the edge, and
-    /// whether the button is at the edge's start (its left end, or the top
-    /// end of a left or right edge).
-    let closeAllChoices : (string * CloseAllPosition option) list =
-        [ "none", None
-          "firstStart", Some(FirstEdge true)
-          "firstEnd", Some(FirstEdge false)
-          "topStart", Some(FixedEdge(Edge.Top, true))
-          "topEnd", Some(FixedEdge(Edge.Top, false))
-          "leftStart", Some(FixedEdge(Edge.Left, true))
-          "leftEnd", Some(FixedEdge(Edge.Left, false))
-          "rightStart", Some(FixedEdge(Edge.Right, true))
-          "rightEnd", Some(FixedEdge(Edge.Right, false))
-          "bottomStart", Some(FixedEdge(Edge.Bottom, true))
-          "bottomEnd", Some(FixedEdge(Edge.Bottom, false)) ]
-
-    /// Default position for a missing or unrecognized setting.
-    let closeAllDefault : CloseAllPosition option = Some(FirstEdge false)
 
     [<Literal>]
     let closeAllModeKey = "CloseAllTabsButtonMode"
@@ -246,35 +232,23 @@ module TabEdgeSettings =
 
     type CloseAllEdge = { atStart: bool; atEnd: bool }
 
-    /// Decode only the new scalar key, without changing the supplied settings.
-    let closeAllPosition (root: JObject) =
-        stringIn root closeAllButtonKey
-        |> Option.bind (fun name -> closeAllChoices |> List.tryFind (fun (n, _) -> String.Equals(n, name, StringComparison.OrdinalIgnoreCase)))
-        |> Option.map snd
-        |> Option.defaultValue closeAllDefault
-
-    /// Resolve lazily: fixed and hidden positions never inspect occupied edges.
-    let resolveCloseAll position firstEdge =
-        match position with
-        | Some(FixedEdge(edge, atStart)) -> Some(edge, atStart)
-        | Some(FirstEdge atStart) -> firstEdge() |> Option.map (fun edge -> edge, atStart)
-        | None -> None
-
-    let closeAllSettings (position: CloseAllPosition option) (occupiedEdges: Edge list) : Map<Edge, CloseAllEdge> =
-        let resolved = resolveCloseAll position (fun () ->
-            priority |> List.tryFind (fun edge -> List.contains edge occupiedEdges))
+    /// Each end is independent; legacy global positions are never read.
+    let closeAllSettings (root: JObject) : Map<Edge, CloseAllEdge> =
         priority |> List.map (fun edge ->
-            let selected = resolved |> Option.filter (fun (e, _) -> e = edge)
-            edge, { atStart = selected |> Option.exists snd
-                    atEnd = selected |> Option.exists (snd >> not) }) |> Map.ofList
+            let values = valuesOf root edge
+            edge, { atStart = defaultArg values.closeAllButtonStart false
+                    atEnd = defaultArg values.closeAllButtonEnd (edge = Edge.Top) }) |> Map.ofList
 
     let closeAllVisible hasTabs setting =
         hasTabs && (setting.atStart || setting.atEnd)
 
-    let closeAllPositions (root: JObject) = closeAllPosition root |> Option.toList
+    let closeAllPositions (root: JObject) =
+        closeAllSettings root |> Map.toList |> List.collect (fun (edge, setting) ->
+            [ if setting.atStart then yield edge, true
+              if setting.atEnd then yield edge, false ]) |> Set.ofList
 
     let closeAllMode (root: JObject) =
-        if List.isEmpty (closeAllPositions root) then Disabled else closeAllConfirmation root
+        if Set.isEmpty (closeAllPositions root) then Disabled else closeAllConfirmation root
 
     let normalizeHideMode mode =
         match mode with
@@ -372,16 +346,6 @@ module TabEdgeSettings =
     let writeListed (root: JObject) (edges: Edge list) =
         let names = priority |> List.filter (fun e -> List.contains e edges) |> List.map edgeName
         put root allowedKey (JArray(names |> List.map (fun n -> JValue(n) :> obj) |> Array.ofList))
-
-    let writeCloseAllPosition (root: JObject) position =
-        let name = closeAllChoices |> List.find (fun (_, value) -> value = position) |> fst
-        put root closeAllButtonKey (JValue(name))
-
-    /// Save the global value while leaving ignored legacy keys untouched.
-    let normalizeCloseAllForSave (root: JObject) =
-        let result = root.DeepClone() :?> JObject
-        writeCloseAllPosition result (closeAllPosition root)
-        result
 
     let writeCloseAllMode (root: JObject) mode =
         let name = closeAllModeChoices |> List.find (fun (_, m) -> m = mode) |> fst
@@ -540,6 +504,8 @@ module TabEdgeSettings =
                 source.text |> Option.iter (fun text -> writeString result edge "tabText" (textName text))
             source.tabShape |> Option.iter (writeString result edge "tabShape")
             source.addTabButton |> Option.iter (writeBool result edge addTabButtonKey)
+            source.closeAllButtonStart |> Option.iter (writeBool result edge closeAllButtonStartKey)
+            source.closeAllButtonEnd |> Option.iter (writeBool result edge closeAllButtonEndKey)
             source.align |> Option.iter (fun align -> writeString result edge "tabAlignment" (alignName align))
             source.direction |> Option.iter (fun direction -> writeString result edge "tabDirection" (directionName direction)))
         if sourceEdge = Edge.Bottom then
@@ -561,6 +527,8 @@ module TabEdgeSettings =
             source.tabPinnedTabWidthIcon |> Option.iter (fun b -> put appearance "tabPinnedTabWidthIcon" (JValue(b)))
             source.tabShape |> Option.iter (fun s -> put appearance "tabShape" (JValue(s)))
             source.addTabButton |> Option.iter (writeBool result Edge.Top addTabButtonKey)
+            source.closeAllButtonStart |> Option.iter (writeBool result Edge.Top closeAllButtonStartKey)
+            source.closeAllButtonEnd |> Option.iter (writeBool result Edge.Top closeAllButtonEndKey)
             source.align |> Option.iter (fun a -> put result "TabPositionByDefault" (JValue(alignName a)))
             source.direction |> Option.iter (fun d ->
                 let mode = if d = Direction.AlwaysInside then TabBehaviorPolicy.verticalAlwaysDown else TabBehaviorPolicy.verticalAuto

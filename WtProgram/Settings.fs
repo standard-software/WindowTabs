@@ -453,7 +453,7 @@ type Settings(isStandAlone) as this =
             // Keep the existing refusal path unchanged for untrusted settings.
             let toSave =
                 if settingsUntrusted then settingsJson
-                else RemovedSettings.remove settingsJson |> TabEdgeSettings.normalizeCloseAllForSave |> normalizeColorNames
+                else RemovedSettings.remove settingsJson |> normalizeColorNames
             this.settingsString <- Some(toSave.ToString())
 
     member this.defaultTabAppearance =

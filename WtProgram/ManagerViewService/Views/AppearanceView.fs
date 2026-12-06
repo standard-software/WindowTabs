@@ -803,7 +803,7 @@ type AppearanceView() as this =
             f root
             Services.settings.root <- root
             TabEdgeSettings.changed.Trigger()
-    let topAddButton, refreshTopAddButton, topAddButtonRow = EdgeRows.addTabButton TabEdges.Edge.Top writeEdge
+    let (topAddButton, topCloseStart, topCloseEnd), refreshTopAddButton, topAddButtonRow = EdgeRows.edgeButtons TabEdges.Edge.Top writeEdge
     do placementRefreshers.Add refreshTopAddButton
     do topEdgePanel.Controls.Add(topAddButtonRow, 0, 3)
 
@@ -2349,6 +2349,8 @@ type AppearanceView() as this =
             tabIndentFlipped = a.tabIndentFlipped }
         let top = { TabEdgeSettings.noValues with
                         addTabButton = Some topAddButton.Checked
+                        closeAllButtonStart = Some topCloseStart.Checked
+                        closeAllButtonEnd = Some topCloseEnd.Checked
                         hideMode = Some(fst (TabEdgeSettings.hideSettings Services.settings.root TabEdges.Edge.Top))
                         hideDelay = Some(snd (TabEdgeSettings.hideSettings Services.settings.root TabEdges.Edge.Top))
                         tabHeight = Some a.tabHeight
