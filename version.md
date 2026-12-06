@@ -2,74 +2,21 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
-## version ss_2026.12.05_next9
+## version ss_2026.12.08
 
-- Settings dialog: switching a left or right edge from horizontal to
-  vertical text no longer cuts off the bottom rows
-- Settings dialog: the rows of the edge pages have one height, so they line
-  up when switching between the top, left, right and bottom pages
-
-## version ss_2026.12.05_next8
-
-- Each edge's settings choose the buttons at the start and at the end of
-  the tabs
-  - Start: [x] (close all tabs). End: [+] (add tab) and [x]
-  - Defaults: [+] on every edge, [x] at the end of the top tabs only
-  - Replaces "Show the add-tab button" and the Actions page's
-    "Close-all-tabs button display"; the old position setting is not read
-- The settings dialog is a little higher
-
-## version ss_2026.12.05_next7
-
-- Mouse hover activates a tab only when the pointer enters another tab
-  - Moving within the same tab does nothing, so a tab switched by the wheel
-    stays; a tab that comes under a resting pointer is not activated
-- Switching by the wheel or by hover brings the window to the front more
-  reliably (a flashing tab's window no longer stays behind)
-- Removed the Ctrl / Shift / Alt options of the mouse wheel tab switching
-  - The wheel over a tab switches whatever keys are held
-- The hover row is worded like the wheel row
-
-## version ss_2026.12.05_next6
-
+- Centre alignment for tabs
+  - Chosen under "Tab alignment" in the tab menu and in the settings
+- Buttons at the start and at the end of the tabs, chosen per edge
+  - Start: [x]. End: [+] and [x]. Defaults: [+] on every edge, [x] at the
+    end of the top tabs
+  - The old position setting of [x] is not carried over
 - Added "Switch the active tab with the mouse wheel" (off by default)
-  - Turn the wheel over a tab; Ctrl, Shift and Alt can be required
-  - Goes through the top, left, right and bottom tabs in order, and wraps
-- The Actions page lists the tab preview row before the hover-activate row
-
-## version ss_2026.12.05_next5
-
-- A tab the user closed gets back only its colors and its name when the
-  same window title opens again
-  - Its group, edge, alignment, pin and position are not restored; it joins
-    by auto-grouping, beside a tab of the same app
+- Fixed mouse hover to switch the tab only when the pointer enters
+  another tab
+- A tab the user closed and opened again gets back only its colors and name
   - Restoring across a quit or restart of WindowTabs is unchanged
-  - A window that was only hidden (to the tray) still returns to its place
-
-## version ss_2026.12.05_next4
-
+- Auto-grouping: a tab placed beside the same app's tab takes its alignment
 - A tab with a fill color also draws its border in that color
-
-## version ss_2026.12.05_next3
-
-- Auto-grouping: a new tab placed beside a tab of the same app now takes
-  that tab's alignment
-  - In a group with both left- and right-aligned tabs, the new tab could
-    stay at the other end
-  - A centred edge places the new tab beside the same app's tab too
-
-## version ss_2026.12.05_next2
-
-- Centre alignment for the tabs of an edge
-  - The tab menu gained "Center all tabs" for the tab's edge
-    (middle on the left and right edges); kept per tab group
-  - "Center" joined the choices of the default tab placement of each edge
-    - Used for new tab groups; a change is applied to every tab group
-  - Snapping realigns a centred edge like an aligned one
-  - A leading close-all-tabs button [x] stays next to the first tab
-- The align-all menu item of the current placement is greyed
-
-## version ss_2026.12.05_next1
 
 ## version ss_2026.12.05
 
