@@ -2,6 +2,16 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.05_next8
+
+- Each edge's settings choose the buttons at the start and at the end of
+  the tabs
+  - Start: [x] (close all tabs). End: [+] (add tab) and [x]
+  - Defaults: [+] on every edge, [x] at the end of the top tabs only
+  - Replaces "Show the add-tab button" and the Actions page's
+    "Close-all-tabs button display"; the old position setting is not read
+- The settings dialog is a little higher
+
 ## version ss_2026.12.05_next7
 
 - Mouse hover activates a tab only when the pointer enters another tab
