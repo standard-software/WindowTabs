@@ -2,6 +2,17 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.05_next7
+
+- Mouse hover activates a tab only when the pointer enters another tab
+  - Moving within the same tab does nothing, so a tab switched by the wheel
+    stays; a tab that comes under a resting pointer is not activated
+- Switching by the wheel or by hover brings the window to the front more
+  reliably (a flashing tab's window no longer stays behind)
+- Removed the Ctrl / Shift / Alt options of the mouse wheel tab switching
+  - The wheel over a tab switches whatever keys are held
+- The hover row is worded like the wheel row
+
 ## version ss_2026.12.05_next6
 
 - Added "Switch the active tab with the mouse wheel" (off by default)
