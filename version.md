@@ -2,6 +2,13 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.05_next9
+
+- Settings dialog: switching a left or right edge from horizontal to
+  vertical text no longer cuts off the bottom rows
+- Settings dialog: the rows of the edge pages have one height, so they line
+  up when switching between the top, left, right and bottom pages
+
 ## version ss_2026.12.05_next8
 
 - Each edge's settings choose the buttons at the start and at the end of
