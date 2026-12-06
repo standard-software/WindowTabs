@@ -257,6 +257,8 @@ type AppearanceView() as this =
         grid.Dock <- DockStyle.Top
         grid.Margin <- Padding(0, UIHelper.settingsRowHeightPx / 2, 0, 0)
         grid.AutoScroll <- false
+        hideTabsRadio.Margin <- Padding(0)
+        EdgeRows.alignRowCaptions grid
         for combo in [defaultTabPositionCombo; tabVerticalDirectionCombo] do
             combo.Anchor <- AnchorStyles.Left ||| AnchorStyles.Right
         grid
@@ -582,7 +584,7 @@ type AppearanceView() as this =
         | None -> 12
 
     let tabShapeCombo =
-        let combo = new DarkMode.PreviewComboBox()
+        let combo = new EdgeRows.ShapeComboBox()
         combo.DropDownStyle <- ComboBoxStyle.DropDownList
         // Variable owner-draw, as the color theme combo: the closed box keeps
         // the height of a plain drop-down, the open list gets items tall
@@ -890,6 +892,9 @@ type AppearanceView() as this =
                 p.refresh()
                 p.control.Dock <- DockStyle.Top
                 edgeTabs.TabPages.[index].Controls.Add(p.control)
+                // A row that appears or goes (the pinned width row follows the
+                // writing mode) changes the content's height: fit the tabs again.
+                p.control.SizeChanged.Add(fun _ -> resizeEdgeTabs ())
                 // Inherit the form font for both initial and later monitor scaling.
                 p.control.Font <- null
                 p.setEnabled(List.contains edge (checkedEdges ()))
@@ -2334,6 +2339,7 @@ type AppearanceView() as this =
         // Finish all design layout before the containing form captures DPI data.
         for control in upperPanel.Controls do
             control.TabIndex <- upperPanel.GetRow(control) * upperPanel.ColumnCount + upperPanel.GetColumn(control)
+        EdgeRows.alignRowCaptions upperPanel
         upperPanel.ResumeLayout(true)
         topEdgePanel.ResumeLayout(true)
         colorPanel.ResumeLayout(true)

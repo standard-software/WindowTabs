@@ -11,9 +11,9 @@ open Newtonsoft.Json.Linq
 module EdgeRows =
     let marginPx = UIHelper.settingsRowMarginPx
 
-    /// The caption height that makes a single-line row the grid's height
-    /// once its margins are added (AppearanceView.rowMinimumHeight).
-    let captionHeightPx = UIHelper.settingsRowHeightPx - 2 * marginPx
+    /// Reserve the closed field height even in rows without a drop-down.
+    /// DPI scaling rounds this and the margins separately, as for the fields.
+    let captionHeightPx = SettingsField.heightPx
 
     /// The unified "Dark Mode" toggle, which the owner-drawn drop-downs
     /// paint by.
@@ -28,6 +28,18 @@ module EdgeRows =
         label.Margin <- Padding(0, marginPx, 0, marginPx)
         label.MinimumSize <- Size(0, captionHeightPx)
         label
+
+    /// Keep edge rows large enough for the closed drop-down, including at DPI
+    /// rounding boundaries. Compound inputs already carry their own margins.
+    let alignRowCaptions (table: TableLayoutPanel) =
+        for control in table.Controls do
+            match control with
+            | :? Label as label ->
+                label.MinimumSize <- Size(label.MinimumSize.Width, captionHeightPx)
+                label.Anchor <- AnchorStyles.Left
+            | _ when control.Dock = DockStyle.None ->
+                control.Anchor <- AnchorStyles.Left ||| AnchorStyles.Right
+            | _ -> ()
 
     /// Caption and input columns, one AutoSize row each: a caption
     /// that wraps makes its row taller instead of being cut off.
@@ -150,6 +162,14 @@ module EdgeRows =
     // box's actual height so an AutoSize row centers it without overlap.
     type private ChoiceComboBox() =
         inherit ComboBox()
+        override this.GetPreferredSize(proposedSize: Size) =
+            let preferred = base.GetPreferredSize(proposedSize)
+            Size(preferred.Width, max preferred.Height this.Height)
+
+    /// Owner-drawn fields also need their native closed height for centering.
+    type ShapeComboBox() as this =
+        inherit DarkMode.PreviewComboBox()
+        do this.AutoSize <- true
         override this.GetPreferredSize(proposedSize: Size) =
             let preferred = base.GetPreferredSize(proposedSize)
             Size(preferred.Width, max preferred.Height this.Height)
@@ -334,7 +354,7 @@ module EdgeRows =
     /// other list retains two neighbours to illustrate overlap.
     /// Every preview uses the production outline and current editor values.
     let shapeCombo edge (shapes: unit -> (TabEdges.SideText option * string) list) (overlap: unit -> int) =
-        let combo = new DarkMode.PreviewComboBox()
+        let combo = new ShapeComboBox()
         let sideways = not (TabEdges.runsHorizontally edge)
         combo.DropDownStyle <- ComboBoxStyle.DropDownList
         // Variable owner-draw, as the color theme combo: the closed box keeps
@@ -580,6 +600,8 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
         grid.Dock <- DockStyle.Top
         grid.Margin <- Padding(0, UIHelper.settingsRowHeightPx / 2, 0, 0)
         grid.AutoScroll <- false
+        hideTabsRadio.Margin <- Padding(0)
+        EdgeRows.alignRowCaptions grid
         for combo in [alignCombo; directionCombo] do
             combo.Anchor <- AnchorStyles.Left ||| AnchorStyles.Right
         grid
@@ -632,6 +654,7 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
         if sideways then
             row "Tab Shape" textOptions |> ignore
 
+            EdgeRows.place table (EdgeRows.caption "") 0 nextRow
             EdgeRows.place table shapeCombo 1 nextRow
             nextRow <- nextRow + 1
         else
