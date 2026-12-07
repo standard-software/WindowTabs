@@ -2,6 +2,13 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.08_next3
+
+- The tab menu and the button menus open at the corner of the tab or button
+  - Below it when there is room, otherwise above it, aligned left or right
+  - "Open menus at the corner of the tab or button" in the settings (on by
+    default); off opens them at the mouse position
+
 ## version ss_2026.12.08_next1
 
 ## version ss_2026.12.08
