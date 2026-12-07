@@ -785,14 +785,11 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             | MouseUp, MouseRight ->
                 // From the strip the tab is on (the top strip's is group.hwnd).
                 let ptScreen = this.ts.screenPointOf(Tab(hwnd), pt)
-                // ONE scale for the whole menu, decided from the point the menu
-                // is anchored at and handed to both the item bitmaps (which
-                // Win32Menu resizes) and the swatches this decorator paints.
-                // Right-clicking near the right edge of a strip can open the
-                // menu on the NEXT monitor; deriving the swatch size from the
-                // strip's scale and the bitmap size from the menu's scale then
-                // meant painting a 24 px swatch only to have it reduced to 16.
-                let menuScale = Dpi.scaleForPoint ptScreen
+                // Use the target rectangle's monitor when anchoring is enabled,
+                // otherwise the mouse point (also when rectangle lookup fails).
+                // Share this scale between item images, swatches and menu resizing.
+                let anchor = this.menuAnchor(fun () -> this.ts.menuTabRect(Tab hwnd))
+                let menuScale = this.menuScale(anchor, ptScreen)
                 group.bb.write("contextMenuVisible", true)
                 let darkModeEnabled =
                     try
@@ -801,7 +798,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                         | Some(value) -> value
                         | None -> false
                     with | _ -> false
-                Win32Menu.show group.hwnd ptScreen menuScale (this.contextMenu(hwnd, menuScale)) darkModeEnabled
+                Win32Menu.showAnchored anchor group.hwnd ptScreen menuScale (this.contextMenu(hwnd, menuScale)) darkModeEnabled
                 group.bb.write("contextMenuVisible", false)
             | MouseDown, _ ->
                 capturedHwnd := Some(hwnd)
@@ -1402,7 +1399,16 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         target |> Option.iter (fun decorator ->
             decorator.group.invokeAsync(fun () -> decorator.onCloseAllWindows()))
 
+    member private this.menuAnchor(getRect: unit -> Rect option) =
+        if Services.settings.getValue("anchorTabMenus").cast<bool>() then
+            try getRect() with _ -> None
+        else None
+
+    member private this.menuScale(anchor: Rect option, point: Pt) =
+        match anchor with Some rect -> Dpi.scaleForRect rect | None -> Dpi.scaleForPoint point
+
     member private this.showCloseAllMenu(point: Pt) =
+        let anchor = this.menuAnchor(fun () -> this.ts.menuButtonRect point)
         let windows = group.windows.items.list
         let active = this.ts.zorder.tryHead
         let retained = active |> Option.map (fun (Tab hwnd) -> this.actionTargets(hwnd) |> Set.ofList)
@@ -1443,7 +1449,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             |> TabEdges.closeMenuItems CmiSeparator
         let dark = Services.settings.root.getBool("EnableDarkMode") |> Option.defaultValue false
         group.bb.write("contextMenuVisible", true)
-        try Win32Menu.show group.hwnd point (Dpi.scaleForPoint point) (List2(items)) dark
+        try Win32Menu.showAnchored anchor group.hwnd point (this.menuScale(anchor, point)) (List2(items)) dark
         finally group.bb.write("contextMenuVisible", false)
 
     member private this.onCloseAllButton() =
@@ -5264,7 +5270,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         match button with
         | MouseLeft -> active |> Option.iter launch
         | MouseRight ->
-            let scale = Dpi.scaleForPoint point
+            let anchor = this.menuAnchor(fun () -> this.ts.menuButtonRect point)
+            let scale = this.menuScale(anchor, point)
             let owned = ResizeArray<Img>()
             // One item for each program, in the order of the windows given.
             let newProgramSet() = System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -5323,7 +5330,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 group.bb.write("contextMenuVisible", true)
                 try
                     let dark = try defaultArg (Services.settings.root.getBool("EnableDarkMode")) false with _ -> false
-                    Win32Menu.show group.hwnd point scale (List2 items) dark
+                    Win32Menu.showAnchored anchor group.hwnd point scale (List2 items) dark
                 finally
                     group.bb.write("contextMenuVisible", false)
                     for img in owned do img.bitmap.Dispose()

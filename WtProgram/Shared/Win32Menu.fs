@@ -25,6 +25,27 @@ and CmiPopUp = {
     }
 
 module Win32Menu =
+    // Geometry uses physical screen pixels, including negative monitor origins.
+    let menuAnchorPosition (work: Rectangle) (target: Rectangle) (size: Size) =
+        let candidates =
+            [ Point(target.Left, target.Bottom); Point(target.Left, target.Top - size.Height)
+              Point(target.Right - size.Width, target.Bottom); Point(target.Right - size.Width, target.Top - size.Height) ]
+        match candidates |> List.tryFind (fun p -> work.Contains(Rectangle(p, size))) with
+        | Some p -> p
+        | None ->
+            let clamp start finish length value = max start (min value (finish - length))
+            let y = clamp work.Top work.Bottom size.Height target.Top
+            let sides = [ Point(target.Right, y); Point(target.Left - size.Width, y) ]
+            match sides |> List.tryFind (fun p ->
+                let rect = Rectangle(p, size)
+                work.Contains(rect) && not (target.IntersectsWith(rect))) with
+            | Some p -> p
+            | None ->
+                // Visibility takes priority when no non-overlapping placement fits.
+                // An oversized axis starts at the work area's leading edge.
+                Point(clamp work.Left work.Right size.Width target.Left,
+                      clamp work.Top work.Bottom size.Height target.Bottom)
+
     // Resolve only the actual window under the point; a covered menu must not
     // contribute item hits. Keeping this selection pure allows overlap tests.
     let internal tryFindMenuForWindow (windowAtPoint: IntPtr) (visibleMenus: Map<IntPtr, IntPtr>) =
@@ -59,7 +80,11 @@ module Win32Menu =
     /// menu is anchored on; the caller decides it once and uses the same value
     /// for whatever it draws into the menu, so no picture is produced at one
     /// scale and displayed at another.
-    let show (hwnd:IntPtr) (pt:Pt) (scale:float) (items:List2<_>) (enableDarkMode:bool) =
+    let showAnchored (anchor: Rect option) (hwnd:IntPtr) (pt:Pt) (scale:float) (items:List2<_>) (enableDarkMode:bool) =
+        let placement = anchor |> Option.bind (fun target ->
+            let mutable rect = target.RECT
+            let monitor = WinUserApi.MonitorFromRect(&rect, MonitorFlags.MONITOR_DEFAULTTONEAREST)
+            Mon.fromHMonitor monitor |> Option.map (fun mon -> target, mon.workRect))
         // Set dark mode or light mode for this menu
         DarkMode.setDarkModeForMenus(enableDarkMode)
         isDarkMode <- enableDarkMode
@@ -217,6 +242,14 @@ module Win32Menu =
                     if wp.IsMove then
                         let hm = WinUserApi.SendMessage(hwndMenu, WindowMessages.MN_GETHMENU, IntPtr.Zero, IntPtr.Zero)
                         let width = if wp.IsSize then wp.cx else (let r = windowRect hwndMenu in r.Right - r.Left)
+                        let height = if wp.IsSize then wp.cy else (let r = windowRect hwndMenu in r.Bottom - r.Top)
+                        match placement with
+                        | Some(target, work) when hm = hMenu && width > 0 && height > 0 ->
+                            let at = menuAnchorPosition work.Rectangle target.Rectangle (Size(width, height))
+                            wp.x <- at.X
+                            wp.y <- at.Y
+                            Marshal.StructureToPtr(wp, lParam, false)
+                        | _ -> ()
                         match leftCascadeX hm wp.x width with
                         | Some(newX) ->
                             wp.x <- newX
@@ -394,7 +427,18 @@ module Win32Menu =
                 if previousOwner <> IntPtr.Zero && previousOwner <> hwnd then
                     closeMenuOwnedBy previousOwner
 
-                WinUserApi.TrackPopupMenuEx(hMenu, TrackPopupMenuFlags.TPM_RETURNCMD, pt.x, pt.y, hwnd, IntPtr.Zero)
+                match placement with
+                | None ->
+                    WinUserApi.TrackPopupMenuEx(hMenu, TrackPopupMenuFlags.TPM_RETURNCMD, pt.x, pt.y, hwnd, IntPtr.Zero)
+                | Some(target, work) ->
+                    let mutable parameters = TPMPARAMS()
+                    parameters.cbSize <- Marshal.SizeOf(typeof<TPMPARAMS>)
+                    parameters.rcExclude <- target.RECT
+                    // Keep the initial anchor on the target monitor at its edges.
+                    let x = max work.left (min target.left (work.right - 1))
+                    let y = max work.top (min target.bottom (work.bottom - 1))
+                    let flags = TrackPopupMenuFlags.TPM_RETURNCMD ||| TrackPopupMenuFlags.TPM_VERTICAL ||| 0x10000 // TPM_WORKAREA
+                    WinUserApi.TrackPopupMenuEx(hMenu, flags, x, y, hwnd, &parameters)
             finally
                 safely (fun () ->
                     lock openMenuGate (fun () ->
@@ -417,3 +461,6 @@ module Win32Menu =
             match handlers.Value.tryFind id with
             | Some(click) -> click()
             | None -> ()
+
+    let show hwnd pt scale items enableDarkMode =
+        showAnchored None hwnd pt scale items enableDarkMode

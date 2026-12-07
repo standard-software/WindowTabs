@@ -196,6 +196,7 @@ type InteractionView() =
             ("TabCloseButton", buttonModeChoice "tabCloseButton" ["TabCloseActiveOnly"; "TabCloseAll"; "TabCloseNone"])
             ("TabPinButton", buttonModeChoice "tabPinButton" ["TabPinActiveOnly"; "TabPinAll"; "TabPinNone"])
             ("CloseAllTabsButtonBehavior", closeAllControls :> Control)
+            ("AnchorTabMenus", settingsCheckbox "anchorTabMenus")
             ("", new Panel() :> Control)
             ("SnapDetectionMode", snapMarginControls)
             ("ChangeTabPositionOnSnap", snapChangeTabPositionChoice)
@@ -227,7 +228,7 @@ type InteractionView() =
             formPanel.RowStyles.[row].Height <- float32 UIHelper.settingsRowHeightPx
 
         // Empty half-row gaps use the same layout as the System page.
-        for gapRow in [3; 8; 12] do
+        for gapRow in [4; 9; 13] do
             for column in 0 .. 1 do
                 let control = formPanel.GetControlFromPosition(column, gapRow)
                 formPanel.Controls.Remove(control)

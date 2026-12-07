@@ -1440,6 +1440,44 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let along = if TabEdges.runsHorizontally edge then pt.x else pt.y
             (start > 0 && along < start) || (button > 0 && along >= (this.logicalSizeOf edge).width - button)
 
+    /// Visible button rectangle in physical screen coordinates.
+    member this.menuButtonRect(point: Pt) : Rect option =
+        TabEdges.edgesOf this.allowedEdges |> List.tryPick (fun edge ->
+            this.windowOf edge |> Option.bind (fun w ->
+                let crop = this.addButtonCropOrigin edge
+                this.addButtonsOn edge |> List.tryPick (fun (_, r) ->
+                    let at = w.ptToScreen(Pt(r.X - crop.x, r.Y - crop.y))
+                    let rect = Rect(at, Sz(r.Width, r.Height)).intersection(w.bounds)
+                    if not rect.isEmpty && rect.containsPoint point then Some rect else None)))
+
+    /// Use the same tab geometry and cropping as the rendered strip.
+    member this.menuTabRect(tab: Tab) : Rect option =
+        let edge = this.edgeOf tab
+        this.windowOf edge |> Option.bind (fun w ->
+            this.tryTabLocation tab |> Option.bind (fun (at: Pt) ->
+                let local =
+                    match this.acrossOf edge with
+                    | Some layout ->
+                        layout.rowOf tab |> Option.map (fun (x, y, sprite) ->
+                            let row = Rectangle(x, y, sprite.size.width, sprite.size.height)
+                            let view = Rectangle(0, layout.viewStart, layout.stripWidth, layout.viewLength)
+                            // Clip before adding the space reserved for edge buttons.
+                            Rectangle.Intersect(row, view) |> this.offsetTabRect edge)
+                    | None ->
+                        let ts = this.tsOn edge
+                        let size = (ts.tabSpriteRec tab).size
+                        if TabEdges.runsHorizontally edge then
+                            Some(Rectangle(at.x, at.y, size.width, size.height))
+                        else
+                            let column = TabEdges.sideTabColumn (this.sideTextClockwise edge) ts.size.height at.y size.height
+                            Some(Rectangle(column, at.x, size.height, size.width))
+                local |> Option.bind (fun r ->
+                    if r.Width <= 0 || r.Height <= 0 then None else
+                    let crop = this.addButtonCropOrigin edge
+                    let origin = w.ptToScreen(Pt(r.X - crop.x, r.Y - crop.y))
+                    let rect = Rect(origin, Sz(r.Width, r.Height)).intersection(w.bounds)
+                    if rect.isEmpty then None else Some rect)))
+
     member private this.setAddTabHover (value: (TabEdges.Edge * AddTabButton.Slot) option) =
         if addTabHoverCell.value <> value then addTabHoverCell.set(value)
 

@@ -886,6 +886,7 @@ type Settings(isStandAlone) as this =
                         enableTabbingByDefault = settingsJson.getBool("EnableTabbingByDefault").def(false)
                         enableCtrlNumberHotKey = settingsJson.getBool("EnableCtrlNumberHotKey").def(false)
                         enableAltNumberHotKey = settingsJson.getBool("EnableAltNumberHotKey").def(false)
+                        anchorTabMenus = settingsJson.getBool("AnchorTabMenus").def(true)
                         enableHoverActivate = settingsJson.getBool("EnableHoverActivate").def(false)
                         enableWheelSwitchTab = settingsJson.getBool("EnableWheelSwitchTab").def(false)
                         enableTabPreview = settingsJson.getBool("EnableTabPreview").def(true)
@@ -999,6 +1000,7 @@ type Settings(isStandAlone) as this =
                         enableTabbingByDefault = false
                         enableCtrlNumberHotKey = false
                         enableAltNumberHotKey = false
+                        anchorTabMenus = true
                         enableHoverActivate = false
                         enableWheelSwitchTab = false
                         enableTabPreview = true
@@ -1050,6 +1052,7 @@ type Settings(isStandAlone) as this =
             settingsJson.setBool("EnableTabbingByDefault", settings.enableTabbingByDefault)
             settingsJson.setBool("EnableCtrlNumberHotKey", settings.enableCtrlNumberHotKey)
             settingsJson.setBool("EnableAltNumberHotKey", settings.enableAltNumberHotKey)
+            settingsJson.setBool("AnchorTabMenus", settings.anchorTabMenus)
             settingsJson.setBool("EnableHoverActivate", settings.enableHoverActivate)
             settingsJson.setBool("EnableWheelSwitchTab", settings.enableWheelSwitchTab)
             settingsJson.setBool("EnableTabPreview", settings.enableTabPreview)

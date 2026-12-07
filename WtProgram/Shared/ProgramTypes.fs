@@ -39,6 +39,7 @@ type SettingsRec = {
     // Alt+1 .. Alt+9 activate tabs. Exclusive with the Ctrl setting above in
     // the dialog; HotKeyPolicy.numberKeyMode settles a file that has both.
     enableAltNumberHotKey: bool
+    anchorTabMenus: bool
     enableHoverActivate: bool
     enableWheelSwitchTab: bool
     enableTabPreview: bool
