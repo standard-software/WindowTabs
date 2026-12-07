@@ -418,6 +418,9 @@ leafOfTree 氏も様々な改良を加えたフォークを作成しています
 - WindowTabs - Download  
   https://www.softpedia.com/get/Desktop-Enhancements/ssWindowTabs.shtml
 
+- WindowTabs - OpenSource-DVD.org  
+  https://www.opensource-dvd.org/software/windowtabs.html
+
 ### 日本語のリソース
 
 - WindowTabs のダウンロード・使い方 - フリーソフト100  

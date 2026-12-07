@@ -418,6 +418,9 @@ Mr./Ms. leafOfTree also created a fork with various improvements:
 - WindowTabs - Download  
   https://www.softpedia.com/get/Desktop-Enhancements/ssWindowTabs.shtml
 
+- WindowTabs - OpenSource-DVD.org  
+  https://www.opensource-dvd.org/software/windowtabs.html
+
 ### Japanese Resources
 
 - WindowTabs のダウンロード・使い方 - フリーソフト100  
