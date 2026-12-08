@@ -23,6 +23,7 @@ type TabTooltipForm() =
         parameters
 
 type ITabStripMonitor =
+    abstract member groupMenuClick : Pt -> unit
     // A click on the group's close-all button (AddTabButton.CloseAll).
     abstract member closeAllClick : MouseButton * Pt -> unit
     abstract member addTabTooltip : unit -> string option
@@ -218,9 +219,10 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     let buttonModesCell = Cell.create(TabButtonPolicy.activeOnly, TabButtonPolicy.activeOnly)
     // The edges whose strip shows add-tab buttons (AddTabButton), as the
     // settings have them; an edge tabs may not use shows none.
+    let toolButtonsCell = Cell.create(TabEdgeSettings.toolButtons (Newtonsoft.Json.Linq.JObject()))
+    let toolButtonOverrideCell = Cell.create(None: string option)
     let addTabEdgesCell = Cell.create(Set.empty<TabEdges.Edge>)
     // Configured edge/end pairs; occupied bands determine visibility.
-    let closeAllCell = Cell.create(Set.empty<TabEdges.Edge * bool>)
     let addTabHoverCell = Cell.create(None : (TabEdges.Edge * AddTabButton.Slot) option)
     let mutable addTabPress : (TabEdges.Edge * AddTabButton.Slot * MouseButton) option = None
     let capturedCell = Cell.create(None : Option<Tab*TabPart>)
@@ -483,11 +485,26 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                                 this.updateEdgeWindows()
                             | None -> ()) |> ignore
             with _ -> ()))
-        // Input-cell notifications run after Cell computations have unwound.
-        // Never mutate hover Cells from the rendering listener below.
-        for changed in [(closeAllCell :> ICellOutput<_>).changed; (visualOrderCell :> ICellOutput<_>).changed;
-                        (tabEdgeCell :> ICellOutput<_>).changed] do
-            changed.Add(fun () -> this.clearStaleCloseAllInput())
+        // Observe the same rectangles used by drawing and hit testing. This tracks
+        // every layout dependency, including size, DPI, placement and dragging.
+        // Never mutate hover Cells from a computation or rendering listener.
+        // Dispatch the captured layout to the owner after computations unwind;
+        // a transient disappearance still cancels input even if the band returns.
+        let mutable previousButtons = Set.empty
+        Cell.listen <| fun() ->
+            let buttons =
+                // listen evaluates immediately, before the decorator supplies appearance.
+                // Read the Cell even while uninitialized so setting it wakes this listener.
+                if appearanceCell.value.IsNone then Set.empty
+                else
+                    TabEdges.priority |> List.collect (fun edge ->
+                        this.addButtonsOn edge |> List.choose (fun (slot, rect) ->
+                            if rect.Width > 0 && rect.Height > 0 then Some(edge, slot) else None))
+                    |> Set.ofList
+            if previousButtons <> buttons then
+                previousButtons <- buttons
+                invoker.tryAsyncInvoke(fun () ->
+                    if not destroyed then this.clearStaleButtonInput(buttons)) |> ignore
         Cell.listen <| fun() ->
             this.update()
        
@@ -594,23 +611,44 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // The close-all button shares drawing and input with add-tab buttons.
     // Its place is reserved outside the tab layout on the selected edge.
 
-    member this.setCloseAll(places: Set<TabEdges.Edge * bool>) =
-        if closeAllCell.value <> places then closeAllCell.set(places)
+    member this.setToolButtons(settings: TabEdgeSettings.ToolButtons) =
+        this.batch (fun () ->
+            if toolButtonsCell.value <> settings then toolButtonsCell.set(settings))
 
-    member private this.resolvedCloseAll = closeAllCell.value
+    member private this.effectiveToolButtons : TabEdgeSettings.ToolButtons =
+        TabEdgeSettings.effectiveToolButtons toolButtonsCell.value toolButtonOverrideCell.value
 
-    member private this.clearStaleCloseAllInput() =
-        let resolved = this.resolvedCloseAll |> Set.filter (fun (edge, _) -> not (this.bandOf edge).isEmpty)
+    member private this.toolButtonEdge =
+        let occupied = TabEdges.priority |> List.filter (fun edge -> not (this.bandOf edge).isEmpty) |> Set.ofList
+        TabEdgeSettings.toolButtonEdge this.effectiveToolButtons occupied
+
+    member private this.groupMenuEdges =
+        if toolButtonsCell.value.groupMenu then this.toolButtonEdge |> Option.toList |> Set.ofList
+        else Set.empty
+
+    member private this.resolvedCloseAll =
+        if toolButtonsCell.value.closeAll then
+            this.toolButtonEdge |> Option.toList |> List.map (fun edge -> edge, edge = TabEdges.Edge.Right) |> Set.ofList
+        else Set.empty
+
+    member private this.clearStaleButtonInput(buttons: Set<TabEdges.Edge * AddTabButton.Slot>) =
+        let missing target = not (Set.contains target buttons)
+        let missingTooltip target =
+            match target with
+            | Some(Choice2Of2(edge, slot, _)) -> missing (edge, slot)
+            | _ -> false
         Cell.beginUpdate()
         try
             match addTabHoverCell.value with
-            | Some(edge, AddTabButton.CloseAll atStart) when not (Set.contains (edge, atStart) resolved) -> addTabHoverCell.set(None)
+            | Some target when missing target -> addTabHoverCell.set(None)
             | _ -> ()
             match addTabPress with
-            | Some(edge, AddTabButton.CloseAll atStart, _) when not (Set.contains (edge, atStart) resolved) ->
+            | Some(edge, slot, _) when missing (edge, slot) ->
                 addTabPress <- None
                 this.windowOf edge |> Option.iter (fun w -> if w.hasCapture then w.releaseCapture())
             | _ -> ()
+            if missingTooltip !lastToolTipTab || missingTooltip !pendingTooltipTab then
+                dismissTooltip()
         finally Cell.endUpdate()
 
     member this.hasCloseAllOn (edge: TabEdges.Edge) : bool =
@@ -648,9 +686,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         if this.isAcross edge then
             // A scroll control, not a tab, borders each reserved button place.
             let size = this.logicalSizeOf edge
-            let candidate = AddTabButton.layout (this.buttonWanted edge size) size.width true
+            let candidate = AddTabButton.layoutWithMenu (this.buttonWanted edge size) size.width true
                                 (this.addButtonsEnabledOn edge) (Set.contains (edge, true) closeAll)
-                                (Set.contains (edge, false) closeAll) offsets
+                                (Set.contains (edge, false) closeAll) (Set.contains edge this.groupMenuEdges) offsets
             let count = (this.bandOf edge).list.Length
             if count > 0 && (count - 1) * (length - overlap) + length > candidate.tabLength then 0, 0
             else offsets
@@ -660,9 +698,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let closeAll = this.resolvedCloseAll
         let size = this.logicalSizeOf edge
         let hasTabs = not (this.bandOf edge).isEmpty
-        AddTabButton.layout (this.buttonWanted edge size) size.width hasTabs
+        AddTabButton.layoutWithMenu (this.buttonWanted edge size) size.width hasTabs
             (this.addButtonsEnabledOn edge) (Set.contains (edge, true) closeAll)
-            (Set.contains (edge, false) closeAll) (this.buttonOffsetsFor edge None closeAll)
+            (Set.contains (edge, false) closeAll) (Set.contains edge this.groupMenuEdges) (this.buttonOffsetsFor edge None closeAll)
 
     // Use the decorator placement for both tabs and empty-edge drop targets.
     member private this.placementOf (edge: TabEdges.Edge) : (Rect * TabAppearanceInfo * float) option =
@@ -1378,8 +1416,10 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         else
             let full = this.logicalSizeOf edge
             let offset = match this.directionOn edge with TabUp -> 0 | TabDown -> 1
-            let ends = AddTabButton.followingCloseEnds layout leading positions firstTabStart
-            ends |> List.map (fun (atStart, at, length) ->
+            let ends =
+                (AddTabButton.followingCloseEnds layout leading positions firstTabStart |> List.map (fun (first, at, size) -> AddTabButton.CloseAll first, at, size)) @
+                (AddTabButton.followingMenuEnds layout leading positions firstTabStart |> List.map (fun (_, at, size) -> AddTabButton.GroupMenu, at, size))
+            ends |> List.map (fun (slot, at, length) ->
                 let rect =
                     if TabEdges.runsHorizontally edge then Rectangle(at, offset, length, full.height - 1)
                     elif this.isAcross edge then
@@ -1389,7 +1429,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                     else
                         let column = TabEdges.sideTabColumn (this.sideTextClockwise edge) full.height offset (full.height - 1)
                         Rectangle(column, at, full.height - 1, length)
-                AddTabButton.CloseAll atStart, rect)
+                slot, rect)
 
     // Every button of an edge's strip - its add-tab buttons and the
     // close-all button - each with its rectangle in the strip window's
@@ -1398,7 +1438,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         if slideCell.value.IsSome then []
         else
             let layout = this.buttonLayout edge
-            let needFirst = layout.closeEnds |> List.exists (fun (first, _, _) -> first)
+            let needFirst = layout.closeEnds @ layout.menuEnds |> List.exists (fun (first, _, _) -> first)
             let anchorLength =
                 if layout.addLength > 0 then layout.addLength
                 else layout.closeEnds |> List.tryPick (fun (first, _, size) -> if first then None else Some size) |> Option.defaultValue 0
@@ -1407,11 +1447,17 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 else [], 0, 0.0
             let plus = this.plusButtonsOn edge layout positions
             let buttons =
-                if not (this.hasCloseAllOn edge) then plus
+                if layout.closeEnds.IsEmpty && layout.menuEnds.IsEmpty then plus
                 else this.closeButtonOn edge layout positions leading firstTabStart @ (plus |> List.map (fun (slot, r) -> slot, this.offsetTabRect edge r))
             let size = this.logicalSizeOf edge
             let width, height = if TabEdges.runsHorizontally edge then size.width, size.height else size.height, size.width
             buttons |> List.map (fun (slot, rect) -> slot, AddTabButton.clampRectangle width height rect)
+
+    member this.groupMenuAvailable =
+        try
+            TabEdges.edgesOf this.allowedEdges |> List.exists (fun edge ->
+                this.addButtonsOn edge |> List.exists (fun (slot, _) -> slot = AddTabButton.GroupMenu))
+        with _ -> false
 
     member private this.addButtonCropOrigin edge =
         if edge = TabEdges.Edge.Top && this.isShrunkOn edge && this.direction = TabDirection.TabDown then
@@ -1485,36 +1531,24 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // ones under the pointer), a one-pixel border and a plus sign - or, the
     // close-all button, the same sign turned to a cross: its two strokes are
     // as long as the plus sign's.
-    member private this.drawAddButton (g: Graphics) (r: Rectangle) (a: TabAppearanceInfo) (scale: float) (hover: bool) (cross: bool) =
-        let state = g.Save()
-        try
-            g.SmoothingMode <- SmoothingMode.None
-            use fill = new SolidBrush(if cross then (if hover then a.closeAllTabsButtonMouseOverTabColor else a.closeAllTabsButtonNormalTabColor) else (if hover then a.addTabButtonMouseOverTabColor else a.addTabButtonNormalTabColor))
-            use border = new Pen((if cross then (if hover then a.closeAllTabsButtonMouseOverBorderColor else a.closeAllTabsButtonNormalBorderColor) else (if hover then a.addTabButtonMouseOverBorderColor else a.addTabButtonNormalBorderColor)), 1.0f)
-            use plus = new Pen((if cross then (if hover then a.closeAllTabsButtonMouseOverTextColor else a.closeAllTabsButtonNormalTextColor) else (if hover then a.addTabButtonMouseOverTextColor else a.addTabButtonNormalTextColor)), Dpi.pxf scale 1.7f)
-            g.FillRectangle(fill, r)
-            g.DrawRectangle(border, r.X, r.Y, r.Width - 1, r.Height - 1)
-            let cx = float32 r.X + float32 (r.Width - 1) / 2.0f
-            let cy = float32 r.Y + float32 (r.Height - 1) / 2.0f
-            let half = min (Dpi.pxf scale 4.0f) (float32 (min r.Width r.Height) / 4.0f)
-            g.SmoothingMode <- SmoothingMode.AntiAlias
+    member private this.drawAddButton (g: Graphics) (r: Rectangle) (a: TabAppearanceInfo) (scale: float) (hover: bool) (slot: AddTabButton.Slot) =
+        let cross = match slot with AddTabButton.CloseAll _ -> true | _ -> false
+        let colors =
             if cross then
-                // A stroke of the plus sign, turned by 45 degrees.
-                let arm = half * 0.70710678f
-                g.DrawLine(plus, cx - arm, cy - arm, cx + arm, cy + arm)
-                g.DrawLine(plus, cx - arm, cy + arm, cx + arm, cy - arm)
+                if hover then a.closeAllTabsButtonMouseOverTabColor, a.closeAllTabsButtonMouseOverBorderColor, a.closeAllTabsButtonMouseOverTextColor
+                else a.closeAllTabsButtonNormalTabColor, a.closeAllTabsButtonNormalBorderColor, a.closeAllTabsButtonNormalTextColor
             else
-                g.DrawLine(plus, cx - half, cy, cx + half, cy)
-                g.DrawLine(plus, cx, cy - half, cx, cy + half)
-        finally g.Restore(state)
+                if hover then a.addTabButtonMouseOverTabColor, a.addTabButtonMouseOverBorderColor, a.addTabButtonMouseOverTextColor
+                else a.addTabButtonNormalTabColor, a.addTabButtonNormalBorderColor, a.addTabButtonNormalTextColor
+        AddTabButton.drawButton g r scale colors slot
 
     // Paint the buttons after the tabs and the reserved area's background.
-    // Both drawing and input use addButtonsOn; a slide suppresses both.
+    // Drawing and input share addButtonsOn; all buttons are hidden during a slide.
     member private this.withAddButtons (edge: TabEdges.Edge) (tabs: Img) : Img =
         let composed =
             try
                 let layout = this.buttonLayout edge
-                if layout.addLength <= 0 && layout.closeEnds.IsEmpty then None
+                if layout.addLength <= 0 && layout.closeEnds.IsEmpty && layout.menuEnds.IsEmpty then None
                 else
                     let logical = this.logicalSizeOf edge
                     let horizontal = TabEdges.runsHorizontally edge
@@ -1543,7 +1577,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                             g.ResetClip()
                         g.CompositingMode <- CompositingMode.SourceOver
                         for (slot, r) in buttons do
-                            this.drawAddButton g r appearance scale (hoverOf slot) (match slot with AddTabButton.CloseAll _ -> true | _ -> false)
+                            this.drawAddButton g r appearance scale (hoverOf slot) slot
                         Some img
                     with _ ->
                         img.bitmap.Dispose()
@@ -1560,17 +1594,18 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let size = this.logicalSizeOf edge
         let closeAll = this.hasCloseAllOn edge
         this.addButtonsEnabledOn edge,
-        // No button is drawn during a tab drag, on whichever edge it runs.
-        ((this.addButtonsEnabledOn edge || closeAll) && slideCell.value.IsSome),
+        // A drag hides the add and close buttons, keeping their reservations.
+        ((this.addButtonsEnabledOn edge || closeAll || not (this.buttonLayout edge).menuEnds.IsEmpty) && slideCell.value.IsSome),
         (match addTabHoverCell.value with Some(e, slot) when e = edge -> Some slot | _ -> None),
         (size.width, size.height),
         // The close-all button's end of the strip, and the place kept there.
-        this.closeButtonEnds edge
+        this.closeButtonEnds edge, (this.buttonLayout edge).menuEnds
 
     // Use the same screen conversion as a tab menu, at the mouse position.
     // Both buttons use screen coordinates for the group's close menu.
     member private this.addTabClicked (edge: TabEdges.Edge, slot: AddTabButton.Slot, btn: MouseButton, pt: Pt) =
         match slot with
+        | AddTabButton.GroupMenu -> monitor.groupMenuClick(this.screenPointOn(edge, this.logicalPt edge pt))
         | AddTabButton.CloseAll _ -> monitor.closeAllClick(btn, this.screenPointOn(edge, this.logicalPt edge pt))
         | _ ->
             let align = if slot = AddTabButton.AtStart then TopLeft else TopRight
@@ -1580,6 +1615,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // the command it runs, which the tab menu and the hot keys' page show.
     member private this.buttonTooltip (slot: AddTabButton.Slot) : string option =
         match slot with
+        | AddTabButton.GroupMenu -> Some(String.Format(Localization.getString "GroupMenuHeader", visualOrderCell.value.count))
         | AddTabButton.CloseAll _ -> Some(Localization.getString "CloseAllTabsOfGroup")
         | _ -> monitor.addTabTooltip()
 
@@ -1908,7 +1944,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 let origin = this.addButtonCropOrigin edge
                 let along = if TabEdges.runsHorizontally edge then rect.Left - origin.x else rect.Top - origin.y
                 this.showTooltipText(text, edge, Pt(along, 0), None)
-            | _ -> tooltipForm.Visible <- false
+            | _ -> dismissTooltip()
 
     member private this.showTextTooltip(tab: Tab) =
         match this.tryTabLocation tab with
@@ -2103,7 +2139,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             // not by the second press of a double click: one double click
             // must not close the group's windows twice.
             let isDown =
-                if (match addHit with Some(AddTabButton.CloseAll _) -> true | _ -> false) then action = MouseDown && (btn = MouseLeft || btn = MouseRight)
+                if (match addHit with Some(AddTabButton.CloseAll _) | Some AddTabButton.GroupMenu -> true | _ -> false) then action = MouseDown && (btn = MouseLeft || btn = MouseRight)
                 else (action = MouseDown || action = MouseDblClick) && (btn = MouseLeft || btn = MouseRight)
             let releasesPress = action = MouseUp && addPressed.IsSome
             let nextPress, clicked =

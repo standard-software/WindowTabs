@@ -439,6 +439,7 @@ type Settings(isStandAlone) as this =
                 this.logEmptyFallback "settingsJson outer" ex
                 JObject()  // Return empty JObject if any error occurs
 
+        TabEdgeSettings.migrateToolButtons result
         if cloneForCaller then this.cloneSettingsJson(result) else result
 
     member this.settingsJsonReadOnly =

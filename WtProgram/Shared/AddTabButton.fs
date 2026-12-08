@@ -11,24 +11,57 @@ module AddTabButton =
     /// The group of tabs a button belongs to: the one against the start of
     /// the strip (left, or top on a left or right strip) or against its end.
     ///
-    /// CloseAll identifies a close-all button at one end of an edge ([x]). It looks and is pressed like an add-tab
+    /// CloseAll identifies a close-all button ([x]) at either end of an edge. It looks and is pressed like an add-tab
     /// button and belongs to no group of tabs. At the trailing end it follows
     /// the last add-tab button, or the last tab when add buttons are hidden.
     type Slot =
         | AtStart
         | AtEnd
+        | GroupMenu
         | CloseAll of atStart: bool
+
+
+    /// Shared transparent glyph for strip buttons and settings previews.
+    let drawGlyph (g: System.Drawing.Graphics) (r: System.Drawing.Rectangle) (scale: float) (color: System.Drawing.Color) slot =
+        let state = g.Save()
+        try
+            use plus = new System.Drawing.Pen(color, float32 scale * 1.7f)
+            let cx = float32 r.X + float32 (r.Width - 1) / 2.0f
+            let cy = float32 r.Y + float32 (r.Height - 1) / 2.0f
+            let half = min (float32 scale * 4.0f) (float32 (min r.Width r.Height) / 4.0f)
+            g.SmoothingMode <- System.Drawing.Drawing2D.SmoothingMode.AntiAlias
+            if slot = GroupMenu then
+                // Match the cross stroke length and weight; keep all edges horizontal.
+                let spacing = half * 0.75f
+                for y in [cy - spacing; cy; cy + spacing] do
+                    g.DrawLine(plus, cx - half, y, cx + half, y)
+            elif (match slot with CloseAll _ -> true | _ -> false) then
+                // A stroke of the plus sign, turned by 45 degrees.
+                let arm = half * 0.70710678f
+                g.DrawLine(plus, cx - arm, cy - arm, cx + arm, cy + arm)
+                g.DrawLine(plus, cx - arm, cy + arm, cx + arm, cy - arm)
+            else
+                g.DrawLine(plus, cx - half, cy, cx + half, cy)
+                g.DrawLine(plus, cx, cy - half, cx, cy + half)
+        finally g.Restore(state)
+
+    /// Draw the complete button with the caller's current appearance colors.
+    let drawButton (g: System.Drawing.Graphics) (r: System.Drawing.Rectangle) scale
+                   (fillColor: System.Drawing.Color, borderColor: System.Drawing.Color, textColor: System.Drawing.Color) slot =
+        let state = g.Save()
+        try
+            g.SmoothingMode <- System.Drawing.Drawing2D.SmoothingMode.None
+            use fill = new System.Drawing.SolidBrush(fillColor)
+            use border = new System.Drawing.Pen(borderColor, 1.0f)
+            g.FillRectangle(fill, r)
+            g.DrawRectangle(border, r.X, r.Y, r.Width - 1, r.Height - 1)
+            drawGlyph g r scale textColor slot
+        finally g.Restore(state)
 
     /// How long a button is along its strip: `wanted` (a tab's height), or
     /// nothing when the strip is too short to keep a button's place.
     let length (wanted: int) (stripLength: int) =
         if wanted > 0 && stripLength >= 2 * wanted then wanted else 0
-
-    let closeEnds (wanted: int) (stripLength: int) atStart atEnd =
-        let count = (if atStart then 1 else 0) + (if atEnd then 1 else 0)
-        let size = if count = 0 then 0 else length wanted (stripLength / count)
-        [ if atStart && size > 0 then yield true, 0, size
-          if atEnd && size > 0 then yield false, stripLength - size, size ]
 
     /// Match neighbouring outlines, retaining negative spacing as overlap.
     let offsets (leading, trailing) overlap =
@@ -37,6 +70,7 @@ module AddTabButton =
 
     type Layout = {
         closeEnds: (bool * int * int) list
+        menuEnds: (bool * int * int) list
         closeReservation: int
         tabStart: int
         tabLength: int
@@ -52,26 +86,29 @@ module AddTabButton =
 
     let placementOffsets (layout: Layout) offsets =
         let firstSize = layout.tabStart - layout.before
-        let tailSize = layout.addLength + (layout.closeEnds |> List.sumBy (fun (first, _, size) -> if first then 0 else size))
+        let tailSize = layout.addLength + (layout.closeEnds @ layout.menuEnds |> List.sumBy (fun (first, _, size) -> if first then 0 else size))
         limitOffsets firstSize tailSize offsets
 
-    /// Signed reservation returns overlapped space to the tabs.
-    /// Retain the same offsets for placement; final rectangles are bounded separately.
-    /// Adjacent add and close buttons share an edge, with no intervening gap.
-    let layout wanted stripLength hasTabs showAdd atStart atEnd (leading, trailing) =
+    /// Signed reservations return overlapped space to tabs. Buttons share edges.
+    let layoutWithMenu wanted stripLength hasTabs showAdd atStart atEnd menuStart (leading, trailing) =
         let total = max 0 stripLength
-        let ends = if hasTabs then closeEnds wanted total atStart atEnd else []
-        let hasLeading = ends |> List.exists (fun (start, _, _) -> start)
-        let hasTrailing = ends |> List.exists (fun (start, _, _) -> not start)
-        let sizes = ends |> List.sumBy (fun (_, _, size) -> size)
-        let firstSize = ends |> List.tryPick (fun (start, _, size) -> if start then Some size else None) |> Option.defaultValue 0
-        let add = if hasTabs && showAdd then length wanted (total - sizes - (if hasLeading then max 0 leading else 0) - max 0 trailing) else 0
-        let lastSize = ends |> List.sumBy (fun (first, _, size) -> if first then 0 else size)
+        let count = [atStart; atEnd; menuStart] |> List.filter id |> List.length
+        let size = if not hasTabs || count = 0 then 0 else length wanted (total / count)
+        let close =
+            [ if atStart && size > 0 then yield true, 0, size
+              if atEnd && size > 0 then yield false, total - size, size ]
+        let menu =
+            [ if menuStart && size > 0 then yield true, (if atStart then size else 0), size ]
+        let ends = close @ menu
+        let sizes = size * count
+        let firstSize = ends |> List.sumBy (fun (first, _, size) -> if first then size else 0)
+        let lastSize = sizes - firstSize
+        let add = if hasTabs && showAdd then length wanted (total - sizes - (if firstSize > 0 then max 0 leading else 0) - max 0 trailing) else 0
         let leading, trailing = limitOffsets firstSize (lastSize + add) (leading, trailing)
-        let before = if hasLeading then min leading (max 0 (total - sizes - add)) else 0
-        let after = if hasTrailing || add > 0 then min trailing (max 0 (total - sizes - add - before)) else 0
+        let before = if firstSize > 0 then min leading (max 0 (total - sizes - add)) else 0
+        let after = if lastSize > 0 || add > 0 then min trailing (max 0 (total - sizes - add - before)) else 0
         let reserved = sizes + before + after
-        { closeEnds = ends; closeReservation = reserved; tabStart = firstSize + before
+        { closeEnds = close; menuEnds = menu; closeReservation = reserved; tabStart = firstSize + before
           tabLength = max 0 (total - reserved - add); addLength = add; before = before; after = after }
 
     /// Show a button only for an alignment group containing real tabs.
@@ -103,7 +140,7 @@ module AddTabButton =
             let area = max 0 area
             slots hasStart hasEnd |> List.choose (fun slot ->
                 match slot with
-                | CloseAll _ -> None
+                | CloseAll _ | GroupMenu -> None
                 | AtEnd -> Some(AtEnd, area)
                 | AtStart ->
                     let at = max 0 (int (ceil startEnd))
@@ -111,20 +148,26 @@ module AddTabButton =
                     elif float (at + button) <= floor endStart then Some(AtStart, at)
                     else None)
 
-    /// Move the leading close button immediately before the first tab and the
-    /// trailing close button with the last add position. Without an
+    /// Move leading buttons immediately before the first tab and trailing
+    /// buttons with the last add position. Without an
     /// add button, use the same position with the close button's own length.
     /// The reserved end remains the upper bound when tabs fill the strip.
-    let followingCloseEnds (layout: Layout) leading (positions: (Slot * int) list) firstTabStart =
-        layout.closeEnds |> List.map (fun (atStart, at, size) ->
+    let private followingEnds (layout: Layout) leading (positions: (Slot * int) list) firstTabStart ends =
+        let all = layout.closeEnds @ layout.menuEnds
+        let firstSize = all |> List.sumBy (fun (first, _, size) -> if first then size else 0)
+        let trailingStart = all |> List.choose (fun (first, at, _) -> if first then None else Some at) |> function [] -> 0 | values -> List.min values
+        ends |> List.map (fun (atStart, at, size) ->
             if atStart then
                 let leading = if firstTabStart <= 0.0 then layout.before else fst (placementOffsets layout (leading, 0))
-                true, layout.tabStart - size - leading + max 0 (min layout.tabLength (int (floor firstTabStart))), size
+                true, layout.tabStart - firstSize + at - leading + max 0 (min layout.tabLength (int (floor firstTabStart))), size
             elif List.isEmpty positions then atStart, at, size
             else
                 let last = positions |> List.map snd |> List.max
                 let afterAdd = if layout.addLength > 0 then layout.addLength else 0
-                false, min at (layout.tabStart + last + afterAdd), size)
+                false, min at (layout.tabStart + last + afterAdd + at - trailingStart), size)
+
+    let followingCloseEnds layout leading positions firstTabStart = followingEnds layout leading positions firstTabStart layout.closeEnds
+    let followingMenuEnds layout leading positions firstTabStart = followingEnds layout leading positions firstTabStart layout.menuEnds
 
     /// Limit overlap only when the painted rectangle would leave the strip.
     let clampRectangle width height (rect: System.Drawing.Rectangle) =

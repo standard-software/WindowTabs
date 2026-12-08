@@ -217,7 +217,7 @@ module TabEdgeSettings =
     [<Literal>]
     let closeAllModeKey = "CloseAllTabsButtonMode"
 
-    type CloseAllMode = Disabled | Confirm | Immediate
+    type CloseAllMode = Confirm | Immediate
 
     let closeAllModeChoices = [ "confirm", Confirm; "immediate", Immediate ]
 
@@ -239,16 +239,56 @@ module TabEdgeSettings =
             edge, { atStart = defaultArg values.closeAllButtonStart false
                     atEnd = defaultArg values.closeAllButtonEnd (edge = Edge.Top) }) |> Map.ofList
 
-    let closeAllVisible hasTabs setting =
-        hasTabs && (setting.atStart || setting.atEnd)
-
     let closeAllPositions (root: JObject) =
         closeAllSettings root |> Map.toList |> List.collect (fun (edge, setting) ->
             [ if setting.atStart then yield edge, true
               if setting.atEnd then yield edge, false ]) |> Set.ofList
 
-    let closeAllMode (root: JObject) =
-        if Set.isEmpty (closeAllPositions root) then Disabled else closeAllConfirmation root
+    type ToolButtons = {
+        position: string
+        groupMenu: bool
+        closeAll: bool
+        hideGroupItems: bool
+    }
+
+    let toolButtonPositions = [ "none"; "first"; "Top"; "Left"; "Right"; "Bottom" ]
+    /// Keep the final checked choice selected; support any number of choices.
+    let toolButtonChecksEnabled visible checks =
+        let checkedCount = checks |> List.filter id |> List.length
+        checks |> List.map (fun isChecked -> visible && not (isChecked && checkedCount = 1))
+
+    /// Repair empty content on read without changing position or writing settings.
+    let restoreDefaultToolButton settings =
+        if settings.groupMenu || settings.closeAll then settings else { settings with closeAll = true }
+    let menuEnabled settings = settings.position <> "none" && settings.groupMenu
+    let closeEnabled settings = settings.position <> "none" && settings.closeAll
+
+    /// Missing new settings inherit the effective legacy defaults, including top-end close.
+    let toolButtons (root: JObject) =
+        let allowed = allowedOf root
+        let legacyClose = closeAllPositions root |> Set.exists (fun (edge, _) -> TabEdges.isAllowed allowed edge)
+        let position =
+            match stringIn root "ToolButtonsPosition" with
+            | Some value -> toolButtonPositions |> List.tryFind (fun p -> String.Equals(p, value, StringComparison.OrdinalIgnoreCase)) |> Option.defaultValue "none"
+            | None -> if legacyClose then "first" else "none"
+        let menu = defaultArg (boolIn root "ToolButtonsGroupMenu") false
+        { position = position; groupMenu = menu
+          closeAll = defaultArg (boolIn root "ToolButtonsCloseAll") legacyClose
+          hideGroupItems = position <> "none" && menu && defaultArg (boolIn root "HideGroupItemsInTabMenu") true }
+        |> restoreDefaultToolButton
+
+    let effectiveToolButtons settings overridePosition =
+        { settings with position = defaultArg overridePosition settings.position }
+
+    /// Resolve against occupied bands on every layout, including tab moves and removals.
+    let toolButtonEdge settings occupied =
+        if settings.position = "first" then priority |> List.tryFind (fun edge -> Set.contains edge occupied)
+        else parseEdgeName settings.position |> Option.filter (fun edge -> Set.contains edge occupied)
+
+    /// Only a disabled-to-enabled transition resets the dependent preference.
+    let transitionToolButtons previous requested =
+        { requested with hideGroupItems = menuEnabled requested && (if menuEnabled previous then requested.hideGroupItems else true) },
+        (not (closeEnabled previous) && closeEnabled requested)
 
     let normalizeHideMode mode =
         match mode with
@@ -341,6 +381,17 @@ module TabEdgeSettings =
         match o.Properties() |> Seq.tryFind (fun p -> String.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)) with
         | Some(p) -> p.Value <- value
         | None -> o.Add(key, value)
+
+    let writeToolButtons (root: JObject) settings =
+        put root "ToolButtonsPosition" (JValue(settings.position))
+        put root "ToolButtonsGroupMenu" (JValue(settings.groupMenu))
+        put root "ToolButtonsCloseAll" (JValue(settings.closeAll))
+        put root "HideGroupItemsInTabMenu" (JValue(settings.hideGroupItems))
+
+    /// Materialize migration in memory; the normal settings save persists it once.
+    let migrateToolButtons (root: JObject) =
+        if propertyOf root "ToolButtonsPosition" |> Option.isNone then
+            writeToolButtons root (toolButtons root)
 
     /// Check the edges (the dialog keeps at least one checked).
     let writeListed (root: JObject) (edges: Edge list) =
@@ -504,8 +555,6 @@ module TabEdgeSettings =
                 source.text |> Option.iter (fun text -> writeString result edge "tabText" (textName text))
             source.tabShape |> Option.iter (writeString result edge "tabShape")
             source.addTabButton |> Option.iter (writeBool result edge addTabButtonKey)
-            source.closeAllButtonStart |> Option.iter (writeBool result edge closeAllButtonStartKey)
-            source.closeAllButtonEnd |> Option.iter (writeBool result edge closeAllButtonEndKey)
             source.align |> Option.iter (fun align -> writeString result edge "tabAlignment" (alignName align))
             source.direction |> Option.iter (fun direction -> writeString result edge "tabDirection" (directionName direction)))
         if sourceEdge = Edge.Bottom then
@@ -527,8 +576,6 @@ module TabEdgeSettings =
             source.tabPinnedTabWidthIcon |> Option.iter (fun b -> put appearance "tabPinnedTabWidthIcon" (JValue(b)))
             source.tabShape |> Option.iter (fun s -> put appearance "tabShape" (JValue(s)))
             source.addTabButton |> Option.iter (writeBool result Edge.Top addTabButtonKey)
-            source.closeAllButtonStart |> Option.iter (writeBool result Edge.Top closeAllButtonStartKey)
-            source.closeAllButtonEnd |> Option.iter (writeBool result Edge.Top closeAllButtonEndKey)
             source.align |> Option.iter (fun a -> put result "TabPositionByDefault" (JValue(alignName a)))
             source.direction |> Option.iter (fun d ->
                 let mode = if d = Direction.AlwaysInside then TabBehaviorPolicy.verticalAlwaysDown else TabBehaviorPolicy.verticalAuto

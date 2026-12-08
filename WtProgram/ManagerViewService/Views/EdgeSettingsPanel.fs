@@ -73,38 +73,22 @@ module EdgeRows =
         button.Click.Add(fun _ -> onClick ())
         button
 
-    let edgeButtons edge write =
-        let mutable refreshing = false
-        let makeCheck text key =
-            let check = new SettingsCheckBox(Text = text, AutoSize = true, Anchor = AnchorStyles.Left)
-            check.Margin <- Padding(0, 0, SettingsDpi.px 12, 0)
-            check.CheckedChanged.Add(fun _ ->
-                if not refreshing then
-                    write (fun root -> TabEdgeSettings.writeBool root edge key check.Checked))
-            check
-        let add = makeCheck "+" TabEdgeSettings.addTabButtonKey
-        let first = makeCheck "x" TabEdgeSettings.closeAllButtonStartKey
-        let last = makeCheck "x" TabEdgeSettings.closeAllButtonEndKey
+    let addTabButton edge write =
+        // The same control as the other yes/no rows of the dialog (BoolEditor).
+        let check = new SettingsCheckBox(Anchor = AnchorStyles.Left)
+        check.MinimumSize <- check.Size
+        check.Margin <- Padding(0, SettingsField.heightPx / 2, 0, marginPx)
         let refresh () =
-            refreshing <- true
-            try
-                let root = Services.settings.root
-                let close = (TabEdgeSettings.closeAllSettings root).[edge]
-                add.Checked <- TabEdgeSettings.addTabButton root edge
-                first.Checked <- close.atStart
-                last.Checked <- close.atEnd
-            finally refreshing <- false
+            check.Checked <- TabEdgeSettings.addTabButton Services.settings.root edge
         refresh()
-        let rows = rowTable 2
-        for index, key, checks in
-            [ 0, "TabButtonsStart", [first]
-              1, "TabButtonsEnd", [add; last] ] do
-            let host = new FlowLayoutPanel(AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Left,
-                                          Margin = Padding(0, marginPx, 0, marginPx))
-            for check in checks do host.Controls.Add check
-            place rows (caption (Localization.getString key)) 0 index
-            place rows host 1 index
-        (add, first, last), refresh, rows
+        check.CheckedChanged.Add(fun _ ->
+            write (fun root -> TabEdgeSettings.writeBool root edge TabEdgeSettings.addTabButtonKey check.Checked))
+        let row = rowTable 1
+        let label = caption (Localization.getString "AddTabButton")
+        label.Margin <- check.Margin
+        place row label 0 0
+        place row check 1 0
+        check, refresh, row
 
     let pageHeader (check: CheckBox) key onClick =
         let header = rowTable 1
@@ -605,7 +589,7 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
         for combo in [alignCombo; directionCombo] do
             combo.Anchor <- AnchorStyles.Left ||| AnchorStyles.Right
         grid
-    let (addButton, closeStart, closeEnd), refreshAddButton, addButtonRow = EdgeRows.edgeButtons edge write
+    let addButton, refreshAddButton, addButtonRow = EdgeRows.addTabButton edge write
     do
         panel.Controls.Add(placementPanel, 0, 2)
         panel.Controls.Add(addButtonRow, 0, 3)
@@ -738,8 +722,6 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
     member private this.copyToOpposite() =
         let source = { TabEdgeSettings.noValues with
                           addTabButton = Some addButton.Checked
-                          closeAllButtonStart = Some closeStart.Checked
-                          closeAllButtonEnd = Some closeEnd.Checked
                           hideMode = Some(fst (TabEdgeSettings.hideSettings Services.settings.root edge))
                           hideDelay = Some(snd (TabEdgeSettings.hideSettings Services.settings.root edge))
                           tabHeight = Some(int heightInput.Value)
@@ -805,6 +787,52 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
 type TabGroupCommonPanel() =
     let mutable refreshing = false
     let text = Localization.getString
+    let position = EdgeRows.choice (["ToolButtonsNone"; "ToolButtonsFirst"; "ToolButtonsTop"; "ToolButtonsLeft"; "ToolButtonsRight"; "ToolButtonsBottom"] |> List.map text)
+    let check caption =
+        let control = new SettingsCheckBox(Text = caption, Anchor = AnchorStyles.Left)
+        // Match the edge add-button row; an empty caption must not shrink the glyph.
+        control.MinimumSize <- control.Size
+        control.AutoSize <- not (String.IsNullOrEmpty caption)
+        control
+    let tips = new ToolTip()
+    let iconCheck key slot =
+        let control = check ""
+        control.MinimumSize <- Size(24, control.MinimumSize.Height)
+        control.Width <- 24
+        control.Margin <- Padding(0)
+        control.AccessibleName <- text key
+        let icon = new Panel(Size = Size(24, 24), MinimumSize = Size(24, 24),
+                             Margin = Padding(0), BackColor = Color.Transparent, TabStop = false)
+        icon.AccessibleName <- text key
+        icon.Paint.Add(fun e ->
+            let scale = float icon.Height / 24.0
+            let appearance = Services.program.tabAppearanceInfo
+            let colors =
+                match slot with
+                | AddTabButton.CloseAll _ -> appearance.closeAllTabsButtonNormalTabColor, appearance.closeAllTabsButtonNormalBorderColor, appearance.closeAllTabsButtonNormalTextColor
+                | _ -> appearance.addTabButtonNormalTabColor, appearance.addTabButtonNormalBorderColor, appearance.addTabButtonNormalTextColor
+            AddTabButton.drawButton e.Graphics icon.ClientRectangle scale colors slot
+            if not control.Enabled then
+                let surface = if icon.BackColor.A = 255uy then icon.BackColor else icon.Parent.BackColor
+                use veil = new SolidBrush(Color.FromArgb(160, surface))
+                e.Graphics.FillRectangle(veil, icon.ClientRectangle))
+        control.EnabledChanged.Add(fun _ -> icon.Invalidate())
+        icon.ForeColorChanged.Add(fun _ -> icon.Invalidate())
+        icon.SizeChanged.Add(fun _ -> icon.Invalidate())
+        icon.Click.Add(fun _ ->
+            if control.Enabled then
+                control.Focus() |> ignore
+                control.Checked <- not control.Checked)
+        tips.SetToolTip(control, text key)
+        tips.SetToolTip(icon, text key)
+        let row = new FlowLayoutPanel(AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                                      WrapContents = false, Margin = Padding(0), Anchor = AnchorStyles.Left)
+        row.Controls.Add(control)
+        row.Controls.Add(icon)
+        control, row
+    let menu, menuRow = iconCheck "ToolButtonsGroupMenu" AddTabButton.GroupMenu
+    let close, closeRow = iconCheck "ToolButtonsCloseAll" (AddTabButton.CloseAll false)
+    let hide = check ""
     let mode = EdgeRows.choice (["CloseAllButtonConfirm"; "CloseAllButtonImmediate"] |> List.map text)
     let buttonChoices = ResizeArray<unit -> unit>()
     let buttonChoice key captions =
@@ -818,6 +846,10 @@ type TabGroupCommonPanel() =
         combo :> Control
     let table =
         let fields = List2([
+            "ToolButtonsDisplay", position :> Control
+            "ToolButtonsStart", menuRow :> Control
+            "ToolButtonsEnd", closeRow :> Control
+            "HideGroupItemsInTabMenu", hide :> Control
             "CloseAllTabsButtonBehavior", mode :> Control
             "", new Panel() :> Control
             "TabCloseButton", buttonChoice "tabCloseButton" ["TabCloseActiveOnly"; "TabCloseAll"; "TabCloseNone"]
@@ -829,27 +861,57 @@ type TabGroupCommonPanel() =
         grid.Margin <- Padding(0)
         EdgeRows.alignRowCaptions grid
         // Use the same fixed row geometry and centering as Interaction settings.
-        for row in [0; 2; 3] do
+        for row in [0; 1; 2; 3; 4; 6; 7] do
             let label = grid.GetControlFromPosition(0, row)
             label.MinimumSize <- Size(0, UIHelper.settingsRowHeightPx)
-            label.Margin <- Padding(0)
+            label.Margin <- Padding((if row = 1 || row = 2 then 20 else 0), 0, 0, 0)
             let control = grid.GetControlFromPosition(1, row)
-            control.Anchor <- AnchorStyles.Left ||| AnchorStyles.Right
+            control.Anchor <- if row = 1 || row = 2 || row = 3 then AnchorStyles.Left else AnchorStyles.Left ||| AnchorStyles.Right
             control.Dock <- DockStyle.None
             control.Margin <- Padding(0)
             grid.RowStyles.[row].SizeType <- SizeType.Absolute
             grid.RowStyles.[row].Height <- float32 UIHelper.settingsRowHeightPx
-        UIHelper.settingsHalfRowGap grid 1
+        UIHelper.settingsHalfRowGap grid 5
         grid
     let refreshControls () =
         refreshing <- true
         try
             let root = Services.settings.root
+            let settings = TabEdgeSettings.toolButtons root
+            position.SelectedIndex <- TabEdgeSettings.toolButtonPositions |> List.findIndex ((=) settings.position)
+            let checks = [menu; close]
+            let enabled = TabEdgeSettings.toolButtonChecksEnabled (settings.position <> "none") [settings.groupMenu; settings.closeAll]
+            List.iter2 (fun (check: SettingsCheckBox) isEnabled -> check.Enabled <- isEnabled) checks enabled
+            table.GetControlFromPosition(0, 1).Enabled <- menu.Enabled
+            table.GetControlFromPosition(0, 2).Enabled <- close.Enabled
+            menuRow.Invalidate(true)
+            closeRow.Invalidate(true)
+            menu.Checked <- settings.groupMenu
+            close.Checked <- settings.closeAll
+            hide.Enabled <- TabEdgeSettings.menuEnabled settings
+            table.GetControlFromPosition(0, 3).Enabled <- hide.Enabled
+            hide.Checked <- settings.hideGroupItems
+            mode.Enabled <- TabEdgeSettings.closeEnabled settings
+            table.GetControlFromPosition(0, 4).Enabled <- mode.Enabled
             mode.SelectedIndex <- TabEdgeSettings.closeAllModeChoices |> List.findIndex (fun (_, value) -> value = TabEdgeSettings.closeAllConfirmation root)
             for refreshChoice in buttonChoices do refreshChoice()
         finally refreshing <- false
+    let save () =
+        if not refreshing && position.SelectedIndex >= 0 then
+            let root = Services.settings.root
+            let previous = TabEdgeSettings.toolButtons root
+            let requested = { previous with position = TabEdgeSettings.toolButtonPositions.[position.SelectedIndex]
+                                            groupMenu = menu.Checked; closeAll = close.Checked; hideGroupItems = hide.Checked }
+            let settings, resetConfirmation = TabEdgeSettings.transitionToolButtons previous requested
+            TabEdgeSettings.writeToolButtons root settings
+            if resetConfirmation then TabEdgeSettings.writeCloseAllMode root TabEdgeSettings.Confirm
+            Services.settings.root <- root
+            TabEdgeSettings.changed.Trigger(Services.settings.root)
+            refreshControls()
     do
         refreshControls()
+        position.SelectedIndexChanged.Add(fun _ -> save())
+        for check in [menu; close; hide] do check.CheckedChanged.Add(fun _ -> save())
         mode.SelectedIndexChanged.Add(fun _ ->
             if not refreshing && mode.SelectedIndex >= 0 then
                 let root = Services.settings.root
@@ -858,6 +920,7 @@ type TabGroupCommonPanel() =
                 TabEdgeSettings.changed.Trigger(Services.settings.root))
         let subscription = TabEdgeSettings.changed.Publish.Subscribe(fun _ -> refreshControls())
         table.Disposed.Add(fun _ ->
-            subscription.Dispose())
+            subscription.Dispose()
+            tips.Dispose())
     member _.control = table :> Control
     member _.refresh() = refreshControls()

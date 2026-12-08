@@ -798,7 +798,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                         | Some(value) -> value
                         | None -> false
                     with | _ -> false
-                Win32Menu.showAnchored anchor group.hwnd ptScreen menuScale (this.contextMenu(hwnd, menuScale)) darkModeEnabled
+                Win32Menu.showAnchored anchor group.hwnd ptScreen menuScale (this.contextMenu(hwnd, menuScale, false)) darkModeEnabled
                 group.bb.write("contextMenuVisible", false)
             | MouseDown, _ ->
                 capturedHwnd := Some(hwnd)
@@ -913,8 +913,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             TabEdges.edgesOf allowed
             |> List.filter (fun edge -> try TabEdgeSettings.addTabButton root edge with _ -> false)
             |> Set.ofList)
-        let closeAll = try TabEdgeSettings.closeAllPositions root with _ -> Set.singleton (TabEdges.Edge.Top, false)
-        this.ts.setCloseAll(closeAll)
+        this.ts.setToolButtons(TabEdgeSettings.toolButtons root)
 
     // A window for each allowed edge other than the top that has none yet,
     // registered for drops and for files dropped on its tabs.
@@ -1454,8 +1453,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
     member private this.onCloseAllButton() =
         if group.windows.items.count > 0 then
-            match TabEdgeSettings.closeAllMode Services.settings.root with
-            | TabEdgeSettings.Disabled -> ()
+            match TabEdgeSettings.closeAllConfirmation Services.settings.root with
             | TabEdgeSettings.Immediate -> TabStripDecorator.closeAllTabs(group.hwnd)
             | TabEdgeSettings.Confirm ->
                 let targetHwnd = group.topWindow
@@ -3357,7 +3355,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             hereItems @ (if parents.IsEmpty then [] else CmiSeparator :: parents)
         linkGroupItemsWith
 
-    member private  this.contextMenu(hwnd, menuScale: float) =
+    member private  this.contextMenu(hwnd, menuScale: float, groupOnly: bool) =
+        let showGroupItems = not this.ts.groupMenuAvailable || not (TabEdgeSettings.toolButtons Services.settings.root).hideGroupItems
         let checked(isChecked) = if isChecked then List2([MenuFlags.MF_CHECKED]) else List2()
         let grayed(isGrayed) = if isGrayed then List2([MenuFlags.MF_GRAYED]) else List2()
 
@@ -4460,79 +4459,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 flags = if items.IsEmpty then List2([MenuFlags.MF_GRAYED]) else List2()
             })
 
-        List2(
-            [
-            Some(targetTabHeaderItem)
-            Some(CmiSeparator)
-            Some(newLaunchMenu)
-            Some(CmiPopUp({
-                text = Localization.getString("CloseTabMenu")
-                image = None
-                items = List2([
-                    closeTabItem
-                    CmiSeparator
-                    closeLeftTabsItem
-                    closeRightTabsItem
-                    CmiSeparator
-                    closeOtherTabsItem
-                    if showEdgeActions then closeEdgeTabsItem
-                    closeAllTabsItem
-                ])
-                flags = List2()
-            }))
-            Some(CmiSeparator)
-            ]
-            // The group-wide entries follow: moving the window, then linking.
-            @ (if positionMoveMenuItems.IsEmpty then []
-               else (positionMoveMenuItems |> List.map Some) @ [ Some CmiSeparator ])
-            @ [
-            Some(moveTabGroupToGroupMenu)
-            Some(linkTabsFromGroupMenu)
-            Some(CmiSeparator)
-            // Tab Detach and Split submenu containing both detach and link menus
-            (
-                let items = linkGroupItems (fun info -> List.contains hwnd info.tabHwnds) (fun decorator ->
-                    let targets = this.actionTargetsInVisualOrder(hwnd)
-                    this.linkFromMenu(decorator.group, targets,
-                        fun () -> targets |> List.iter (fun h -> this.moveTabToGroup(h, decorator.group))))
-                let moveTabMenu =
-                    if items.IsEmpty then None else
-                    Some(CmiPopUp({
-                        text = Localization.getString("DetachAndDockingTabToGroup")
-                        image = None
-                        items = List2(items)
-                        flags = if group.zorder.value.length <= 1 then List2([MenuFlags.MF_GRAYED]) else List2()
-                    }))
-
-                // Wrap detach menus in parent submenu (the detach-position part
-                // expands to one item per display on multi-monitor setups)
-                // Inside a submenu the link entry is set apart from the
-                // position entries above it.
-                let subMenuItems =
-                    (detachTabPositionItems |> List.map Some)
-                    @ (if moveTabMenu.IsSome && not detachTabPositionItems.IsEmpty then [ Some CmiSeparator ] else [])
-                    @ [ moveTabMenu ]
-                    |> List.choose id
-
-                if subMenuItems.IsEmpty then None
-                else
-                    // "Detach this tab : <name>", or "Detach <n> selected tabs"
-                    // when a multi-select is active
-                    let detachParentTargets = this.actionTargets(hwnd)
-                    let detachParentText =
-                        if detachParentTargets.Length > 1 then
-                            this.formatSelectedTabs(hwnd, detachParentTargets, "TabDetachSelectedFormat")
-                        else
-                            TabNameHelper.format (Localization.getString("TabDetachThisFormat")) (TabNameHelper.truncate (this.ts.tabInfo(Tab(hwnd)).text))
-                    Some(CmiPopUp({
-                        text = detachParentText
-                        image = None
-                        items = List2(subMenuItems)
-                        flags = List2()
-                    }))
-            )
-            Some(CmiSeparator)
-            Some(CmiPopUp({
+        let groupBehaviorMenu =
+            CmiPopUp({
                 // Both of these are about how the window behaves rather than
                 // how the tabs look, which is what separates them from the
                 // rest of the menu. Each one starts from the dialog's value
@@ -4562,16 +4490,98 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     })
                 ])
                 flags = List2()
-            }))
-            Some(tabPositionSubMenu)
-            if TabEdges.isSingleEdge this.ts.allowedEdges then None else Some(tabDirectionSubMenu)
-            Some(tabPinSubMenu)
-            Some(tabColorSubMenu)
-            Some(tabNameSubMenu)
-            Some(CmiSeparator)
-            Some(systemSubMenu)
-            Some(managerItem)
-        ]).choose(id)
+            })
+
+        if groupOnly then
+            let header = CmiRegular({ text = String.Format(Localization.getString("GroupMenuHeader"), this.ts.visualOrder.count);
+                                     image = None; flags = List2([MenuFlags.MF_GRAYED]); click = fun() -> () })
+            List2([header; CmiSeparator] @
+                  (if positionMoveMenuItems.IsEmpty then [] else positionMoveMenuItems @ [CmiSeparator]) @
+                  [moveTabGroupToGroupMenu; linkTabsFromGroupMenu; CmiSeparator; groupBehaviorMenu
+                   CmiSeparator; managerItem])
+        else
+            List2(
+                [
+                Some(targetTabHeaderItem)
+                Some(CmiSeparator)
+                Some(newLaunchMenu)
+                Some(CmiPopUp({
+                    text = Localization.getString("CloseTabMenu")
+                    image = None
+                    items = List2([
+                        closeTabItem
+                        CmiSeparator
+                        closeLeftTabsItem
+                        closeRightTabsItem
+                        CmiSeparator
+                        closeOtherTabsItem
+                        if showEdgeActions then closeEdgeTabsItem
+                        closeAllTabsItem
+                    ])
+                    flags = List2()
+                }))
+                Some(CmiSeparator)
+                ]
+                // The group-wide entries follow: moving the window, then linking.
+                @ (if not showGroupItems || positionMoveMenuItems.IsEmpty then []
+                   else (positionMoveMenuItems |> List.map Some) @ [ Some CmiSeparator ])
+                @ [
+                (if showGroupItems then Some(moveTabGroupToGroupMenu) else None)
+                (if showGroupItems then Some(linkTabsFromGroupMenu) else None)
+                (if showGroupItems then Some(CmiSeparator) else None)
+                // Tab Detach and Split submenu containing both detach and link menus
+                (
+                    let items = linkGroupItems (fun info -> List.contains hwnd info.tabHwnds) (fun decorator ->
+                        let targets = this.actionTargetsInVisualOrder(hwnd)
+                        this.linkFromMenu(decorator.group, targets,
+                            fun () -> targets |> List.iter (fun h -> this.moveTabToGroup(h, decorator.group))))
+                    let moveTabMenu =
+                        if items.IsEmpty then None else
+                        Some(CmiPopUp({
+                            text = Localization.getString("DetachAndDockingTabToGroup")
+                            image = None
+                            items = List2(items)
+                            flags = if group.zorder.value.length <= 1 then List2([MenuFlags.MF_GRAYED]) else List2()
+                        }))
+
+                    // Wrap detach menus in parent submenu (the detach-position part
+                    // expands to one item per display on multi-monitor setups)
+                    // Inside a submenu the link entry is set apart from the
+                    // position entries above it.
+                    let subMenuItems =
+                        (detachTabPositionItems |> List.map Some)
+                        @ (if moveTabMenu.IsSome && not detachTabPositionItems.IsEmpty then [ Some CmiSeparator ] else [])
+                        @ [ moveTabMenu ]
+                        |> List.choose id
+
+                    if subMenuItems.IsEmpty then None
+                    else
+                        // "Detach this tab : <name>", or "Detach <n> selected tabs"
+                        // when a multi-select is active
+                        let detachParentTargets = this.actionTargets(hwnd)
+                        let detachParentText =
+                            if detachParentTargets.Length > 1 then
+                                this.formatSelectedTabs(hwnd, detachParentTargets, "TabDetachSelectedFormat")
+                            else
+                                TabNameHelper.format (Localization.getString("TabDetachThisFormat")) (TabNameHelper.truncate (this.ts.tabInfo(Tab(hwnd)).text))
+                        Some(CmiPopUp({
+                            text = detachParentText
+                            image = None
+                            items = List2(subMenuItems)
+                            flags = List2()
+                        }))
+                )
+                Some(CmiSeparator)
+                (if showGroupItems then Some(groupBehaviorMenu) else None)
+                Some(tabPositionSubMenu)
+                if TabEdges.isSingleEdge this.ts.allowedEdges then None else Some(tabDirectionSubMenu)
+                Some(tabPinSubMenu)
+                Some(tabColorSubMenu)
+                Some(tabNameSubMenu)
+                Some(CmiSeparator)
+                Some(systemSubMenu)
+                Some(managerItem)
+            ]).choose(id)
 
     member private this.initAutoHide() =
         let callbackRef = ref None
@@ -5344,6 +5354,16 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         | _ -> ()
 
     interface ITabStripMonitor with
+        member x.groupMenuClick(point) =
+            if not (DialogState.isBusy()) then
+                if not this.ts.visualOrder.isEmpty then
+                    let anchor = this.menuAnchor(fun () -> this.ts.menuButtonRect point)
+                    let scale = this.menuScale(anchor, point)
+                    let darkMode = Services.settings.root.getBool("EnableDarkMode").def(false)
+                    group.bb.write("contextMenuVisible", true)
+                    try Win32Menu.showAnchored anchor group.hwnd point scale (this.contextMenu(group.topWindow, scale, true)) darkMode
+                    finally group.bb.write("contextMenuVisible", false)
+
         // Only the close-all button follows the configured confirmation mode.
         member x.closeAllClick(button, point) =
             if not (DialogState.isBusy()) then
