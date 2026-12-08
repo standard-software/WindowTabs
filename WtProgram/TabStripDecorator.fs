@@ -5355,22 +5355,20 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
     interface ITabStripMonitor with
         member x.groupMenuClick(point) =
-            if not (DialogState.isBusy()) then
-                if not this.ts.visualOrder.isEmpty then
-                    let anchor = this.menuAnchor(fun () -> this.ts.menuButtonRect point)
-                    let scale = this.menuScale(anchor, point)
-                    let darkMode = Services.settings.root.getBool("EnableDarkMode").def(false)
-                    group.bb.write("contextMenuVisible", true)
-                    try Win32Menu.showAnchored anchor group.hwnd point scale (this.contextMenu(group.topWindow, scale, true)) darkMode
-                    finally group.bb.write("contextMenuVisible", false)
+            if not this.ts.visualOrder.isEmpty then
+                let anchor = this.menuAnchor(fun () -> this.ts.menuButtonRect point)
+                let scale = this.menuScale(anchor, point)
+                let darkMode = Services.settings.root.getBool("EnableDarkMode").def(false)
+                group.bb.write("contextMenuVisible", true)
+                try Win32Menu.showAnchored anchor group.hwnd point scale (this.contextMenu(group.topWindow, scale, true)) darkMode
+                finally group.bb.write("contextMenuVisible", false)
 
         // Only the close-all button follows the configured confirmation mode.
         member x.closeAllClick(button, point) =
-            if not (DialogState.isBusy()) then
-                match button with
-                | MouseLeft -> this.onCloseAllButton()
-                | MouseRight -> this.showCloseAllMenu(point)
-                | _ -> ()
+            match button with
+            | MouseLeft -> this.onCloseAllButton()
+            | MouseRight -> this.showCloseAllMenu(point)
+            | _ -> ()
         member x.addTabTooltip() = this.addTabTooltip()
         member x.addTabClick(button, edge, align, point) = this.addTabClick(button, edge, align, point)
         member x.tabClick((btn, tab, part, action, pt)) =
