@@ -2,6 +2,12 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.08_next4
+
+- Fixed: switching tabs sometimes went back to the previous tab at once
+  - Seen when several windows of one app are in the same tab group
+  - Applies to clicks, hover, the mouse wheel and hotkeys
+
 ## version ss_2026.12.08_next3
 
 - The tab menu and the button menus open at the corner of the tab or button
