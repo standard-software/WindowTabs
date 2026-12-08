@@ -225,3 +225,107 @@ module VirtualDesktopIntegrity =
             when before = now && List.sort strayedBefore = List.sort strayedNow ->
             Some(now, strayedNow)
         | _ -> None
+
+#if DEBUG
+// Shared correlation only; native reads never activate or reposition a window.
+module TabRevertTrace =
+    // Set WINDOWTABS_DEBUG_TAB_ACTIVATION_TRACE before starting the Debug process.
+    // Unset, empty, invalid, or 0: only retry-fire and retry-result are recorded.
+    // 1: slim click diagnostics; 2: all original verbose diagnostics, including idle work.
+    // The level is read once at startup; Release builds contain none of this module.
+    let level =
+        match Int32.TryParse(Environment.GetEnvironmentVariable("WINDOWTABS_DEBUG_TAB_ACTIVATION_TRACE")) with
+        | true, value when value = 1 || value = 2 -> value
+        | _ -> 0
+    let initialize () =
+        if level > 0 then
+            VirtualDesktopTrace.handover (fun () -> sprintf "[tab-revert] level=%d" level)
+    let private gate = obj()
+    let private clock = Diagnostics.Stopwatch.StartNew()
+    let mutable private serial = 0L
+    let mutable private latest = (0L, (null: obj), IntPtr.Zero, IntPtr.Zero, -2001L)
+    let private snapshot () = lock gate (fun () -> latest)
+    let active () =
+        if level <> 2 then false
+        else
+            let req, _, _, _, at = snapshot ()
+            req <> 0L && clock.ElapsedMilliseconds - at < 2000L
+    let private output req text =
+        VirtualDesktopTrace.handover (fun () -> sprintf "[tab-revert] req=%d %s" req text)
+    let recordAlways phase (hwnd: IntPtr) detail =
+        if level = 2 then
+            try
+                let req, _, _, _, at = snapshot ()
+                let req = if clock.ElapsedMilliseconds - at < 2000L then req else 0L
+                let fg = WinUserApi.GetForegroundWindow()
+                let above = WinUserApi.GetWindow(hwnd, 3)
+                output req (sprintf "%s target=%X fg=%X above=%X %s" phase (hwnd.ToInt64()) (fg.ToInt64()) (above.ToInt64()) (detail ()))
+            with _ -> ()
+    let record phase hwnd detail =
+        if active () then recordAlways phase hwnd detail
+    let recordGroup (group: obj) phase (hwnd: IntPtr) detail =
+        if level = 2 && phase = "setZorder" then recordAlways phase hwnd detail
+        elif level > 0 || phase = "retry-fire" || phase = "retry-result" then
+            try
+                let req, owner, _, _, at = snapshot ()
+                if level = 0 || (req <> 0L && (level = 2 || obj.ReferenceEquals(owner, group)) && clock.ElapsedMilliseconds - at < 2000L) then
+                    let fg = WinUserApi.GetForegroundWindow()
+                    output req (sprintf "%s target=%X fg=%X %s" phase (hwnd.ToInt64()) (fg.ToInt64()) (detail ()))
+            with _ -> ()
+    let activation phase (hwnd: IntPtr) detail =
+        if level > 0 then
+            try
+                let req, _, target, previous, at = snapshot ()
+                if req <> 0L && (level = 2 || hwnd = target) && clock.ElapsedMilliseconds - at < 2000L then
+                    let fg = WinUserApi.GetForegroundWindow()
+                    // -1: previous is above target, 1: target is above previous, 0: unknown/equal.
+                    let above a b =
+                        let mutable cursor = b
+                        let mutable found = false
+                        let mutable remaining = 4096
+                        while cursor <> IntPtr.Zero && not found && remaining > 0 do
+                            cursor <- WinUserApi.GetWindow(cursor, 3)
+                            found <- cursor <> IntPtr.Zero && cursor = a
+                            remaining <- remaining - 1
+                        found
+                    let order = if hwnd = previous then 0 elif above hwnd previous then 1 elif above previous hwnd then -1 else 0
+                    let sameThread = fg <> IntPtr.Zero && Win32Helper.GetWindowThreadId(hwnd) = Win32Helper.GetWindowThreadId(fg)
+                    output req (sprintf "%s target=%X previous=%X fg=%X z=%d sameThread=%d %s"
+                        phase (hwnd.ToInt64()) (previous.ToInt64()) (fg.ToInt64()) order (if sameThread then 1 else 0) (detail ()))
+            with _ -> ()
+    let beginClick (group: obj) (hwnd: IntPtr) (previous: IntPtr) force drag userInitiated =
+        try
+            let at = if level > 0 then clock.ElapsedMilliseconds else 0L
+            let req = lock gate (fun () ->
+                serial <- serial + 1L
+                latest <- (serial, group, hwnd, previous, at)
+                serial)
+            if level > 0 then
+                let fg = WinUserApi.GetForegroundWindow()
+                output req (sprintf "click target=%X previous=%X force=%d drag=%d userInitiated=%d fg=%X"
+                    (hwnd.ToInt64()) (previous.ToInt64()) (if force then 1 else 0) (if drag then 1 else 0)
+                    (if userInitiated then 1 else 0) (fg.ToInt64()))
+                let sampleGate = obj()
+                let mutable last = fg
+                let mutable timer: Threading.Timer = null
+                let sample _ =
+                    lock sampleGate (fun () ->
+                        try
+                            let elapsed = clock.ElapsedMilliseconds - at
+                            if elapsed < 400L then
+                                let current = WinUserApi.GetForegroundWindow()
+                                if current <> last then
+                                    output req (sprintf "fg-change from=%X to=%X sinceClickMs=%d" (last.ToInt64()) (current.ToInt64()) elapsed)
+                                    last <- current
+                        with _ -> ()
+                        // One-shot rearming avoids overlapping callbacks and ends at the deadline.
+                        let remaining = 400L - (clock.ElapsedMilliseconds - at)
+                        if remaining <= 0L then timer.Dispose()
+                        else timer.Change(int (min 15L remaining), Threading.Timeout.Infinite) |> ignore)
+                // Background sampling avoids UI message-pump stalls; no application state is written.
+                timer <- new Threading.Timer(Threading.TimerCallback(sample), null, Threading.Timeout.Infinite, Threading.Timeout.Infinite)
+                let remaining = 400L - (clock.ElapsedMilliseconds - at)
+                if remaining <= 0L then timer.Dispose()
+                else timer.Change(int (min 15L remaining), Threading.Timeout.Infinite) |> ignore
+        with _ -> ()
+#endif

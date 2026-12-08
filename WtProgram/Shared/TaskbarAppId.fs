@@ -1618,6 +1618,9 @@ module TaskbarAppId =
                         // A failure belongs to this request, never the rest of the queue.
                         try
                             if not token.IsCancellationRequested then
+#if DEBUG
+                                if TabRevertTrace.level = 2 then TabRevertTrace.record "taskbar-order-worker" (members |> List.tryHead |> Option.defaultValue IntPtr.Zero) (fun () -> "")
+#endif
                                 let step = match continuation with Some step -> Some step | None -> prepareActiveOrder token members
                                 match step with
                                 | Some step ->

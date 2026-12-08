@@ -2388,10 +2388,16 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             | Some(x,y,w,h) ->
                 // Consume all old release evidence before any native write.
                 snapRoomReleased <- Map.empty
+#if DEBUG
+                if TabRevertTrace.level = 2 then TabRevertTrace.record "external-snap-room-write" window.hwnd (fun () -> "")
+#endif
                 let wanted : Rect = this.writeGroupSnap(window, Rect(Pt(x,y), Sz(w,h)))
                 if group.hasWindowMargin(window.hwnd) then
                     group.recordMarginApplied(window.hwnd, wanted.width, wanted.height)
                 let arrangedAfterMove = Win32Helper.WindowArrangedState(window.hwnd)
+#if DEBUG
+                if TabRevertTrace.level = 2 then TabRevertTrace.record "ReleaseWindowArrangement" window.hwnd (fun () -> "")
+#endif
                 let didRelease = Win32Helper.ReleaseWindowArrangement(window.hwnd)
                 let arrangedAfter = Win32Helper.WindowArrangedState(window.hwnd)
                 // A move can itself release arrangement. Otherwise require the
@@ -5352,7 +5358,11 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             let ptScreen = this.ts.screenPointOf(tab, pt)
             match action with
             | MouseDown ->
+#if DEBUG
+                group.cancelTabActivationRetry("mouse-down")
+#else
                 group.cancelTabActivationRetry()
+#endif
                 group.flashTab(tab, false)
                 match btn with
                 | MouseRight ->
@@ -5574,7 +5584,11 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             let dispatch = if ownDragBlock.IsSome then this.invokeSync else this.invokeAsync
             dispatch <| fun() ->
                 let beginDrag() =
+#if DEBUG
+                    group.cancelTabActivationRetry("drag-start")
+#else
                     group.cancelTabActivationRetry()
+#endif
                     this.ts.tooltipDragging <- true
                     isDraggingCell.value <- true
                     group.repairStripZorder("drag-begin")

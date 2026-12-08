@@ -4547,6 +4547,7 @@ type Program() as this =
         // Pay settings construction cost during startup, before the watchdog
         // is armed. Preloading never shows a window or acquires the dialog gate.
 #if DEBUG
+        TabRevertTrace.initialize()
         // Test hook: imitate a slow start (a loaded machine) by holding the
         // startup here, after the periodic save timer has started and before
         // the message loop runs the startup restore.

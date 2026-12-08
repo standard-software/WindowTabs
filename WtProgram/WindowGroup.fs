@@ -888,18 +888,48 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     // All activation paths share the newcomer rule; only explicit tab choices
     // override a hold for a member that was already present when it started.
     member private this.cancelRestoreFront(hwnd, userInitiated) =
+#if DEBUG
+        if TabRevertTrace.level = 2 then TabRevertTrace.record "restore-hold-cancel-entry" hwnd (fun () -> sprintf "held=%X userInitiated=%d" (restoreFrontHwnd.ToInt64()) (if userInitiated then 1 else 0))
+#endif
         let cancel = RestoreFrontPolicy.shouldCancel (restoreFrontHwnd <> IntPtr.Zero)
                          userInitiated (this.windows.contains(hwnd)) (restoreFrontMembers.Contains(hwnd)) (hwnd = restoreFrontHwnd)
         if cancel then
             restoreFrontHwnd <- IntPtr.Zero
+#if DEBUG
+        if TabRevertTrace.level = 2 then TabRevertTrace.record "restore-hold-cancel-result" hwnd (fun () -> sprintf "cancelled=%d" (if cancel then 1 else 0))
+#endif
         cancel
 
+#if DEBUG
+    member this.cancelTabActivationRetry(reason: string) =
+#else
     member this.cancelTabActivationRetry() =
+#endif
         TabActivationRequests.advance()
+#if DEBUG
+        this.clearTabActivationRetry(reason)
+#else
         this.clearTabActivationRetry()
+#endif
 
+#if DEBUG
+    member private this.clearTabActivationRetry(reason: string) =
+#else
     member private this.clearTabActivationRetry() =
+#endif
+#if DEBUG
+        if TabRevertTrace.level > 0 then
+            let old = lock retryGate (fun () ->
+                let old = tabActivationRetry
+                tabActivationRetry <- None
+                old)
+            old |> Option.iter (fun (target, _, _, _, _, _) ->
+                TabRevertTrace.recordGroup this "retry-cancel" target (fun () -> "reason=" + reason))
+        else
+            lock retryGate (fun () -> tabActivationRetry <- None)
+#else
         lock retryGate (fun () -> tabActivationRetry <- None)
+#endif
 
     // Called before asynchronous delivery, so a brief target activation is retained.
     member private this.observeTabActivationForeground(hwnd: IntPtr) =
@@ -922,7 +952,11 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 elif not (this.windows.contains(target) && this.windows.contains(previous)) then "membership"
                 elif current <> IntPtr.Zero && current <> previous then "other-foreground"
                 else ""
+#if DEBUG
+            if reason <> "" then this.clearTabActivationRetry(reason)
+#else
             if reason <> "" then this.clearTabActivationRetry()
+#endif
             elif tabActivationRetryReady && current = previous then
                 // Consume before native calls, which can pump messages. No retry is queued.
                 let fire = lock retryGate (fun () ->
@@ -937,22 +971,39 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                     tabActivationRetrySkippedSaveZorder <- false
                     tabActivationRetryRunning <- true
                     try
+#if DEBUG
+                        TabRevertTrace.recordGroup this "retry-fire" target (fun () -> sprintf "previous=%X" (previous.ToInt64()))
+#endif
                         let window = this.os.windowFromHwnd(target)
                         window.setForegroundOrRestore(force)
                         if request = TabActivationRequests.current() then window.bringToTop()
+#if DEBUG
+                        TabRevertTrace.recordGroup this "retry-result" target (fun () -> "")
+#endif
                     finally
                         tabActivationRetryRunning <- false
                         if not isDestroyed.value && tabActivationRetrySkippedSaveZorder then
                             tabActivationRetrySkippedSaveZorder <- false
+#if DEBUG
+                            this.saveZorder("retry-complete")
+#else
                             this.saveZorder()
+#endif
         | None -> ()
 
     // File drag-over uses the same decision before its native activation.
     member this.prepareUserTabActivation(hwnd) =
+#if DEBUG
+        this.cancelTabActivationRetry("user-activation")
+#else
         this.cancelTabActivationRetry()
+#endif
         this.cancelRestoreFront(hwnd, true) |> ignore
 
     member private this.armRestoreFront(hwnd) =
+#if DEBUG
+        if TabRevertTrace.level = 2 then TabRevertTrace.record "restore-hold-arm" hwnd (fun () -> "")
+#endif
         let now = DateTime.Now
         // Repeated placement passes must not adopt newcomers into an active hold.
         if restoreFrontHwnd <> hwnd || now >= restoreFrontUntil then
@@ -966,7 +1017,11 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     // unless focus has already moved outside the group.
     member private this.bringRestoredToFront(hwnd) =
         let frontOrder = List2([hwnd]).appendList(zorderCell.value.where((<>) hwnd))
+#if DEBUG
+        this.setZorder(frontOrder, "restore-front")
+#else
         this.setZorder(frontOrder)
+#endif
         this.os.setZorder(frontOrder)
         // Arm the reassert window: siblings un-minimize asynchronously over
         // the next ~1s and each surfaces over this window. reassertRestoreFront
@@ -981,6 +1036,9 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     // while focus is outside the group. Stops when a member that joined during
     // the hold takes the foreground, the user chooses a tab, or the deadline passes.
     member private this.reassertRestoreFront() =
+#if DEBUG
+        if TabRevertTrace.level = 2 then TabRevertTrace.record "restore-hold-reassert" restoreFrontHwnd (fun () -> "")
+#endif
         let hwnd = restoreFrontHwnd
         if hwnd <> IntPtr.Zero && DateTime.Now < restoreFrontUntil then
             try
@@ -1004,6 +1062,9 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     member private this.makeTopWindowForeground() =
         match zorderCell.value.where(isMinimized >> not).tryHead with
         | Some(top) -> 
+#if DEBUG
+            if TabRevertTrace.level = 2 then TabRevertTrace.record "makeTopWindowForeground" top (fun () -> "")
+#endif
             let window = this.os.windowFromHwnd(top)
             window.setForeground(false)
         | None -> ()
@@ -1123,12 +1184,19 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         VirtualDesktopGroups.stripFrontOrder eligible (Set.ofList dimmed)
             (preview |> Option.map (fun p -> p.target)) order
 
+#if DEBUG
+    member private this.setZorder(newZorder:List2<_>, reason: string) =
+#else
     member private this.setZorder(newZorder:List2<_>) =
+#endif
         let _, order = this.stripFrontDecision(newZorder.list)
         let newZorder = List2(order)
         if zorderCell.value.list <> newZorder.list then
 #if DEBUG
             if zorderCell.value.tryHead <> newZorder.tryHead then
+                if TabRevertTrace.level > 0 then
+                    TabRevertTrace.recordGroup this "setZorder" (newZorder.tryHead |> Option.defaultValue IntPtr.Zero)
+                        (fun () -> sprintf "reason=%s previous=%X" reason ((zorderCell.value.tryHead |> Option.defaultValue IntPtr.Zero).ToInt64()))
                 DragTrace.log (fun () ->
                     sprintf "[dockDrag] selection reason=group-setZorder group=%X before=%X after=%X"
                         ((this.hwnd: IntPtr).ToInt64())
@@ -1195,15 +1263,27 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                     | _ -> this.cancelTaskbarOrder()
                 else this.cancelTaskbarOrder())))
 
+#if DEBUG
+    member private this.saveZorder(reason: string) =
+#else
     member private this.saveZorder() =
+#endif
         if tabActivationRetryRunning then
             tabActivationRetrySkippedSaveZorder <- true
         else
+#if DEBUG
+            this.setZorder(this.inZorder(this.windows.items), reason)
+#else
             this.setZorder(this.inZorder(this.windows.items))
+#endif
 
     member private this.setWindows(newWindows: Set2<IntPtr>) =
         if this.windows.items.list <> newWindows.items.list then
+#if DEBUG
+            this.clearTabActivationRetry("membership")
+#else
             this.clearTabActivationRetry()
+#endif
         if newWindows.items.any(fun h -> not (this.windows.contains h) && not (isMinimized h)) then
             stripGroupMinimized <- false
         // Publish membership without cross-thread service calls in the input
@@ -1219,7 +1299,11 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         if register then newWindows.items.iter (CaptionDragTargets.add captionDragOwner)
         let membershipChanged = taskbarOrderEnabled && this.windows.items.list <> newWindows.items.list
         windowsCell.set(newWindows)
+#if DEBUG
+        this.saveZorder("setWindows")
+#else
         this.saveZorder()
+#endif
         if taskbarOrderEnabled && membershipChanged then
             taskbarOrderCompleted <- None
             let front =
@@ -1233,12 +1317,19 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     member private this.isEmpty : bool = this.windows.items.isEmpty
 
     member private this.bringToTop hwnd =
+#if DEBUG
+        this.setZorder(zorderCell.value.moveToEnd((=)hwnd), "bring-to-top")
+#else
         this.setZorder(zorderCell.value.moveToEnd((=)hwnd))
+#endif
 
     // All drag-owned Z-order changes include bands and bodies in one batch.
     // Native completion is synchronous, as in OS.setZorder; no async tail can
     // surface a body after its bands were positioned.
     member private this.applyDragStack(reason: string, bodies: IntPtr list, after: IntPtr) =
+#if DEBUG
+        if TabRevertTrace.level = 2 then TabRevertTrace.record "applyDragStack" (bodies |> List.tryHead |> Option.defaultValue IntPtr.Zero) (fun () -> sprintf "reason=%s" reason)
+#endif
         let bodies = bodies |> List.distinct |> List.filter (fun h ->
             this.windows.contains h && this.os.windowFromHwnd(h).isWindow)
         if not (List.isEmpty bodies) then
@@ -1397,6 +1488,9 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 #endif
 
     member this.repairStripZorder(reason: string) =
+#if DEBUG
+        if TabRevertTrace.level = 2 then TabRevertTrace.recordAlways "repair-entry" (zorderCell.value.tryHead |> Option.defaultValue IntPtr.Zero) (fun () -> sprintf "reason=%s" reason)
+#endif
         // Hidden or destroyed strips have no pending placement to repair.
         // Reentrant calls must not cancel the outer call's retry reservation.
         if not stripRepairing && ((!_ts).IsNone || isDestroyed.value || not this.ts.visible) then
@@ -1424,6 +1518,9 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 let preferred = stripPreview |> Option.map (fun p -> p.target)
                 let front = VirtualDesktopGroups.stripRepairFront this.stripSwitchActive preferred candidates
 #if DEBUG
+                if TabRevertTrace.level = 2 then
+                    TabRevertTrace.recordAlways "repair-candidate" (front |> Option.defaultValue IntPtr.Zero)
+                        (fun () -> sprintf "reason=%s selected=%X" reason ((zorderCell.value.tryHead |> Option.defaultValue IntPtr.Zero).ToInt64()))
                 let beforeStack = (this.ts.hwnd :: this.ts.edgeHwnds) |> List.map (fun h ->
                     h, front |> Option.exists (TopEdgeGuardPlacement.isAbove h)) |> Map.ofList
 #endif
@@ -1492,6 +1589,29 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                             let ordered() =
                                 (strip.hwnd :: guards @ [front]) |> List.pairwise
                                 |> List.forall (fun (a, b) -> normal a && normal b && this.os.windowFromHwnd(b).prevZorder.hwnd = a)
+#if DEBUG
+                            let traceSwap phase action =
+                                if TabRevertTrace.level <> 2 then action
+                                else fun () ->
+                                    TabRevertTrace.record (phase + "-before") front (fun () -> "")
+                                    let result = action ()
+                                    TabRevertTrace.record (phase + "-after") front (fun () -> sprintf "result=%d" (if result then 1 else 0))
+                                    result
+                            let result = VirtualDesktopGroups.swapStripFront
+                                             (traceSwap "swap-stage" (fun () ->
+                                                 normal strip.hwnd && normal front && List.forall normal guards &&
+                                                 boundarySafe boundary && strip.tryInsertAfter(front)))
+                                             (traceSwap "swap-verify" (fun () ->
+                                                 let currentBoundary, currentGuards = guardsAbove front 16 []
+                                                 strip.prevZorder.hwnd = front && normal strip.hwnd && normal front &&
+                                                 currentBoundary = boundary && currentGuards = guards &&
+                                                 boundarySafe currentBoundary && List.forall normal guards))
+                                             (traceSwap "swap-lower" (fun () ->
+                                                 // Only proceed after observing the strip immediately below the frame.
+                                                 VirtualDesktopGroups.lowerStripFront strip.hwnd front guards
+                                                     (fun h anchor -> this.os.windowFromHwnd(h).tryInsertAfter(anchor))))
+                                             (traceSwap "swap-ordered" ordered)
+#else
                             let result = VirtualDesktopGroups.swapStripFront
                                              (fun () ->
                                                  normal strip.hwnd && normal front && List.forall normal guards &&
@@ -1506,6 +1626,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                                                  VirtualDesktopGroups.lowerStripFront strip.hwnd front guards
                                                      (fun h anchor -> this.os.windowFromHwnd(h).tryInsertAfter(anchor)))
                                              ordered
+#endif
                             if result.staged && result.stageVerified && result.lowered = Some true && result.ordered then
                                 stripSwapRetry.Succeeded()
 #if DEBUG
@@ -1534,8 +1655,12 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                     try this.ts.followTopStrip(front) with _ -> ()
 #if DEBUG
                     let stack = (this.ts.hwnd :: this.ts.edgeHwnds) |> List.map (fun h -> h, TopEdgeGuardPlacement.isAbove h front)
-                    if dockStackTrace <> Some(front, stack) then
+                    if TabRevertTrace.active () || dockStackTrace <> Some(front, stack) then
                         dockStackTrace <- Some(front, stack)
+                        if TabRevertTrace.level = 2 then
+                            for stripHwnd, above in stack do
+                                TabRevertTrace.record "repair-stack" front
+                                    (fun () -> sprintf "reason=%s strip=%X stripAboveTarget=%d" reason (stripHwnd.ToInt64()) (if above then 1 else 0))
                         DragTrace.log (fun () ->
                             sprintf "[dockDrag] stack reason=%s group=%X front=%X aboveFront=%A"
                                 reason ((this.hwnd: IntPtr).ToInt64()) (front.ToInt64()) stack)
@@ -1546,7 +1671,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                     let stack = (this.ts.hwnd :: this.ts.edgeHwnds) |> List.map (fun h ->
                         h, this.ts.edgeOfHwnd h, TopEdgeGuardPlacement.isAbove h target)
                     let state = box (target, beforeStack, stack)
-                    if not (state.Equals(stripSwitchTrace)) then
+                    if TabRevertTrace.active () || not (state.Equals(stripSwitchTrace)) then
                         stripSwitchTrace <- state
                         for h, edge, above in stack do
                             VirtualDesktopTrace.handover (fun () ->
@@ -1587,7 +1712,11 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             match stripPreview with
             | Some p -> p.dimmed |> List.filter this.windows.contains
             | None -> VirtualDesktopGroups.dimmed state.stripShared shown presence zorderCell.value.list
+#if DEBUG
+        this.setZorder(zorderCell.value, "refresh-strip-state")
+#else
         this.setZorder(zorderCell.value)
+#endif
         this.ts.setDimmedTabs(away |> List.map Tab)
 
     member private this.applyStripPrediction(request: VirtualDesktopGroups.Live.PredictionRequest) =
@@ -1761,7 +1890,11 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         use trace = Bemo.Win32.GroupCallTrace.Operation("group.refreshStrip")
 #endif
         let ended = this.finishStripPreview()
+#if DEBUG
+        this.saveZorder(if TabRevertTrace.level > 0 then "refreshStripStateNow:" + reason else "")
+#else
         this.saveZorder()
+#endif
         this.updateDimmedTabs(desktopShown)
         this.updateIsVisible()
         if ended then this.ts.foreground <- this.foregroundTab
@@ -2649,6 +2782,9 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                         // queueChildPlacement, publish/flush the live top state
                         // before touching any follower.
                         invoker.asyncInvoke <| fun () ->
+#if DEBUG
+                            if TabRevertTrace.level = 2 then TabRevertTrace.record "follower-fallback" hwnd (fun () -> sprintf "revision=%d" revision)
+#endif
                             if isDestroyed.value.not && desktopShown && inMoveSize.value.not && this.windows.contains(hwnd) &&
                                not (this.isTop hwnd) && hwnd <> this.os.foreground.hwnd &&
                                followerPlacements.IsCurrent(hwnd, revision) then
@@ -2823,7 +2959,11 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         | ShellEvent.HSHELL_WINDOWACTIVATED 
         | ShellEvent.HSHELL_RUDEAPPACTIVATED ->
             if this.windows.contains(hwnd) then
+#if DEBUG
+                this.saveZorder("shellEvents")
+#else
                 this.saveZorder()
+#endif
         | _ -> ()
         Cell.endUpdate()
         
@@ -2995,7 +3135,12 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             if this.snapTabHeightMargin && this.canApplySnapRoom then
                 this.windows.items.list |> List.filter (fun hwnd ->
                     hwnd <> this.topWindow && this.isSameWindow(hwnd) && not (OS().windowFromHwnd(hwnd).isCloaked) &&
+#if DEBUG
+                    (if TabRevertTrace.level = 2 then TabRevertTrace.record "ReleaseWindowArrangement" hwnd (fun () -> "")
+                     Win32Helper.ReleaseWindowArrangement(hwnd)))
+#else
                     Win32Helper.ReleaseWindowArrangement(hwnd))
+#endif
             else []
         this.saveTopWindowPlacement()
         this.queueChildPlacement()
@@ -3173,7 +3318,16 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     member private this.dispatchEvent(hwnd, evt, fallbackPress) = this.invokeAsync <| fun() -> this.ts.withContentSource(PerfTrace.label (fun () -> string evt), fun () -> this.dispatchStripEvent(hwnd, evt, fallbackPress))
 
     member private this.dispatchStripEvent(hwnd, evt, fallbackPress) = this.withUpdate <| fun() -> PerfTrace.timeNamed (fun () -> sprintf "group.%O" evt) <| fun () ->
+#if DEBUG
+        if evt = WinEvent.EVENT_SYSTEM_FOREGROUND then
+            if TabRevertTrace.level > 0 then
+                TabRevertTrace.recordGroup this "foreground-group" hwnd (fun () -> sprintf "group=%X" ((this.hwnd: IntPtr).ToInt64()))
+#endif
+#if DEBUG
+        if evt = WinEvent.EVENT_SYSTEM_MOVESIZESTART then this.cancelTabActivationRetry("move-start")
+#else
         if evt = WinEvent.EVENT_SYSTEM_MOVESIZESTART then this.cancelTabActivationRetry()
+#endif
         this.checkTabActivationRetry()
         if evt = WinEvent.EVENT_SYSTEM_MOVESIZESTART then
             snapRoomPendingWrites.Remove(hwnd) |> ignore
@@ -3259,7 +3413,11 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 // behind (the surfacing cascade IS this event stream).
                 this.reassertRestoreFront()
         | WinEvent.EVENT_OBJECT_REORDER ->
+#if DEBUG
+            this.saveZorder("member-reorder")
+#else
             this.saveZorder()
+#endif
             this.repairStripZorder("member-reorder")
         | WinEvent.EVENT_OBJECT_NAMECHANGE ->
             if this.windows.contains(hwnd) then TaskbarAppId.nameChanged hwnd
@@ -3319,7 +3477,11 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 this.followSharedWindow(hwnd)
         | WinEvent.EVENT_SYSTEM_FOREGROUND ->
             this.foreground <- hwnd
+#if DEBUG
+            if foregroundInvolvesGroup then this.saveZorder("foreground")
+#else
             if foregroundInvolvesGroup then this.saveZorder()
+#endif
             this.repairStripZorder("foreground")
             // Update visibility for all groups when foreground changes
             // This is critical for detecting virtual desktop switches where windows become cloaked
@@ -3828,7 +3990,11 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     member this.destroy() =
         if tabDragOwners > 0 && this.isEmpty then destroyAfterTabDrag <- true
         elif isDestroyed.value.not then
+#if DEBUG
+            this.clearTabActivationRetry("destroy")
+#else
             this.clearTabActivationRetry()
+#endif
             frameMargins.Clear()
             appliedMargins.Clear()
             configuredInsets.Clear()
@@ -3962,9 +4128,16 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             completed success)
 
     member this.tabActivate(Tab(hwnd), force, ?drag: bool, ?userInitiated: bool) =
+#if DEBUG
+        this.cancelTabActivationRetry("activation-request")
+#else
         this.cancelTabActivationRetry()
+#endif
         let previous = zorderCell.value.tryHead |> Option.defaultValue IntPtr.Zero
         let retryDeadline = stripClock.ElapsedMilliseconds + 400L
+#if DEBUG
+        TabRevertTrace.beginClick this hwnd previous force (defaultArg drag false) (defaultArg userInitiated false)
+#endif
         // Cancel before placement or activation can deliver foreground events.
         if defaultArg userInitiated false then
             this.prepareUserTabActivation(hwnd)
@@ -3975,6 +4148,10 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             lock retryGate (fun () ->
                 tabActivationRetry <- Some(hwnd, previous, retryDeadline, retryRequest, force, WinUserApi.GetForegroundWindow() = hwnd))
 #if DEBUG
+            if TabRevertTrace.level > 0 then
+                TabRevertTrace.recordGroup this "retry-armed" hwnd (fun () -> sprintf "previous=%X" (previous.ToInt64()))
+#endif
+#if DEBUG
         let preparation = Stopwatch.StartNew()
         let mutable paintedAt = 0.0
 #endif
@@ -3983,7 +4160,11 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             let reading = VirtualDesktopGroups.Live.read state h
             { reading with presence=stripView.presence |> Map.tryFind h |> Option.defaultValue reading.presence })
         let preview = VirtualDesktopGroups.previewStrip stripClock.ElapsedMilliseconds this.ts.visible state.stripShared hwnd reads
+#if DEBUG
+        if preview.IsSome then this.clearTabActivationRetry("desktop-preview")
+#else
         if preview.IsSome then this.clearTabActivationRetry()
+#endif
         this.withUpdate <| fun () ->
             match preview with
             | Some p ->
@@ -4031,10 +4212,14 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 #endif
 #if DEBUG
             let activation = Stopwatch.StartNew()
+            if TabRevertTrace.level > 0 then
+                TabRevertTrace.activation "setForegroundOrRestore-before" hwnd (fun () -> "")
 #endif
             window.setForegroundOrRestore(force)
             this.observeTabActivationForeground(WinUserApi.GetForegroundWindow())
 #if DEBUG
+            if TabRevertTrace.level > 0 then
+                TabRevertTrace.activation "setForegroundOrRestore-after" hwnd (fun () -> "")
             VirtualDesktopTrace.handover (fun () ->
                 sprintf "switch-activation-return strip=%X elapsedMs=%.3f" (this.ts.hwnd.ToInt64()) activation.Elapsed.TotalMilliseconds)
 #endif
@@ -4043,10 +4228,14 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             if preview.IsNone && not (defaultArg drag false) then
 #if DEBUG
                 let raising = Stopwatch.StartNew()
+                if TabRevertTrace.level > 0 then
+                    TabRevertTrace.activation "bringToTop-before" hwnd (fun () -> "")
 #endif
                 window.bringToTop()
                 this.observeTabActivationForeground(WinUserApi.GetForegroundWindow())
 #if DEBUG
+                if TabRevertTrace.level > 0 then
+                    TabRevertTrace.activation "bringToTop-after" hwnd (fun () -> "")
                 VirtualDesktopTrace.handover (fun () ->
                     sprintf "switch-raise-return strip=%X elapsedMs=%.3f" (this.ts.hwnd.ToInt64()) raising.Elapsed.TotalMilliseconds)
 #endif

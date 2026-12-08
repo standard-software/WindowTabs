@@ -80,6 +80,14 @@ type FollowerPlacementQueue() =
 #endif
 
     member this.Post(hwnd, source, sourceBounds: Rect, maximized, bounds: Rect, refused: int64 -> unit) =
+#if DEBUG
+        if TabRevertTrace.level = 2 then TabRevertTrace.record "follower-enqueue" hwnd (fun () -> "")
+        let refused =
+            if TabRevertTrace.level <> 2 then refused
+            else fun revision ->
+                TabRevertTrace.record "follower-fallback-request" hwnd (fun () -> sprintf "revision=%d" revision)
+                refused revision
+#endif
         PerfTrace.time "group.follower.post" <| fun () ->
         let pid, tid = Win32Helper.GetWindowProcessId(hwnd), Win32Helper.GetWindowThreadId(hwnd)
         let dpi = WinUserApi.GetDpiForWindow(hwnd)
@@ -131,7 +139,18 @@ type FollowerPlacementQueue() =
                                     let mutable enabled = 0
                                     DwmApi.DwmSetWindowAttribute(hwnd, DWMWINDOWATTRIBUTE.DWMWA_TRANSITIONS_FORCEDISABLED, &enabled, sizeof<int>) |> ignore
                 with _ -> if valid() then refused revision
+#if DEBUG
+            if TabRevertTrace.level = 2 then
+                let tracedWork () =
+                    TabRevertTrace.record "follower-start" hwnd (fun () -> sprintf "revision=%d" revision)
+                    try work ()
+                    finally TabRevertTrace.record "follower-end" hwnd (fun () -> sprintf "revision=%d" revision)
+                item.pending <- Some(revision,tracedWork)
+            else
+                item.pending <- Some(revision,work)
+#else
             item.pending <- Some(revision,work)
+#endif
             let start = not item.running
             item.running <- true
             item,start,revision

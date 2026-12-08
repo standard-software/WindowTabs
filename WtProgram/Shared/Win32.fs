@@ -133,6 +133,10 @@ module WinEventHooks =
 #endif
         let callback hook event hwnd idObject idChild tid tick =
 #if DEBUG
+            if event = int WinEvent.EVENT_SYSTEM_FOREGROUND then
+                if TabRevertTrace.level = 2 then TabRevertTrace.record "foreground-receive" hwnd (fun () -> "")
+#endif
+#if DEBUG
             callbackCount.Increment()
             burst.Record(event, (idObject = IntPtr.Zero), tid)
 #endif
@@ -574,15 +578,33 @@ and
             let foregroundTID = Win32Helper.GetWindowThreadId(foregroundWindow)
             let targetTID = Win32Helper.GetWindowThreadId(hwnd)
             if foregroundTID = targetTID then
+#if DEBUG
+                let result = WinUserApi.SetForegroundWindow(hwnd)
+                if TabRevertTrace.level > 0 then
+                    TabRevertTrace.activation "SetForegroundWindow-return" hwnd (fun () -> sprintf "result=%d" (if result then 1 else 0))
+#else
                 WinUserApi.SetForegroundWindow(hwnd).ignore
+#endif
             else
                 //this is the most reliable way to ensure we can set foreground, case #729
                 //does not matter what key code we send
                 WinUserApi.keybd_event(0x3A, 0, 0, 0)              
                 WinUserApi.keybd_event(0x3A, 0, SendInputConstants.KEYEVENTF_KEYUP, 0)
+#if DEBUG
+                let result = WinUserApi.SetForegroundWindow(hwnd)
+                if TabRevertTrace.level > 0 then
+                    TabRevertTrace.activation "SetForegroundWindow-return" hwnd (fun () -> sprintf "result=%d" (if result then 1 else 0))
+#else
                 WinUserApi.SetForegroundWindow(hwnd).ignore
+#endif
         else
+#if DEBUG
+            let result = WinUserApi.SetForegroundWindow(hwnd)
+            if TabRevertTrace.level > 0 then
+                TabRevertTrace.activation "SetForegroundWindow-return" hwnd (fun () -> sprintf "result=%d" (if result then 1 else 0))
+#else
             WinUserApi.SetForegroundWindow(hwnd).ignore
+#endif
 
     member this.minimize() = WinUserApi.ShowWindow(hwnd, ShowWindowCommands.SW_MINIMIZE).ignore
     
@@ -593,7 +615,12 @@ and
 
     member this.setForegroundOrRestore(force) =
         if this.isMinimized then
+#if DEBUG
+            let result = WinUserApi.ShowWindow(this.hwnd, ShowWindowCommands.SW_RESTORE)
+            if TabRevertTrace.level = 2 then TabRevertTrace.activation "ShowWindow-restore-return" hwnd (fun () -> sprintf "result=%d" (if result then 1 else 0))
+#else
             WinUserApi.ShowWindow(this.hwnd, ShowWindowCommands.SW_RESTORE).ignore
+#endif
         else 
             this.setForeground(force)
     
@@ -604,7 +631,13 @@ and
     member this.hasCapture = WinUserApi.GetCapture() = hwnd
 
     member this.bringToTop() = 
+#if DEBUG
+        let result = WinUserApi.BringWindowToTop(hwnd)
+        if TabRevertTrace.level > 0 then
+            TabRevertTrace.activation "BringWindowToTop-return" hwnd (fun () -> sprintf "result=%d" (if result then 1 else 0))
+#else
         WinUserApi.BringWindowToTop(hwnd).ignore
+#endif
     
     member this.tryInsertAfter(hwndInsertAfter:IntPtr) =
         let placed =
