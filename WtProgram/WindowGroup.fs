@@ -11,6 +11,12 @@ open System.Windows.Forms
 open Bemo.Win32.Forms
 open Newtonsoft.Json.Linq
 
+// Invalidates pending retries across groups when a new interaction starts.
+module private TabActivationRequests =
+    let mutable private serial = 0L
+    let current () = Interlocked.Read(&serial)
+    let advance () = Interlocked.Increment(&serial) |> ignore
+
 // Shared only by maintenance signature checks, never by placement decisions.
 module private MaintenanceZorder =
     let private gate = obj()
@@ -238,6 +244,11 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 #endif
 
     let isDestroyed = Cell.create(false)
+    let retryGate = obj()
+    let mutable tabActivationRetry : (IntPtr * IntPtr * int64 * int64 * bool * bool) option = None
+    let mutable tabActivationRetryReady = false
+    let mutable tabActivationRetryRunning = false
+    let mutable tabActivationRetrySkippedSaveZorder = false
     let mutable tabDragOwners = 0
     let mutable destroyAfterTabDrag = false
     let zorderCell = Cell.create(List2<IntPtr>())
@@ -503,8 +514,9 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         | _ -> _bb.write("autoHideDoubleClick", true)  // Default to "doubleclick" for invalid/unknown values
 
         winEventHandler.set(Some(
-            _os.setSingleWinEvent WinEvent.EVENT_SYSTEM_FOREGROUND <| fun(hwnd) -> 
-                this.main(hwnd, WinEvent.EVENT_SYSTEM_FOREGROUND)))
+            _os.setWinEventHook(WinEvent.EVENT_SYSTEM_FOREGROUND, WinEvent.EVENT_SYSTEM_FOREGROUND,
+                (fun _ _ hwnd _ _ _ _ -> this.main(hwnd, WinEvent.EVENT_SYSTEM_FOREGROUND)), 0, 0,
+                beforePost = (fun hwnd -> this.observeTabActivationForeground(hwnd); true))))
             
         shellHookWindow.set(Some(_os.registerShellHooks this.shellEvents))
         
@@ -882,8 +894,62 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             restoreFrontHwnd <- IntPtr.Zero
         cancel
 
+    member this.cancelTabActivationRetry() =
+        TabActivationRequests.advance()
+        this.clearTabActivationRetry()
+
+    member private this.clearTabActivationRetry() =
+        lock retryGate (fun () -> tabActivationRetry <- None)
+
+    // Called before asynchronous delivery, so a brief target activation is retained.
+    member private this.observeTabActivationForeground(hwnd: IntPtr) =
+        lock retryGate (fun () ->
+            match tabActivationRetry with
+            | Some(target, previous, deadline, request, force, seen) when hwnd = target ->
+                tabActivationRetry <- Some(target, previous, deadline, request, force, true)
+            | _ -> ())
+
+    member private this.checkTabActivationRetry() =
+        let pending = lock retryGate (fun () -> tabActivationRetry)
+        match pending with
+        | Some(target, previous, deadline, request, force, seen) ->
+            let current = WinUserApi.GetForegroundWindow()
+            let reason =
+                if seen || current = target then "target-foreground"
+                elif request <> TabActivationRequests.current() then "new-request"
+                elif stripClock.ElapsedMilliseconds >= deadline + (if current = previous then 600L else 0L) then "expired"
+                elif isDestroyed.value || not desktopShown then "inactive"
+                elif not (this.windows.contains(target) && this.windows.contains(previous)) then "membership"
+                elif current <> IntPtr.Zero && current <> previous then "other-foreground"
+                else ""
+            if reason <> "" then this.clearTabActivationRetry()
+            elif tabActivationRetryReady && current = previous then
+                // Consume before native calls, which can pump messages. No retry is queued.
+                let fire = lock retryGate (fun () ->
+                    match tabActivationRetry with
+                    | Some(_, _, _, _, _, false) when request = TabActivationRequests.current() &&
+                                                                      stripClock.ElapsedMilliseconds < deadline + 600L &&
+                                                                      WinUserApi.GetForegroundWindow() = previous ->
+                        tabActivationRetry <- None
+                        true
+                    | _ -> false)
+                if fire then
+                    tabActivationRetrySkippedSaveZorder <- false
+                    tabActivationRetryRunning <- true
+                    try
+                        let window = this.os.windowFromHwnd(target)
+                        window.setForegroundOrRestore(force)
+                        if request = TabActivationRequests.current() then window.bringToTop()
+                    finally
+                        tabActivationRetryRunning <- false
+                        if not isDestroyed.value && tabActivationRetrySkippedSaveZorder then
+                            tabActivationRetrySkippedSaveZorder <- false
+                            this.saveZorder()
+        | None -> ()
+
     // File drag-over uses the same decision before its native activation.
     member this.prepareUserTabActivation(hwnd) =
+        this.cancelTabActivationRetry()
         this.cancelRestoreFront(hwnd, true) |> ignore
 
     member private this.armRestoreFront(hwnd) =
@@ -1130,9 +1196,14 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 else this.cancelTaskbarOrder())))
 
     member private this.saveZorder() =
-        this.setZorder(this.inZorder(this.windows.items))
+        if tabActivationRetryRunning then
+            tabActivationRetrySkippedSaveZorder <- true
+        else
+            this.setZorder(this.inZorder(this.windows.items))
 
     member private this.setWindows(newWindows: Set2<IntPtr>) =
+        if this.windows.items.list <> newWindows.items.list then
+            this.clearTabActivationRetry()
         if newWindows.items.any(fun h -> not (this.windows.contains h) && not (isMinimized h)) then
             stripGroupMinimized <- false
         // Publish membership without cross-thread service calls in the input
@@ -1656,6 +1727,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         this.applyStripDesktop(shown, view)
 
     member private this.refreshStripState(reason: string) =
+        this.checkTabActivationRetry()
         // The tick and the system-wide reorder notification come all the time;
         // nearly always nothing that concerns this group has changed.
         let periodic = (reason = "maintenance" || reason = "global-reorder")
@@ -3101,6 +3173,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     member private this.dispatchEvent(hwnd, evt, fallbackPress) = this.invokeAsync <| fun() -> this.ts.withContentSource(PerfTrace.label (fun () -> string evt), fun () -> this.dispatchStripEvent(hwnd, evt, fallbackPress))
 
     member private this.dispatchStripEvent(hwnd, evt, fallbackPress) = this.withUpdate <| fun() -> PerfTrace.timeNamed (fun () -> sprintf "group.%O" evt) <| fun () ->
+        if evt = WinEvent.EVENT_SYSTEM_MOVESIZESTART then this.cancelTabActivationRetry()
+        this.checkTabActivationRetry()
         if evt = WinEvent.EVENT_SYSTEM_MOVESIZESTART then
             snapRoomPendingWrites.Remove(hwnd) |> ignore
         elif evt = WinEvent.EVENT_OBJECT_LOCATIONCHANGE then
@@ -3754,6 +3828,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     member this.destroy() =
         if tabDragOwners > 0 && this.isEmpty then destroyAfterTabDrag <- true
         elif isDestroyed.value.not then
+            this.clearTabActivationRetry()
             frameMargins.Clear()
             appliedMargins.Clear()
             configuredInsets.Clear()
@@ -3887,9 +3962,18 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             completed success)
 
     member this.tabActivate(Tab(hwnd), force, ?drag: bool, ?userInitiated: bool) =
+        this.cancelTabActivationRetry()
+        let previous = zorderCell.value.tryHead |> Option.defaultValue IntPtr.Zero
+        let retryDeadline = stripClock.ElapsedMilliseconds + 400L
         // Cancel before placement or activation can deliver foreground events.
         if defaultArg userInitiated false then
             this.prepareUserTabActivation(hwnd)
+        let retryRequest = TabActivationRequests.current()
+        tabActivationRetryReady <- false
+        if defaultArg userInitiated false && not (defaultArg drag false) &&
+           previous <> IntPtr.Zero && previous <> hwnd && this.windows.contains(hwnd) then
+            lock retryGate (fun () ->
+                tabActivationRetry <- Some(hwnd, previous, retryDeadline, retryRequest, force, WinUserApi.GetForegroundWindow() = hwnd))
 #if DEBUG
         let preparation = Stopwatch.StartNew()
         let mutable paintedAt = 0.0
@@ -3899,6 +3983,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             let reading = VirtualDesktopGroups.Live.read state h
             { reading with presence=stripView.presence |> Map.tryFind h |> Option.defaultValue reading.presence })
         let preview = VirtualDesktopGroups.previewStrip stripClock.ElapsedMilliseconds this.ts.visible state.stripShared hwnd reads
+        if preview.IsSome then this.clearTabActivationRetry()
         this.withUpdate <| fun () ->
             match preview with
             | Some p ->
@@ -3948,6 +4033,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             let activation = Stopwatch.StartNew()
 #endif
             window.setForegroundOrRestore(force)
+            this.observeTabActivationForeground(WinUserApi.GetForegroundWindow())
 #if DEBUG
             VirtualDesktopTrace.handover (fun () ->
                 sprintf "switch-activation-return strip=%X elapsedMs=%.3f" (this.ts.hwnd.ToInt64()) activation.Elapsed.TotalMilliseconds)
@@ -3959,11 +4045,13 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 let raising = Stopwatch.StartNew()
 #endif
                 window.bringToTop()
+                this.observeTabActivationForeground(WinUserApi.GetForegroundWindow())
 #if DEBUG
                 VirtualDesktopTrace.handover (fun () ->
                     sprintf "switch-raise-return strip=%X elapsedMs=%.3f" (this.ts.hwnd.ToInt64()) raising.Elapsed.TotalMilliseconds)
 #endif
             this.bringToTop(hwnd)
+            tabActivationRetryReady <- true
             if defaultArg drag false then
                 this.applyDragStack("drop-activate", [hwnd], WindowHandleTypes.HWND_TOP)
             else this.repairStripZorder("tab-activate")

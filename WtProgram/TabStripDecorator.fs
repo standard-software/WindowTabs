@@ -5352,6 +5352,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             let ptScreen = this.ts.screenPointOf(tab, pt)
             match action with
             | MouseDown ->
+                group.cancelTabActivationRetry()
                 group.flashTab(tab, false)
                 match btn with
                 | MouseRight ->
@@ -5573,6 +5574,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             let dispatch = if ownDragBlock.IsSome then this.invokeSync else this.invokeAsync
             dispatch <| fun() ->
                 let beginDrag() =
+                    group.cancelTabActivationRetry()
                     this.ts.tooltipDragging <- true
                     isDraggingCell.value <- true
                     group.repairStripZorder("drag-begin")
