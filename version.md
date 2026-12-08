@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.08_next5
+
+- Debug builds only: a trace of tab switching that can be turned up when
+  needed (nothing changes in Release builds)
+
 ## version ss_2026.12.08_next4
 
 - Fixed: switching tabs sometimes went back to the previous tab at once

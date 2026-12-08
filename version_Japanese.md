@@ -2,6 +2,11 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.12.08_next5
+
+- Debug 版のみ: タブ切り替えの記録を、必要なときだけ詳しく出せるようにした
+  （Release 版は変更なし）
+
 ## version ss_2026.12.08_next4
 
 - 修正: タブを切り替えても、すぐ前のタブに戻ることがあった
