@@ -2,6 +2,18 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.08_next6
+
+- Tool buttons shared by a tab group: [≡] group menu and [x] close all
+  - Shown on one edge only: the first edge with tabs, or a chosen edge
+  - [≡] at the start, [x] at the end; on right tabs both at the start
+  - "Show toolbar" in the tab menu changes the edge for that group only
+- New "Buttons" page in the tab settings
+  - Tool buttons, and the close / pin / close-all button settings moved
+    there from "Interaction"
+- General page: the explanation of the taskbar button setting is now a
+  tooltip
+
 ## version ss_2026.12.08_next5
 
 - Debug builds only: a trace of tab switching that can be turned up when
