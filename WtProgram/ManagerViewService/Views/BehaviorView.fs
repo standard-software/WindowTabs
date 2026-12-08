@@ -253,17 +253,7 @@ type GeneralView() =
                         (Localization.getString("StartupRegistrationFailed")))
         editor.control
     let table =
-        let taskbarButtons = new SettingsTableLayoutPanel(AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1, RowCount = 2)
-        taskbarButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100.0f)) |> ignore
-        for _ in 1 .. 2 do taskbarButtons.RowStyles.Add(new RowStyle(SizeType.AutoSize)) |> ignore
-        let checkbox = settingsCheckbox "groupTaskbarButtons"
-        checkbox.Margin <- Padding(0)
-        taskbarButtons.Controls.Add(checkbox)
-        let note = new Label(AutoSize = true, Anchor = (AnchorStyles.Left ||| AnchorStyles.Right),
-                             MinimumSize = Size(0, UIHelper.settingsRowHeightPx - 2 * UIHelper.settingsRowMarginPx),
-                             Margin = Padding(3, 0, 3, 0), TextAlign = ContentAlignment.MiddleLeft,
-                             Text = Localization.getString("GroupTaskbarButtonsNote"))
-        taskbarButtons.Controls.Add(note)
+        let taskbarButtons = settingsCheckbox "groupTaskbarButtons"
         let activeFirst = settingsCheckbox "taskbarActiveTabFirst"
         let save key value = if not refreshing then Services.settings.setValue(key, value)
         let delayNumber = BehaviorControls.number "taskbarOrderDelayMilliseconds" 100 10000 2000 save refreshers
@@ -277,13 +267,24 @@ type GeneralView() =
         let fields = List2([
             ("RunAtStartup", startupCheckbox())
             ("IsTabbingEnabledForAllProcessesByDefault", checkBox(prop<IFilterService, bool>(Services.filter, "isTabbingEnabledForAllProcessesByDefault")))
+            ("", new Panel() :> Control)
             ("GroupTaskbarButtons", taskbarButtons :> Control)
             ("TaskbarActiveTabFirst", activeFirstControls)
+            ("", new Panel() :> Control)
             ("HideInactiveTabs", settingsCheckbox "hideInactiveTabs")
             ("HideTabsOnFullscreen", settingsCheckbox "hideTabsOnFullscreen")
             ("HideTabsWhileMoving", settingsCheckbox "hideTabsWhileMoving")
         ])
         let panel = UIHelper.form fields
+        // The explanation is shown only as a tooltip on the label and the checkbox.
+        let taskbarTips = new ToolTip(AutoPopDelay = 30000)
+        panel.Disposed.Add(fun _ -> taskbarTips.Dispose())
+        let taskbarNote = Localization.getString("GroupTaskbarButtonsNote")
+        taskbarTips.SetToolTip(taskbarButtons, taskbarNote)
+        let taskbarLabel = panel.GetControlFromPosition(0, 3)
+        if not (isNull taskbarLabel) then taskbarTips.SetToolTip(taskbarLabel, taskbarNote)
+        UIHelper.settingsHalfRowGap panel 2
+        UIHelper.settingsHalfRowGap panel 5
         panel.Padding <- UIHelper.settingsPagePadding
         panel
     member _.refresh() =

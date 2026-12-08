@@ -158,7 +158,7 @@
   "General": "全般",
   "RunAtStartup": "WindowTabs をスタートアップ時に起動",
   "IsTabbingEnabledForAllProcessesByDefault": "すべてのプログラムのタブを既定で有効にする",
-  "GroupTaskbarButtons": "タブグループのタスクバーボタンをまとめる",
+  "GroupTaskbarButtons": "タスクバーボタンをタブグループでまとめる",
   "GroupTaskbarButtonsNote": "Windows のタスクバーの設定で、ボタンをまとめる（ラベルを表示しない）ようにしているときだけ働きます。ラベルを表示する設定では、まとまりません。",
   "TaskbarActiveTabFirst": "アクティブタブをタスクバーボタン先頭にする",
   "HideInactiveTabs": "非アクティブなグループのタブを半透明にする",
