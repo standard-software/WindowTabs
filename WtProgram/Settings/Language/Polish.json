@@ -28,6 +28,7 @@
   "ApplySameSettingsToLeftEdge": "Zastosuj te same ustawienia do lewych kart",
   "ApplySameSettingsToRightEdge": "Zastosuj te same ustawienia do prawych kart",
   "ApplySameSettingsToBottomEdge": "Zastosuj te same ustawienia do dolnych kart",
+  "TabGroupCommon": "Przyciski",
   "TabButtonsStart": "Pokaż przyciski na początku kart",
   "TabButtonsEnd": "Pokaż przyciski na końcu kart",
   "AddTabTooltip": "Nowa karta : Uruchom {0}",

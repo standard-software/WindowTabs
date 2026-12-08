@@ -50,6 +50,7 @@ module Localization_English =
         ("TopTabs", "Top tabs")
         ("UseTopTabs", "Use top tabs")
         ("ApplySameSettingsToTopEdge", "Apply the same settings to the top tabs")
+        ("TabGroupCommon", "Buttons")
         ("TabButtonsStart", "Show buttons at the start of the tabs")
         ("TabButtonsEnd", "Show buttons at the end of the tabs")
         ("AddTabTooltip", "New tab : Launch {0}")

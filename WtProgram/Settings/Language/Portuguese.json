@@ -28,6 +28,7 @@
   "ApplySameSettingsToLeftEdge": "Aplicar as mesmas configurações às guias à esquerda",
   "ApplySameSettingsToRightEdge": "Aplicar as mesmas configurações às guias à direita",
   "ApplySameSettingsToBottomEdge": "Aplicar as mesmas configurações às guias inferiores",
+  "TabGroupCommon": "Botões",
   "TabButtonsStart": "Mostrar botões no início das guias",
   "TabButtonsEnd": "Mostrar botões no fim das guias",
   "AddTabTooltip": "Nova guia : Iniciar {0}",

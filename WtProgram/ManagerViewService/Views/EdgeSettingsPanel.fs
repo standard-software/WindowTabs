@@ -519,7 +519,7 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
             let root = Services.settings.root
             f root
             Services.settings.root <- root
-            TabEdgeSettings.changed.Trigger()
+            TabEdgeSettings.changed.Trigger(Services.settings.root)
     let text key = Localization.getString key
 
     let rowCount = if sideways then 7 else 6
@@ -721,7 +721,7 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
         alignCombo.SelectedIndexChanged.Add(fun _ ->
             if not refreshing && alignCombo.SelectedIndex >= 0 then
                 Services.settings.root <- TabEdgeSettings.withPlacement Services.settings.root edge TabEdgeSettings.placementChoices.[alignCombo.SelectedIndex]
-                TabEdgeSettings.changed.Trigger())
+                TabEdgeSettings.changed.Trigger(Services.settings.root))
         directionCombo.SelectedIndexChanged.Add(fun _ ->
             let direction = if directionCombo.SelectedIndex = 1 then TabEdges.Direction.AlwaysInside else TabEdges.Direction.Outside
             write (fun root -> TabEdgeSettings.writeString root edge "tabDirection" (TabEdgeSettings.directionName direction)))
@@ -770,7 +770,7 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
             for key, previous in previousTopValues do
                 let current = Services.settings.getValue(key)
                 if current <> previous then Services.settings.setValue(key, current)
-            if changed then TabEdgeSettings.changed.Trigger()
+            if changed then TabEdgeSettings.changed.Trigger(Services.settings.root)
             copied()
 
     /// Show the settings file's values; writes nothing.
@@ -800,3 +800,64 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
             EdgeRows.setNumber inside.first (fst layout.insideDistance)
             EdgeRows.setNumber inside.second (snd layout.insideDistance)
         finally refreshing <- previous
+
+/// Shared tool-button preferences use the existing settings page controls.
+type TabGroupCommonPanel() =
+    let mutable refreshing = false
+    let text = Localization.getString
+    let mode = EdgeRows.choice (["CloseAllButtonConfirm"; "CloseAllButtonImmediate"] |> List.map text)
+    let buttonChoices = ResizeArray<unit -> unit>()
+    let buttonChoice key captions =
+        let values = [TabButtonPolicy.activeOnly; TabButtonPolicy.all; TabButtonPolicy.none]
+        let combo = EdgeRows.choice (captions |> List.map text)
+        buttonChoices.Add(fun () ->
+            let value = Services.settings.getValue key |> unbox<string> |> TabButtonPolicy.normalize
+            combo.SelectedIndex <- values |> List.findIndex ((=) value))
+        combo.SelectedIndexChanged.Add(fun _ ->
+            if not refreshing && combo.SelectedIndex >= 0 then Services.settings.setValue(key, box values.[combo.SelectedIndex]))
+        combo :> Control
+    let table =
+        let fields = List2([
+            "CloseAllTabsButtonBehavior", mode :> Control
+            "", new Panel() :> Control
+            "TabCloseButton", buttonChoice "tabCloseButton" ["TabCloseActiveOnly"; "TabCloseAll"; "TabCloseNone"]
+            "TabPinButton", buttonChoice "tabPinButton" ["TabPinActiveOnly"; "TabPinAll"; "TabPinNone"] ])
+        let grid = UIHelper.form fields
+        grid.Dock <- DockStyle.Top
+        grid.AutoSize <- true
+        grid.AutoScroll <- false
+        grid.Margin <- Padding(0)
+        EdgeRows.alignRowCaptions grid
+        // Use the same fixed row geometry and centering as Interaction settings.
+        for row in [0; 2; 3] do
+            let label = grid.GetControlFromPosition(0, row)
+            label.MinimumSize <- Size(0, UIHelper.settingsRowHeightPx)
+            label.Margin <- Padding(0)
+            let control = grid.GetControlFromPosition(1, row)
+            control.Anchor <- AnchorStyles.Left ||| AnchorStyles.Right
+            control.Dock <- DockStyle.None
+            control.Margin <- Padding(0)
+            grid.RowStyles.[row].SizeType <- SizeType.Absolute
+            grid.RowStyles.[row].Height <- float32 UIHelper.settingsRowHeightPx
+        UIHelper.settingsHalfRowGap grid 1
+        grid
+    let refreshControls () =
+        refreshing <- true
+        try
+            let root = Services.settings.root
+            mode.SelectedIndex <- TabEdgeSettings.closeAllModeChoices |> List.findIndex (fun (_, value) -> value = TabEdgeSettings.closeAllConfirmation root)
+            for refreshChoice in buttonChoices do refreshChoice()
+        finally refreshing <- false
+    do
+        refreshControls()
+        mode.SelectedIndexChanged.Add(fun _ ->
+            if not refreshing && mode.SelectedIndex >= 0 then
+                let root = Services.settings.root
+                TabEdgeSettings.writeCloseAllMode root (snd TabEdgeSettings.closeAllModeChoices.[mode.SelectedIndex])
+                Services.settings.root <- root
+                TabEdgeSettings.changed.Trigger(Services.settings.root))
+        let subscription = TabEdgeSettings.changed.Publish.Subscribe(fun _ -> refreshControls())
+        table.Disposed.Add(fun _ ->
+            subscription.Dispose())
+    member _.control = table :> Control
+    member _.refresh() = refreshControls()

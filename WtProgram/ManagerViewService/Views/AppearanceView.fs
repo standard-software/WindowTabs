@@ -118,7 +118,7 @@ type AppearanceView() as this =
                 let root = Services.settings.root
                 let placement = TabEdgeSettings.placementChoices.[combo.SelectedIndex]
                 Services.settings.root <- TabEdgeSettings.withPlacement root TabEdges.Edge.Top placement
-                TabEdgeSettings.changed.Trigger())
+                TabEdgeSettings.changed.Trigger(Services.settings.root))
         combo :> Control
 
     let tabVerticalDirectionCombo =
@@ -804,7 +804,7 @@ type AppearanceView() as this =
             let root = Services.settings.root
             f root
             Services.settings.root <- root
-            TabEdgeSettings.changed.Trigger()
+            TabEdgeSettings.changed.Trigger(Services.settings.root)
     let (topAddButton, topCloseStart, topCloseEnd), refreshTopAddButton, topAddButtonRow = EdgeRows.edgeButtons TabEdges.Edge.Top writeEdge
     do placementRefreshers.Add refreshTopAddButton
     do topEdgePanel.Controls.Add(topAddButtonRow, 0, 3)
@@ -822,6 +822,12 @@ type AppearanceView() as this =
     // The pages of the left, right and bottom edges; the top edge's page is
     // topEdgePanel.
     let edgePanels = Collections.Generic.Dictionary<TabEdges.Edge, EdgeSettingsPanel>()
+
+    let commonPanel =
+        let scale = SettingsDpi.current()
+        SettingsDpi.setCurrent 1.0
+        try TabGroupCommonPanel()
+        finally SettingsDpi.setCurrent scale
 
     let mutable refreshingEdges = false
 
@@ -846,6 +852,10 @@ type AppearanceView() as this =
                 topEdgePanel.Dock <- DockStyle.Top
                 page.Controls.Add(topEdgePanel)
             tabs.TabPages.Add(page)
+        let commonPage = newPage (Localization.getString "TabGroupCommon")
+        commonPage.Controls.Add(commonPanel.control)
+        commonPanel.control.Font <- null
+        tabs.TabPages.Add(commonPage)
         // The dialog opens on the top edge's page.
         tabs.SelectedIndex <- 0
         tabs
@@ -902,6 +912,7 @@ type AppearanceView() as this =
     let refreshEdgePage () =
         // Refresh the selected edge; the top page (index 0) has no panel here.
         let index = edgeTabs.SelectedIndex
+        if index = TabEdges.priority.Length then commonPanel.refresh()
         if index > 0 && index < TabEdges.priority.Length then
             edgePanels.[TabEdges.priority.[index]].refresh()
         resizeEdgeTabs ()
@@ -932,7 +943,7 @@ type AppearanceView() as this =
                     let root = Services.settings.root
                     TabEdgeSettings.writeListed root now
                     Services.settings.root <- root
-                    TabEdgeSettings.changed.Trigger())
+                    TabEdgeSettings.changed.Trigger(Services.settings.root))
 
     // The checks and the edges' pages as the settings file has them; writes
     // nothing.
@@ -2375,7 +2386,7 @@ type AppearanceView() as this =
         let copied = TabEdgeSettings.copyOppositeValues root TabEdges.Edge.Top top
         if not (JToken.DeepEquals(root, copied)) then
             Services.settings.root <- copied
-            TabEdgeSettings.changed.Trigger()
+            TabEdgeSettings.changed.Trigger(Services.settings.root)
         edgePanels.[TabEdges.Edge.Bottom].refresh()
 
     member this.refresh() =
@@ -2384,6 +2395,7 @@ type AppearanceView() as this =
         panel.SuspendLayout()
         colorPage.SuspendLayout()
         try
+            commonPanel.refresh()
             for refresh in placementRefreshers do refresh()
             customThemes <- loadCustomThemes()
             savedCustomColors <- loadSavedCustomColors()

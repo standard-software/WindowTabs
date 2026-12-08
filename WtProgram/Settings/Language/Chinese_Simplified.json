@@ -28,6 +28,7 @@
   "ApplySameSettingsToLeftEdge": "将相同设置应用到左侧标签页",
   "ApplySameSettingsToRightEdge": "将相同设置应用到右侧标签页",
   "ApplySameSettingsToBottomEdge": "将相同设置应用到底部标签页",
+  "TabGroupCommon": "按钮",
   "TabButtonsStart": "在标签页开头显示按钮",
   "TabButtonsEnd": "在标签页末尾显示按钮",
   "AddTabTooltip": "新建标签页 : 启动 {0}",

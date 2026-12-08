@@ -28,6 +28,7 @@
   "ApplySameSettingsToLeftEdge": "Áp dụng cùng cài đặt cho thẻ trái",
   "ApplySameSettingsToRightEdge": "Áp dụng cùng cài đặt cho thẻ phải",
   "ApplySameSettingsToBottomEdge": "Áp dụng cùng cài đặt cho thẻ dưới",
+  "TabGroupCommon": "Nút",
   "TabButtonsStart": "Hiển thị nút ở đầu các thẻ",
   "TabButtonsEnd": "Hiển thị nút ở cuối các thẻ",
   "AddTabTooltip": "Thẻ mới : Khởi chạy {0}",

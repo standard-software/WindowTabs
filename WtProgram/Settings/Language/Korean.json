@@ -28,6 +28,7 @@
   "ApplySameSettingsToLeftEdge": "왼쪽 탭에 동일한 설정 적용",
   "ApplySameSettingsToRightEdge": "오른쪽 탭에 동일한 설정 적용",
   "ApplySameSettingsToBottomEdge": "아래쪽 탭에 동일한 설정 적용",
+  "TabGroupCommon": "버튼",
   "TabButtonsStart": "탭 시작 부분에 버튼 표시",
   "TabButtonsEnd": "탭 끝 부분에 버튼 표시",
   "AddTabTooltip": "새 탭 : {0} 실행",

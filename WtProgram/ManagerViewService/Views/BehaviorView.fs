@@ -58,34 +58,6 @@ type InteractionView() =
     let save key value =
         if not refreshing then Services.settings.setValue(key, value)
 
-    let writeEdge f =
-        if not refreshing then
-            let root = Services.settings.root
-            f root
-            Services.settings.root <- root
-            TabEdgeSettings.changed.Trigger()
-
-    let refreshCloseAll, closeAllControls =
-        let modes = TabEdgeSettings.closeAllModeChoices
-        let combo = EdgeRows.choice (["CloseAllButtonConfirm"; "CloseAllButtonImmediate"] |> List.map Localization.getString)
-        let host = BehaviorControls.row [1.0f] [combo]
-        let mutable refreshingMode = false
-        let refresh () =
-            refreshingMode <- true
-            try
-                let mode = TabEdgeSettings.closeAllConfirmation Services.settings.root
-                combo.SelectedIndex <- modes |> List.findIndex (fun (_, m) -> m = mode)
-                combo.Enabled <- not (Set.isEmpty (TabEdgeSettings.closeAllPositions Services.settings.root))
-            finally refreshingMode <- false
-        refresh()
-        combo.SelectedIndexChanged.Add(fun _ ->
-            if not refreshingMode && combo.SelectedIndex >= 0 then
-                writeEdge (fun root -> TabEdgeSettings.writeCloseAllMode root (snd modes.[combo.SelectedIndex])))
-        let subscription = TabEdgeSettings.changed.Publish.Subscribe(fun () -> refresh())
-        combo.Disposed.Add(fun _ -> subscription.Dispose())
-        refresh, host
-    do refreshers.Add refreshCloseAll
-
     let settingsProperty name =
         {
             new IProperty<'a> with
@@ -124,10 +96,6 @@ type InteractionView() =
             combo.SelectedIndexChanged.Add(fun _ ->
                 if combo.SelectedIndex >= 0 then save key (box (fst options.[combo.SelectedIndex])))
             combo :> Control
-
-        let buttonModeChoice key captions =
-            List.zip [TabButtonPolicy.activeOnly; TabButtonPolicy.all; TabButtonPolicy.none] captions
-            |> settingsChoice key TabButtonPolicy.normalize
 
         let snapChangeTabPositionChoice =
             settingsChoice "changeTabPositionOnSnap"
@@ -193,9 +161,6 @@ type InteractionView() =
 
         let lockPositionCheckbox = settingsCheckbox "lockWindowPosition"
         let fields = List2([
-            ("TabCloseButton", buttonModeChoice "tabCloseButton" ["TabCloseActiveOnly"; "TabCloseAll"; "TabCloseNone"])
-            ("TabPinButton", buttonModeChoice "tabPinButton" ["TabPinActiveOnly"; "TabPinAll"; "TabPinNone"])
-            ("CloseAllTabsButtonBehavior", closeAllControls :> Control)
             ("AnchorTabMenus", settingsCheckbox "anchorTabMenus")
             ("", new Panel() :> Control)
             ("SnapDetectionMode", snapMarginControls)
@@ -228,7 +193,7 @@ type InteractionView() =
             formPanel.RowStyles.[row].Height <- float32 UIHelper.settingsRowHeightPx
 
         // Empty half-row gaps use the same layout as the System page.
-        for gapRow in [4; 9; 13] do
+        for gapRow in [1; 6; 10] do
             for column in 0 .. 1 do
                 let control = formPanel.GetControlFromPosition(column, gapRow)
                 formPanel.Controls.Remove(control)

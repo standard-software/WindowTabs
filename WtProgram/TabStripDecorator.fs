@@ -191,9 +191,9 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     let mutable snapRoomDisposed = false
     let mutable snapRoomRetry = TabEdgeLayout.ExternalSnapRetry.Idle
     let Cell = CellScope(false, true)
-    let readHideSettings () =
-        let root = Services.settings.root
+    let hideSettingsFromRoot root =
         TabEdges.priority |> List.map (fun edge -> edge, TabEdgeSettings.hideSettings root edge) |> Map.ofList
+    let readHideSettings () = hideSettingsFromRoot Services.settings.root
     let mutable ordinaryFrameSample : ((IntPtr * int * bool) * (int * int * int * int)) option = None
     let edgeHideSettings = Cell.create(readHideSettings ())
     let isDraggingCell = Cell.create(false)
@@ -690,8 +690,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         // The dialog's changes to the edges reach the group here, as its
         // changes to the top edge's appearance do through "tabAppearance".
         let edgeSettingsChanged =
-            TabEdgeSettings.changed.Publish.Subscribe(fun () ->
-                this.invokeAsync (fun () -> this.applyEdgeSettings()))
+            TabEdgeSettings.changed.Publish.Subscribe(fun root ->
+                this.invokeAsync (fun () -> this.applyEdgeSettings(root)))
         group.exited.Add <| fun () -> edgeSettingsChanged.Dispose()
 
         dropTarget.set(Some(OleDropTarget(this.ts, group.prepareUserTabActivation)))
@@ -934,9 +934,9 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     // the strips are placed again with the edges' new values. The strip of
     // an unchecked edge stays, empty and hidden: the drag of a group that is
     // under way holds the targets it began with.
-    member private this.applyEdgeSettings() =
+    member private this.applyEdgeSettings(?settingsRoot: Newtonsoft.Json.Linq.JObject) =
         try
-            let root = Services.settings.root
+            let root = match settingsRoot with Some root -> root | None -> Services.settings.root
             let before = this.ts.allowedEdges
             let allowed = try TabEdgeSettings.allowedOf root with _ -> TabEdges.topOnly
             this.ts.setAllowedEdges(allowed)
@@ -4743,7 +4743,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         
         let refreshEdgeHide () =
             group.invokeAsync <| fun () -> edgeHideSettings.value <- readHideSettings ()
-        let hideSubscription = TabEdgeSettings.changed.Publish.Subscribe(fun () -> refreshEdgeHide ())
+        let hideSubscription = TabEdgeSettings.changed.Publish.Subscribe(fun root ->
+            group.invokeAsync <| fun () -> edgeHideSettings.value <- hideSettingsFromRoot root)
         group.exited.Add <| fun () -> hideSubscription.Dispose()
         // WindowGroup's existing mode notification always writes this key.
         // This group-owned subscription is released on exit.

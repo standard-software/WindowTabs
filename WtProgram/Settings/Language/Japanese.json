@@ -28,6 +28,7 @@
   "ApplySameSettingsToLeftEdge": "左タブを同じ設定にする",
   "ApplySameSettingsToRightEdge": "右タブを同じ設定にする",
   "ApplySameSettingsToBottomEdge": "下タブを同じ設定にする",
+  "TabGroupCommon": "ボタン",
   "TabButtonsStart": "タブの先頭にボタンを表示",
   "TabButtonsEnd": "タブの末尾にボタンを表示",
   "AddTabTooltip": "新しいタブ : {0} 起動",

@@ -28,6 +28,7 @@
   "ApplySameSettingsToLeftEdge": "Aplicar la misma configuración a las pestañas izquierdas",
   "ApplySameSettingsToRightEdge": "Aplicar la misma configuración a las pestañas derechas",
   "ApplySameSettingsToBottomEdge": "Aplicar la misma configuración a las pestañas inferiores",
+  "TabGroupCommon": "Botones",
   "TabButtonsStart": "Mostrar botones al principio de las pestañas",
   "TabButtonsEnd": "Mostrar botones al final de las pestañas",
   "AddTabTooltip": "Nueva pestaña : Iniciar {0}",

@@ -28,6 +28,7 @@
   "ApplySameSettingsToLeftEdge": "Terapkan pengaturan yang sama ke tab kiri",
   "ApplySameSettingsToRightEdge": "Terapkan pengaturan yang sama ke tab kanan",
   "ApplySameSettingsToBottomEdge": "Terapkan pengaturan yang sama ke tab bawah",
+  "TabGroupCommon": "Tombol",
   "TabButtonsStart": "Tampilkan tombol di awal tab",
   "TabButtonsEnd": "Tampilkan tombol di akhir tab",
   "AddTabTooltip": "Tab baru : Jalankan {0}",

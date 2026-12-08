@@ -28,6 +28,7 @@
   "ApplySameSettingsToLeftEdge": "將相同設定套用至左側分頁",
   "ApplySameSettingsToRightEdge": "將相同設定套用至右側分頁",
   "ApplySameSettingsToBottomEdge": "將相同設定套用至下方分頁",
+  "TabGroupCommon": "按鈕",
   "TabButtonsStart": "在分頁開頭顯示按鈕",
   "TabButtonsEnd": "在分頁末尾顯示按鈕",
   "AddTabTooltip": "新增分頁 : 啟動 {0}",

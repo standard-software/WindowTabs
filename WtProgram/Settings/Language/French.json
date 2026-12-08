@@ -28,6 +28,7 @@
   "ApplySameSettingsToLeftEdge": "Appliquer les mêmes réglages aux onglets de gauche",
   "ApplySameSettingsToRightEdge": "Appliquer les mêmes réglages aux onglets de droite",
   "ApplySameSettingsToBottomEdge": "Appliquer les mêmes réglages aux onglets du bas",
+  "TabGroupCommon": "Boutons",
   "TabButtonsStart": "Afficher les boutons au début des onglets",
   "TabButtonsEnd": "Afficher les boutons à la fin des onglets",
   "AddTabTooltip": "Nouvel onglet : Lancer {0}",

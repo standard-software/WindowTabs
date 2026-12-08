@@ -810,6 +810,15 @@ module UIHelper =
     let settingsPagePadding = Padding(settingsPageMarginPx)
 
     let settingsRowHeightPx = SettingsField.rowHeightPx
+    // Replace a placeholder form row with an empty half-row before DPI scaling.
+    let settingsHalfRowGap (panel:TableLayoutPanel) row =
+        for column in 0 .. panel.ColumnCount - 1 do
+            let control = panel.GetControlFromPosition(column, row)
+            panel.Controls.Remove(control)
+            control.Dispose()
+        panel.RowStyles.[row].SizeType <- SizeType.Absolute
+        panel.RowStyles.[row].Height <- float32 (settingsRowHeightPx / 2)
+
     let settingsRowMarginPx = SettingsField.rowMarginPx
     let private rowContentHeightPx = settingsRowHeightPx - 2 * settingsRowMarginPx
 

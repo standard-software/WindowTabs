@@ -34,7 +34,7 @@ module TabEdgeSettings =
     /// here. The groups read the values again (TabStripDecorator); the top
     /// edge's appearance, alignment and direction go on arriving through
     /// today's notifications of those settings.
-    let changed = Event<unit>()
+    let changed = Event<JObject>()
 
     [<Literal>]
     let allowedKey = "TabEdges"
