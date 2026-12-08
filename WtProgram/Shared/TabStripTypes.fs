@@ -44,6 +44,7 @@ and TabDragInfo = {
     //   sourceLockWindowPosition: the source group's per-group lock. A tab
     //   dragged out keeps it, so a window that could not be moved does not
     //   suddenly become movable by being detached.
+    sourceToolbarPosition: string option
     sourceLockWindowPosition: bool
     sourceTabAligns: List<TabAlign>
     sourceCenteredTabEdges: Set<TabEdges.Edge>

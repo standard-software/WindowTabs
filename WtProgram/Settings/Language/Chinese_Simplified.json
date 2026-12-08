@@ -29,6 +29,8 @@
   "ApplySameSettingsToRightEdge": "将相同设置应用到右侧标签页",
   "ApplySameSettingsToBottomEdge": "将相同设置应用到底部标签页",
   "TabGroupCommon": "按钮",
+  "ShowToolbar": "显示工具栏",
+  "ToolbarFirst": "显示在首个有标签的边",
   "ToolButtonsDisplay": "工具按钮",
   "ToolButtonsNone": "不显示",
   "ToolButtonsFirst": "显示在首个有标签的边（上、左、右、下）",

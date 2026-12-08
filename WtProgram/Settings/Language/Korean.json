@@ -29,6 +29,8 @@
   "ApplySameSettingsToRightEdge": "오른쪽 탭에 동일한 설정 적용",
   "ApplySameSettingsToBottomEdge": "아래쪽 탭에 동일한 설정 적용",
   "TabGroupCommon": "버튼",
+  "ShowToolbar": "도구 모음 표시",
+  "ToolbarFirst": "탭이 있는 첫 방향에 표시",
   "ToolButtonsDisplay": "도구 버튼",
   "ToolButtonsNone": "표시하지 않음",
   "ToolButtonsFirst": "탭이 있는 첫 방향에 표시(위, 왼쪽, 오른쪽, 아래)",

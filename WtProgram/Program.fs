@@ -325,6 +325,7 @@ type Program() as this =
     // The lock of the group a tab was dragged out of, waiting for the group
     // it lands in to be created (see IProgram.markDetachedLock).
     let pendingDetachedCenteredEdges = Cell.create(Map2<IntPtr, Set<TabEdges.Edge>>())
+    let pendingDetachedToolbars = Cell.create(Map2<IntPtr, string>())
     let pendingDetachedLocks = Cell.create(Map2<IntPtr, bool>())
     // Case C: hwnds recently placed into a group via the multi-select
     // drag-detach path. removeUntabableWindows skips these for a short
@@ -696,6 +697,12 @@ type Program() as this =
         InputStallTrace.start version
 #endif
         Desktop(this :> IDesktopNotification).ignore
+        let mutable previousToolbarPosition = (TabEdgeSettings.toolButtons settingsManager.settingsJsonReadOnly).position
+        TabEdgeSettings.changed.Publish.Add(fun root ->
+            let position = (TabEdgeSettings.toolButtons root).position
+            invoker.asyncInvoke(fun () ->
+                if previousToolbarPosition <> position then pendingDetachedToolbars.set(Map2<IntPtr, string>())
+                previousToolbarPosition <- position))
         TabEdgeSettings.placementChanged.Publish.Add(fun changes ->
             // Settings edits and these caches belong to the main thread.
             let apply = TabEdgeSettings.applyPlacementChanges changes
@@ -1873,6 +1880,9 @@ type Program() as this =
                 PerfTrace.time "syncWindowTitles" (fun () -> this.syncWindowTitles())
             PerfTrace.time "pass.destroyEmpty" (fun () -> this.destroyEmptyGroups())
             PerfTrace.time "pass.removeUntabable" (fun () -> this.removeUntabableWindows())
+            // A completed grouping pass consumes successful drops; retire cancelled ones.
+            if this.isTabMonitoringSuspended.not then
+                pendingDetachedToolbars.set(Map2<IntPtr, string>())
             // Groups and tabs describe the state a leak would show up in: both
             // should come back down when windows close.
             PerfTrace.gauge "groups" this.desktop.groups.length
@@ -2399,6 +2409,9 @@ type Program() as this =
         let detachedCentered = pendingDetachedCenteredEdges.value.tryFind(hwnd)
         pendingDetachedCenteredEdges.map(fun m -> m.remove hwnd)
         if isNewGroup then detachedCentered |> Option.iter (fun edges -> group.centeredTabEdges <- edges)
+        let detachedToolbar = pendingDetachedToolbars.value.tryFind(hwnd)
+        pendingDetachedToolbars.map(fun m -> m.remove hwnd)
+        if isNewGroup then detachedToolbar |> Option.iter (fun position -> group.toolbarPosition <- Some position)
         let detachedLock = pendingDetachedLocks.value.tryFind(hwnd)
         pendingDetachedLocks.map(fun m -> m.remove hwnd)
         if isNewGroup then detachedLock |> Option.iter (fun locked -> group.lockWindowPosition <- locked)
@@ -2684,6 +2697,7 @@ type Program() as this =
                 // A window closed between leaving its group and rejoining one
                 // never arrives to retire its own entry.
                 pendingRegroups.map(fun m -> m.remove hwnd)
+                pendingDetachedToolbars.map(fun m -> m.remove hwnd)
                 this.destroyEmptyGroups()
                 this.exitIfNeeded()
                 skipFullUpdate <- true
@@ -3043,6 +3057,7 @@ type Program() as this =
             let g = Services.desktop.createGroup()
             g.desktopHome <- Some(desktop)
             g.centeredTabEdges <- source.centeredTabEdges
+            g.toolbarPosition <- source.toolbarPosition
             g.perGroupTabPositionValue <- source.perGroupTabPositionValue
             g.snapTabMarginMode <- source.snapTabMarginMode
             g.lockWindowPosition <- source.lockWindowPosition
@@ -3069,6 +3084,7 @@ type Program() as this =
         match source with
         | :? GroupInfo as info when not members.IsEmpty && not info.isExited && not desktopTransferPending ->
             let centered = source.centeredTabEdges
+            let toolbar = source.toolbarPosition
             let position = source.perGroupTabPositionValue
             let margin = source.snapTabMarginMode
             let locked = source.lockWindowPosition
@@ -3095,6 +3111,7 @@ type Program() as this =
                                 let target = Services.desktop.createGroup()
                                 target.desktopHome <- Some desktop
                                 target.centeredTabEdges <- centered
+                                target.toolbarPosition <- toolbar
                                 target.perGroupTabPositionValue <- position
                                 target.snapTabMarginMode <- margin
                                 target.lockWindowPosition <- locked
@@ -4489,6 +4506,11 @@ type Program() as this =
 
         member x.markDetachedCenteredEdges hwnd edges =
             pendingDetachedCenteredEdges.map(fun m -> m.add hwnd edges)
+        member x.markDetachedToolbar hwnd position =
+            pendingDetachedToolbars.map(fun m ->
+                match TabEdgeSettings.inheritToolButtonOverride position with
+                | Some value -> m.add hwnd value
+                | None -> m.remove hwnd)
         member x.markDetachedLock (hwnd: IntPtr) (locked: bool) =
             pendingDetachedLocks.map(fun m -> m.add hwnd locked)
 

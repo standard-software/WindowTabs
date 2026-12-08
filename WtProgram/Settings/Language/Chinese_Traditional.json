@@ -29,6 +29,8 @@
   "ApplySameSettingsToRightEdge": "將相同設定套用至右側分頁",
   "ApplySameSettingsToBottomEdge": "將相同設定套用至下方分頁",
   "TabGroupCommon": "按鈕",
+  "ShowToolbar": "顯示工具列",
+  "ToolbarFirst": "顯示在首個有分頁的邊",
   "ToolButtonsDisplay": "工具按鈕",
   "ToolButtonsNone": "不顯示",
   "ToolButtonsFirst": "顯示在首個有分頁的邊（上、左、右、下）",

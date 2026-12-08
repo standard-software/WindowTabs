@@ -29,6 +29,8 @@
   "ApplySameSettingsToRightEdge": "Gleiche Einstellungen auf rechte Tabs anwenden",
   "ApplySameSettingsToBottomEdge": "Gleiche Einstellungen auf untere Tabs anwenden",
   "TabGroupCommon": "Schaltflächen",
+  "ShowToolbar": "Symbolleiste anzeigen",
+  "ToolbarFirst": "An der ersten Kante mit Tabs anzeigen",
   "ToolButtonsDisplay": "Werkzeugschaltflächen",
   "ToolButtonsNone": "Nicht anzeigen",
   "ToolButtonsFirst": "An der ersten Kante mit Tabs anzeigen (oben, links, rechts, unten)",

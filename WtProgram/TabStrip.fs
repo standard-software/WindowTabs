@@ -221,6 +221,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // settings have them; an edge tabs may not use shows none.
     let toolButtonsCell = Cell.create(TabEdgeSettings.toolButtons (Newtonsoft.Json.Linq.JObject()))
     let toolButtonOverrideCell = Cell.create(None: string option)
+    let toolButtonOverrideSnapshot = toolButtonOverrideCell.createSnapshot()
     let addTabEdgesCell = Cell.create(Set.empty<TabEdges.Edge>)
     // Configured edge/end pairs; occupied bands determine visibility.
     let addTabHoverCell = Cell.create(None : (TabEdges.Edge * AddTabButton.Slot) option)
@@ -613,7 +614,20 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     member this.setToolButtons(settings: TabEdgeSettings.ToolButtons) =
         this.batch (fun () ->
+            let next = TabEdgeSettings.toolButtonOverrideAfterChange toolButtonsCell.value.position settings.position toolButtonOverrideCell.value
+            if toolButtonOverrideCell.value <> next then toolButtonOverrideCell.set(next)
             if toolButtonsCell.value <> settings then toolButtonsCell.set(settings))
+
+    member this.toolButtonsPositionThreadSafe = toolButtonOverrideSnapshot.value
+    member this.toolButtonsOverride = toolButtonOverrideCell.value
+    member this.setToolButtonsOverride(position: string option) =
+        toolButtonOverrideCell.set(TabEdgeSettings.inheritToolButtonOverride position)
+
+    member this.toolButtonsPosition = this.effectiveToolButtons.position
+
+    member this.setToolButtonsPosition(position: string) =
+        if List.contains position TabEdgeSettings.toolButtonPositions then
+            toolButtonOverrideCell.set(Some position)
 
     member private this.effectiveToolButtons : TabEdgeSettings.ToolButtons =
         TabEdgeSettings.effectiveToolButtons toolButtonsCell.value toolButtonOverrideCell.value

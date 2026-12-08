@@ -29,6 +29,8 @@
   "ApplySameSettingsToRightEdge": "Apply the same settings to the right tabs",
   "ApplySameSettingsToBottomEdge": "Apply the same settings to the bottom tabs",
   "TabGroupCommon": "Buttons",
+  "ShowToolbar": "Show toolbar",
+  "ToolbarFirst": "Show on the first edge with tabs",
   "ToolButtonsDisplay": "Tool buttons",
   "ToolButtonsNone": "Hidden",
   "ToolButtonsFirst": "Show on the first edge with tabs (top, left, right, bottom)",

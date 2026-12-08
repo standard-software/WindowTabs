@@ -29,6 +29,8 @@
   "ApplySameSettingsToRightEdge": "Appliquer les mêmes réglages aux onglets de droite",
   "ApplySameSettingsToBottomEdge": "Appliquer les mêmes réglages aux onglets du bas",
   "TabGroupCommon": "Boutons",
+  "ShowToolbar": "Afficher la barre d’outils",
+  "ToolbarFirst": "Afficher sur le premier bord avec des onglets",
   "ToolButtonsDisplay": "Boutons outils",
   "ToolButtonsNone": "Ne pas afficher",
   "ToolButtonsFirst": "Afficher sur le premier bord avec des onglets (haut, gauche, droite, bas)",

@@ -29,6 +29,8 @@
   "ApplySameSettingsToRightEdge": "Aynı ayarları sağ sekmelere uygula",
   "ApplySameSettingsToBottomEdge": "Aynı ayarları alt sekmelere uygula",
   "TabGroupCommon": "Düğmeler",
+  "ShowToolbar": "Araç çubuğunu göster",
+  "ToolbarFirst": "Sekme bulunan ilk kenarda göster",
   "ToolButtonsDisplay": "Araç düğmeleri",
   "ToolButtonsNone": "Gösterme",
   "ToolButtonsFirst": "Sekme bulunan ilk kenarda göster (üst, sol, sağ, alt)",

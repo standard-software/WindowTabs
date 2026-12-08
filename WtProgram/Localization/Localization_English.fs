@@ -51,6 +51,8 @@ module Localization_English =
         ("UseTopTabs", "Use top tabs")
         ("ApplySameSettingsToTopEdge", "Apply the same settings to the top tabs")
         ("TabGroupCommon", "Buttons")
+        ("ShowToolbar", "Show toolbar")
+        ("ToolbarFirst", "Show on the first edge with tabs")
         ("ToolButtonsDisplay", "Tool buttons")
         ("ToolButtonsNone", "Hidden")
         ("ToolButtonsFirst", "Show on the first edge with tabs (top, left, right, bottom)")

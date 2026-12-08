@@ -29,6 +29,8 @@
   "ApplySameSettingsToRightEdge": "Zastosuj te same ustawienia do prawych kart",
   "ApplySameSettingsToBottomEdge": "Zastosuj te same ustawienia do dolnych kart",
   "TabGroupCommon": "Przyciski",
+  "ShowToolbar": "Pokaż pasek narzędzi",
+  "ToolbarFirst": "Pokaż na pierwszej krawędzi z kartami",
   "ToolButtonsDisplay": "Przyciski narzędzi",
   "ToolButtonsNone": "Nie pokazuj",
   "ToolButtonsFirst": "Pokaż na pierwszej krawędzi z kartami (góra, lewo, prawo, dół)",

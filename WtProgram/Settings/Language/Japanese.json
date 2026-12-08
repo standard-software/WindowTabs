@@ -29,6 +29,8 @@
   "ApplySameSettingsToRightEdge": "右タブを同じ設定にする",
   "ApplySameSettingsToBottomEdge": "下タブを同じ設定にする",
   "TabGroupCommon": "ボタン",
+  "ShowToolbar": "ツールバーの表示",
+  "ToolbarFirst": "先頭のタブ方向に表示",
   "ToolButtonsDisplay": "ツールボタン",
   "ToolButtonsNone": "表示しない",
   "ToolButtonsFirst": "先頭のタブ方向に表示(上左右下の順)",

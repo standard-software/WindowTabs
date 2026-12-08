@@ -219,6 +219,7 @@ type IProgram =
     // value waits here under the window's handle, the way the snap margin of
     // a snap-on-detach does.
     abstract member markDetachedCenteredEdges : IntPtr -> Set<TabEdges.Edge> -> unit
+    abstract member markDetachedToolbar : IntPtr -> string option -> unit
     abstract member markDetachedLock : IntPtr -> bool -> unit
 
 type IGroup =
@@ -237,6 +238,7 @@ type IGroup =
     abstract member visualOrderThreadSafe: List2<IntPtr>
     abstract member destroy: unit -> unit
     abstract member centeredTabEdges: Set<TabEdges.Edge> with get, set
+    abstract member toolbarPosition: string option with get, set
     abstract member perGroupTabPositionValue: string with get, set
     abstract member snapTabHeightMargin: bool with get
     abstract member snapTabMarginMode: string with get, set

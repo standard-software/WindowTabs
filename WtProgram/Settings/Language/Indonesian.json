@@ -29,6 +29,8 @@
   "ApplySameSettingsToRightEdge": "Terapkan pengaturan yang sama ke tab kanan",
   "ApplySameSettingsToBottomEdge": "Terapkan pengaturan yang sama ke tab bawah",
   "TabGroupCommon": "Tombol",
+  "ShowToolbar": "Tampilkan bilah alat",
+  "ToolbarFirst": "Tampilkan di sisi pertama yang memiliki tab",
   "ToolButtonsDisplay": "Tombol alat",
   "ToolButtonsNone": "Jangan tampilkan",
   "ToolButtonsFirst": "Tampilkan di sisi pertama yang memiliki tab (atas, kiri, kanan, bawah)",

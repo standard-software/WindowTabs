@@ -124,6 +124,9 @@ type GroupInfo() as this =
         member x.centeredTabEdges
             with get() = _group.centeredTabEdges
             and set(value) = this.invokeGroup <| fun() -> _group.centeredTabEdges <- value
+        member x.toolbarPosition
+            with get() = _group.ts.toolButtonsPositionThreadSafe
+            and set(value) = this.invokeGroup <| fun() -> _group.ts.setToolButtonsOverride(value)
         member x.perGroupTabPositionValue
             with get() : string = _group.perGroupTabPositionValue
             and set(value:string) = this.invokeGroup <| fun() -> _group.perGroupTabPositionValue <- value
@@ -203,8 +206,10 @@ type Desktop(notify:IDesktopNotification) as this =
             let ig = group.cast<IGroup>()
             group.exited.Add <| fun _ -> exitedEvent.Trigger ig
             group.removed.Add <| fun _ -> removedEvent.Trigger ig
-            TabStripDecorator(group.group, fun (hwnd, edge) ->
+            TabStripDecorator(group.group, fun (hwnd, edge, centered, toolbar) ->
                 invoker.asyncInvoke <| fun() ->
+                    Services.program.markDetachedCenteredEdges hwnd centered
+                    Services.program.markDetachedToolbar hwnd toolbar
                     notify.dragDrop(hwnd, None, Some edge)
                     notify.dragEnd()
             ).ignore
@@ -427,6 +432,7 @@ type Desktop(notify:IDesktopNotification) as this =
                         newGroup.centeredTabEdges <- centered |> Set.filter (fun e -> dragInfo.sourceTabEdges |> Map.exists (fun _ source -> source = e))
                         if snapMonitor.IsSome then newGroup.snapTabMarginMode <- dragInfo.sourceSnapTabMarginMode
                         newGroup.lockWindowPosition <- dragInfo.sourceLockWindowPosition
+                        newGroup.toolbarPosition <- dragInfo.sourceToolbarPosition
                         let addDetached h =
                             match newGroup with
                             | :? GroupInfo as gi -> gi.addWindowWith(h, fun wg -> wg.addWindow(h, false, edge=edges.[h]))
@@ -457,6 +463,7 @@ type Desktop(notify:IDesktopNotification) as this =
                         os.setZorder(List2([WindowHandleTypes.HWND_TOP; hwnd]))
                     Services.program.markDetachedCenteredEdges hwnd (centered |> Set.filter ((=) dragInfo.sourceTabEdges.[hwnd]))
                     Services.program.markDetachedLock hwnd dragInfo.sourceLockWindowPosition
+                    Services.program.markDetachedToolbar hwnd dragInfo.sourceToolbarPosition
                     notify.dragDrop(hwnd, (snapMonitor |> Option.map (fun _ -> dragInfo.sourceSnapTabMarginMode)), Some edges.[hwnd])
             match snapMonitor with
             | Some(mon) ->

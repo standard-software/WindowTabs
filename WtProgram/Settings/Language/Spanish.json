@@ -29,6 +29,8 @@
   "ApplySameSettingsToRightEdge": "Aplicar la misma configuración a las pestañas derechas",
   "ApplySameSettingsToBottomEdge": "Aplicar la misma configuración a las pestañas inferiores",
   "TabGroupCommon": "Botones",
+  "ShowToolbar": "Mostrar barra de herramientas",
+  "ToolbarFirst": "Mostrar en el primer borde con pestañas",
   "ToolButtonsDisplay": "Botones de herramientas",
   "ToolButtonsNone": "No mostrar",
   "ToolButtonsFirst": "Mostrar en el primer borde con pestañas (arriba, izquierda, derecha, abajo)",

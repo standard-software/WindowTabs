@@ -29,6 +29,8 @@
   "ApplySameSettingsToRightEdge": "Aplicar as mesmas configurações às guias à direita",
   "ApplySameSettingsToBottomEdge": "Aplicar as mesmas configurações às guias inferiores",
   "TabGroupCommon": "Botões",
+  "ShowToolbar": "Mostrar barra de ferramentas",
+  "ToolbarFirst": "Mostrar na primeira borda com abas",
   "ToolButtonsDisplay": "Botões de ferramentas",
   "ToolButtonsNone": "Não mostrar",
   "ToolButtonsFirst": "Mostrar na primeira borda com abas (superior, esquerda, direita, inferior)",

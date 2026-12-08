@@ -29,6 +29,8 @@
   "ApplySameSettingsToRightEdge": "Áp dụng cùng cài đặt cho thẻ phải",
   "ApplySameSettingsToBottomEdge": "Áp dụng cùng cài đặt cho thẻ dưới",
   "TabGroupCommon": "Nút",
+  "ShowToolbar": "Hiển thị thanh công cụ",
+  "ToolbarFirst": "Hiển thị ở cạnh đầu tiên có thẻ",
   "ToolButtonsDisplay": "Nút công cụ",
   "ToolButtonsNone": "Không hiển thị",
   "ToolButtonsFirst": "Hiển thị ở cạnh đầu tiên có thẻ (trên, trái, phải, dưới)",

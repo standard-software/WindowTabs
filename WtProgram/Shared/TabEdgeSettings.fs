@@ -260,6 +260,8 @@ module TabEdgeSettings =
     /// Repair empty content on read without changing position or writing settings.
     let restoreDefaultToolButton settings =
         if settings.groupMenu || settings.closeAll then settings else { settings with closeAll = true }
+    let inheritToolButtonOverride position =
+        position |> Option.filter (fun value -> List.contains value toolButtonPositions)
     let menuEnabled settings = settings.position <> "none" && settings.groupMenu
     let closeEnabled settings = settings.position <> "none" && settings.closeAll
 
@@ -276,6 +278,10 @@ module TabEdgeSettings =
           closeAll = defaultArg (boolIn root "ToolButtonsCloseAll") legacyClose
           hideGroupItems = position <> "none" && menu && defaultArg (boolIn root "HideGroupItemsInTabMenu") true }
         |> restoreDefaultToolButton
+
+    /// A group override is transient; only a changed global position clears it.
+    let toolButtonOverrideAfterChange previousPosition nextPosition overridePosition =
+        if previousPosition <> nextPosition then None else overridePosition
 
     let effectiveToolButtons settings overridePosition =
         { settings with position = defaultArg overridePosition settings.position }

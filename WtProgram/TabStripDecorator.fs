@@ -140,7 +140,7 @@ type MonitorScreen(mon: Mon) =
         | _ -> false
     override this.GetHashCode() = mon.hMonitor.GetHashCode()
 
-type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge -> unit) as this =
+type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge * Set<TabEdges.Edge> * string option -> unit) as this =
     // A detached snap must not copy the source's centered state back afterwards.
     let detachedCenteredOverrides = System.Collections.Generic.Dictionary<IntPtr, Set<TabEdges.Edge>>()
     let detachedCentered hwnd =
@@ -150,8 +150,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     let notifyDetached (hwnd, edge) =
         let centered = detachedCentered hwnd |> Set.filter ((=) edge)
         detachedCenteredOverrides.Remove(hwnd) |> ignore
-        Services.program.markDetachedCenteredEdges hwnd centered
-        notifyDetached(hwnd, edge)
+        notifyDetached(hwnd, edge, centered, group.ts.toolButtonsOverride)
 
     // Static registry for all TabStripDecorator instances
     static let mutable decorators = System.Collections.Generic.Dictionary<IntPtr, TabStripDecorator>()
@@ -4492,12 +4491,24 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 flags = List2()
             })
 
+        let toolbarMenu =
+            let captions = ["ToolButtonsNone"; "ToolbarFirst"; "ToolButtonsTop"; "ToolButtonsLeft"; "ToolButtonsRight"; "ToolButtonsBottom"]
+            CmiPopUp({
+                text = Localization.getString "ShowToolbar"
+                image = None
+                items = List2(List.zip TabEdgeSettings.toolButtonPositions captions |> List.map (fun (position, caption) ->
+                    CmiRegular({ text = Localization.getString caption; image = None
+                                 flags = checked(this.ts.toolButtonsPosition = position)
+                                 click = fun () -> this.ts.setToolButtonsPosition(position) })))
+                flags = List2()
+            })
+
         if groupOnly then
             let header = CmiRegular({ text = String.Format(Localization.getString("GroupMenuHeader"), this.ts.visualOrder.count);
                                      image = None; flags = List2([MenuFlags.MF_GRAYED]); click = fun() -> () })
             List2([header; CmiSeparator] @
                   (if positionMoveMenuItems.IsEmpty then [] else positionMoveMenuItems @ [CmiSeparator]) @
-                  [moveTabGroupToGroupMenu; linkTabsFromGroupMenu; CmiSeparator; groupBehaviorMenu
+                  [moveTabGroupToGroupMenu; linkTabsFromGroupMenu; CmiSeparator; groupBehaviorMenu; toolbarMenu
                    CmiSeparator; managerItem])
         else
             List2(
@@ -4573,6 +4584,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 )
                 Some(CmiSeparator)
                 (if showGroupItems then Some(groupBehaviorMenu) else None)
+                (if showGroupItems then Some(toolbarMenu) else None)
                 Some(tabPositionSubMenu)
                 if TabEdges.isSingleEdge this.ts.allowedEdges then None else Some(tabDirectionSubMenu)
                 Some(tabPinSubMenu)
@@ -5494,6 +5506,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                           let restored = FramePlacement.restoredBounds window
                                           (FramePlacement.read hwnd frameMargins.[hwnd] restored).size
                                       sourceSnapTabMarginMode = group.snapTabMarginMode
+                                      sourceToolbarPosition = this.ts.toolButtonsOverride
                                       sourceLockWindowPosition = group.lockWindowPosition
                                       sourceTabAligns = (hwnd :: selectedSnapshot) |> List.map group.getTabAlign
                                       sourceCenteredTabEdges = group.centeredTabEdges
