@@ -2,6 +2,12 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.08_next12
+
+- Fix: with an always-on-top window in a tab group, the other tabs
+  could not be selected
+  - Other windows in the group could also become always-on-top
+
 ## version ss_2026.12.08_next11
 
 - Tests: three tests brought up to date with earlier changes
