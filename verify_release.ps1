@@ -4,13 +4,16 @@
 #                 WtProgram\bin\Release\Settings and Settings\Language against the
 #                 <File> entries in WtSetup\WtSetup.wxs (the MSI file list
 #                 is static; unlisted files are omitted silently, which is
-#                 how the ss_2026.07.16 MSI shipped without 6 languages)
+#                 how the ss_2026.07.16 MSI shipped without 6 languages),
+#                 and check that no debug-only environment variable name
+#                 is left in the Release executable
 #   -Phase post : after the MSI build — administrative-extract the MSI and
 #                 compare its ACTUAL contents against the build output
 param(
     [Parameter(Mandatory=$true)][ValidateSet('pre','post')] [string]$Phase,
     [string]$Wxs = 'WtSetup\WtSetup.wxs',
-    [string]$Msi = 'exe\installer\WtSetup.msi'
+    [string]$Msi = 'exe\installer\WtSetup.msi',
+    [string]$Exe = 'WtProgram\bin\Release\WindowTabs.exe'
 )
 $ErrorActionPreference = 'Stop'
 $failed = $false
@@ -43,6 +46,22 @@ if ($Phase -eq 'pre') {
         if (-not $missingInWxs -and -not $missingOnDisk) {
             Write-Host "  ${folder}: $($disk.Count) file(s) in sync with WtSetup.wxs"
         }
+    }
+    # Environment variables read only by debug builds are all named
+    # WINDOWTABS_<NAME>. The code that reads them is compiled out of a
+    # Release build, so none of those names may be left in the executable.
+    # .NET stores string literals as UTF-16 at odd or even offsets, so the
+    # bytes are read one char per byte and matched with the zero bytes spelled out.
+    $exeText = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes((Resolve-Path $Exe).Path))
+    $prefix = -join ('WINDOWTABS_'.ToCharArray() | ForEach-Object { "$_\x00" })
+    $debugNames = @([regex]::Matches($exeText, "$prefix(?:[A-Z0-9_]\x00)+") |
+        ForEach-Object { $_.Value -replace "\x00", '' } | Sort-Object -Unique)
+    if ($debugNames) {
+        $failed = $true
+        Write-Host "ERROR: debug-only environment variable name(s) left in ${Exe}: $($debugNames -join ', ')"
+        Write-Host "       Put the code that reads them inside #if DEBUG."
+    } else {
+        Write-Host "  No debug-only environment variable name in $Exe"
     }
 }
 else {
