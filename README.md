@@ -144,14 +144,20 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 - Right-click: choose the program to launch from a list.
 - Show or hide the button for each edge.
 
-### Close-all-tabs button
+### Tool buttons
 
 ![Right-click menu of the close-all-tabs button](README_Image/ShotCloseAllMenu.png)
 
-- Show a close-all-tabs button [x].
+- Show a close-all-tabs button [x] after the last tab.
 - Left-click: close all tabs after a confirmation.
 - Right-click: close all tabs, the selected tabs, or the unselected tabs, for the whole group or for one edge, without a confirmation.
-- There is one button per group. Choose its edge and position from a list on the Interaction page.
+
+![Menu of the group menu button](README_Image/ShotGroupMenu.png)
+
+- Show a group menu button [≡] before the first tab.
+- Click: open a menu for the whole group, such as moving the tab group, joining it with another group, and its behavior settings.
+
+- [≡] and [x] are tool buttons, shown together on one edge of the group.
 
 ### More tab commands
 
@@ -195,6 +201,13 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 - Set styles, sizes, and alignment separately for each edge.
 - Side tabs support vertical or horizontal text, and changes apply without restarting.
 
+### Tool buttons and tab buttons
+
+![Buttons settings](README_Image/SettingsButtons.png)
+
+- Choose the edge for the tool buttons (the group menu button [≡] and the close-all-tabs button [x]) and which of them to show.
+- Choose what a click on the close-all-tabs button does, and how the close button on tabs and the pin button on pinned tabs are shown.
+
 ### Dark mode and color themes
 
 ![Color settings](README_Image/SettingsColor.png)
@@ -209,7 +222,7 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 - Edit and save themes, and share them through the clipboard.
 - You can also submit themes through [WindowTabs GitHub Issues](https://github.com/standard-software/WindowTabs/issues).
 
-### Buttons and movement
+### Snapping and mouse actions
 
 ![Interaction settings](README_Image/SettingsInteraction.png)
 

@@ -144,14 +144,20 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 - 右クリック: 起動するプログラムを一覧から選べます。
 - 表示するかどうかは、辺ごとに設定できます。
 
-### すべてのタブを閉じるボタン
+### ツールボタン
 
 ![すべてのタブを閉じるボタンの右クリックメニュー](README_Image/ShotCloseAllMenu_Japanese.png)
 
-- すべてのタブを閉じるボタン [x] を表示できます。
+- タブの末尾に、すべてのタブを閉じるボタン [x] を表示できます。
 - 左クリック: 確認のあと、すべてのタブを閉じます。
 - 右クリック: グループ全体か辺ごとに、すべてのタブ・選択しているタブ・選択していないタブを、確認なしで閉じます。
-- ボタンはグループに 1 つです。表示する辺と位置は、「操作」ページの一覧から選べます。
+
+![グループメニューボタンのメニュー](README_Image/ShotGroupMenu_Japanese.png)
+
+- タブの先頭に、グループメニューボタン [≡] を表示できます。
+- クリック: タブグループの位置移動・連結・動作の設定など、グループ全体の操作のメニューを開きます。
+
+- [≡] と [x] はツールボタンとして、グループの 1 つの辺にまとめて表示します。
 
 ### その他のタブ操作
 
@@ -195,6 +201,13 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 - 四辺それぞれにスタイル・大きさ・寄せを設定できます。
 - 左右のタブは縦書きと横書きを選べ、変更は再起動なしで反映されます。
 
+### ツールボタンとタブのボタンの設定
+
+![ボタンの設定](README_Image/SettingsButtons_Japanese.png)
+
+- ツールボタン（グループメニューボタン [≡]、すべてのタブを閉じるボタン [x]）を表示する辺と、表示するボタンを選べます。
+- すべてのタブを閉じるボタンをクリックしたときの動作、タブを閉じるボタンとピン止めタブのピンボタンの表示を選べます。
+
 ### ダークモードとカラーテーマ
 
 ![Color settings](README_Image/SettingsColor_Japanese.png)
@@ -209,7 +222,7 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 - テーマは編集・保存し、クリップボードで共有できます。
 - 作成したテーマは [WindowTabs GitHub Issues](https://github.com/standard-software/WindowTabs/issues) にもお寄せください。
 
-### ボタンと移動の操作設定
+### スナップとマウスの操作設定
 
 ![Interaction settings](README_Image/SettingsInteraction_Japanese.png)
 
