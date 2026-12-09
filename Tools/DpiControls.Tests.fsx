@@ -122,11 +122,26 @@ let run () =
                  |> Array.find(fun f -> f.Name.StartsWith("loadedStrings"))
     loaded.SetValue(null, Some(dictionary :> System.Collections.Generic.IDictionary<string,string>))
     let build = typeof<AppDialog.Buttons>.Assembly.GetType("Bemo.AppDialog").GetMethod("build",BindingFlags.Static ||| BindingFlags.NonPublic ||| BindingFlags.Public)
-    for english in [false; true] do
-        use dialog = build.Invoke(null,[|box(None:IWin32Window option);box "Language Change";box "Message";box AppDialog.OkOnly;box AppDialog.DefaultOk;box english|]) :?> Form
-        let ok = dialog.Controls |> Seq.cast<Control> |> Seq.pick(function :? Button as b -> Some b | _ -> None)
-        check (sprintf "OK caption policy english=%b" english) (ok.Text = (if english then "OK" else "Translated OK"))
-        check "confirmation is DPI-aware" (dialog :? DpiAwareDialog)
+    let placements = [None; Some(Rectangle(100,100,600,400), Rectangle(0,0,1200,900), 1.75)]
+    for placement in placements do
+        for english in [false; true] do
+            for buttons in [AppDialog.OkOnly; AppDialog.OkCancel] do
+                use dialog = build.Invoke(null,[|box(None:IWin32Window option);box placement;box "Language Change";box "Message";box buttons;box AppDialog.DefaultOk;box english|]) :?> Form
+                let actualButtons = dialog.Controls |> Seq.cast<Control> |> Seq.choose(function :? Button as b -> Some b | _ -> None) |> Seq.toList
+                let ok = actualButtons |> List.find(fun b -> b.DialogResult = DialogResult.OK)
+                check (sprintf "OK caption policy english=%b" english) (ok.Text = (if english then "OK" else "Translated OK"))
+                check "button count matches requested layout" (actualButtons.Length = (if buttons = AppDialog.OkOnly then 1 else 2))
+                if buttons = AppDialog.OkCancel then
+                    let cancel = actualButtons |> List.find(fun b -> b.DialogResult = DialogResult.Cancel)
+                    check (sprintf "Cancel caption policy english=%b" english) (cancel.Text = (if english then "Cancel" else "Translated Cancel"))
+                check "confirmation is DPI-aware" (dialog :? DpiAwareDialog)
+                check "confirmation remains hidden" (not dialog.Visible)
+                match placement with
+                | Some(bounds, _, scale) ->
+                    check "explicit placement uses manual positioning" (dialog.StartPosition = FormStartPosition.Manual)
+                    check "explicit placement seeds the target location" (dialog.Location = bounds.Location)
+                    check "explicit placement scales buttons" (ok.Width = Dpi.px scale 80)
+                | None -> check "ownerless default placement centers on screen" (dialog.StartPosition = FormStartPosition.CenterScreen)
     for radio in [false;true] do
         use bitmap = new Bitmap(40,40)
         use graphics = Graphics.FromImage bitmap

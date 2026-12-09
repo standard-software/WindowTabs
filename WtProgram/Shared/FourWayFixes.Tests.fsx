@@ -51,6 +51,10 @@ for edge,expected in [Edge.Left,AlignStart;Edge.Right,AlignEnd;Edge.Bottom,Align
     equal "panel values reach missing alignment" expected (defaultAlignment edge AlignEnd defaults)
 printfn "%d checks, 0 failures" checks
 let keys = ["NewTabBelowInGroup"; "CloseTabsBelowFormat"; "CloseTabsAboveFormat"; "AlignAllToTopFormat"; "AlignAllToBottomFormat"; "AlignThisTabTop"; "AlignThisTabBottom"; "AlignSelectedTabsTopFormat"; "AlignSelectedTabsTopPlusTargetFormat"; "AlignSelectedTabsBottomFormat"; "AlignSelectedTabsBottomPlusTargetFormat"]
+// Keep the UI contract explicit and verify the production choices use these keys.
+let snapKeys = ["SnapTabMarginMode"; "SnapDetectionMode"; "SnapDetectionWindowTabs"; "SnapDetectionAll"]
+equal "snap detection choices" ["SnapDetectionWindowTabs"; "SnapDetectionAll"] (SnapTabMarginMode.choices |> List.map snd)
+let retiredSnapKeys = ["SnapTabMarginNone"; "SnapTabMarginWindowTabs"; "SnapTabMarginAll"; "SnapTabHeightMargin"; "SnapTabMarginTop"]
 let languageDir = System.IO.Path.Combine(__SOURCE_DIRECTORY__, "../Settings/Language")
 let files = System.IO.Directory.GetFiles(languageDir, "*.json") |> Array.filter(fun p -> System.IO.Path.GetFileName(p) <> "FileList.json")
 equal "language count" 16 files.Length
@@ -61,10 +65,11 @@ for file in files do
         equal "translated key exists" true (json.[key] <> null && not (System.String.IsNullOrWhiteSpace(string json.[key])))
         equal "key unique" 1 (System.Text.RegularExpressions.Regex.Matches(text, "\"" + key + "\"\\s*:").Count)
         if key.EndsWith("Format") then equal "format placeholder" true ((string json.[key]).Contains("{0}"))
-    for key in ["SnapTabMarginMode"; "SnapTabMarginNone"; "SnapTabMarginWindowTabs"; "SnapTabMarginAll"] do
-        equal "snap mode caption exists" true (json.[key] <> null && not (System.String.IsNullOrWhiteSpace(string json.[key])))
-    equal "old snap checkbox caption removed" true (isNull json.["SnapTabHeightMargin"])
-    equal "old snap menu caption removed" true (isNull json.["SnapTabMarginTop"])
+    for key in snapKeys do
+        equal "snap caption exists" true (json.[key] <> null && not (System.String.IsNullOrWhiteSpace(string json.[key])))
+        equal "snap caption unique" 1 (System.Text.RegularExpressions.Regex.Matches(text, "\"" + key + "\"\\s*:").Count)
+    for key in retiredSnapKeys do
+        equal "retired snap caption removed" true (isNull json.[key])
 let english = System.IO.File.ReadAllText(System.IO.Path.Combine(__SOURCE_DIRECTORY__, "../Localization/Localization_English.fs"))
-for key in keys do equal "English fallback exists" true (english.Contains("(\"" + key + "\","))
+for key in keys @ snapKeys do equal "English fallback exists" true (english.Contains("(\"" + key + "\","))
 printfn "Total: %d checks, 0 failures" checks

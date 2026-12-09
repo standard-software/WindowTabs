@@ -72,9 +72,25 @@ for align in [AlignStart; AlignEnd] do
         equal "alignment" (TabEdgeSettings.alignName align) (string result.["tabpositionbydefault"])
         equal "direction uses legacy top values" (if direction = Direction.AlwaysInside then "down" else "auto") (string result.["tabverticaldirection"])
         equal "unrelated appearance retained" 7 (int a.["other"])
-        equal "no separate top object" true (isNull result.["TabEdgeTop"])
+        let expectedPlacement = if align = AlignEnd then "End" else "Start"
+        equal "top placement copied" expectedPlacement (TabEdgeSettings.placementOf result Edge.Top)
+        equal "top object contains only placement" ["tabPlacement"]
+            ((result.["TabEdgeTop"] :?> JObject).Properties() |> Seq.map(fun p -> p.Name) |> Seq.toList)
+        equal "top placement stored explicitly" expectedPlacement (string result.["TabEdgeTop"].["tabPlacement"])
         equal "no duplicate case variant" true (isNull result.["TabAppearance"])
         equal "allowed unchanged" [Edge.Bottom] (TabEdgeSettings.listedOf result)
         equal "source unchanged" before (root.ToString())
         equal "repeat stable" (result.ToString()) ((TabEdgeSettings.copyOppositeValues result Edge.Bottom source).ToString())
+// Center placement must survive copying in both directions on both axes.
+for sourceEdge, destination in [Edge.Top, Edge.Bottom; Edge.Bottom, Edge.Top; Edge.Left, Edge.Right; Edge.Right, Edge.Left] do
+    let root = TabEdgeSettings.withPlacement (JObject()) sourceEdge "Center"
+    TabEdgeSettings.writeString root destination "other" "synthetic-value"
+    let before = root.ToString()
+    let source = { TabEdgeSettings.noValues with align = Some AlignEnd }
+    let result = TabEdgeSettings.copyOppositeValues root sourceEdge source
+    equal "center copied instead of fallback alignment" "Center" (TabEdgeSettings.placementOf result destination)
+    equal "source center retained" "Center" (TabEdgeSettings.placementOf result sourceEdge)
+    equal "unrelated destination setting retained" "synthetic-value" (string result.[TabEdgeSettings.edgeKey destination].["other"])
+    equal "center copy input unchanged" before (root.ToString())
+    equal "center copy repeat stable" (result.ToString()) ((TabEdgeSettings.copyOppositeValues result sourceEdge source).ToString())
 printfn "CopyEdgeAppearance including reverse directions: %d checks passed" checks
