@@ -911,6 +911,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 #else
         this.clearTabActivationRetry()
 #endif
+        // Some callers only cancel; let the next normal refresh collect skipped work.
+        if tabActivationRetrySkippedSaveZorder then lastStripSignature <- null
 
 #if DEBUG
     member private this.clearTabActivationRetry(reason: string) =
@@ -944,31 +946,41 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         match pending with
         | Some(target, previous, deadline, request, force, seen) ->
             let current = WinUserApi.GetForegroundWindow()
+            let otherMember = current <> target && this.windows.contains(current)
             let reason =
                 if seen || current = target then "target-foreground"
                 elif request <> TabActivationRequests.current() then "new-request"
-                elif stripClock.ElapsedMilliseconds >= deadline + (if current = previous then 600L else 0L) then "expired"
+                elif stripClock.ElapsedMilliseconds >= deadline + (if otherMember then 600L else 0L) then "expired"
                 elif isDestroyed.value || not desktopShown then "inactive"
                 elif not (this.windows.contains(target) && this.windows.contains(previous)) then "membership"
-                elif current <> IntPtr.Zero && current <> previous then "other-foreground"
+                elif current <> IntPtr.Zero && not (this.windows.contains(current)) then "other-foreground"
                 else ""
+            if reason <> "" then
 #if DEBUG
-            if reason <> "" then this.clearTabActivationRetry(reason)
+                this.clearTabActivationRetry(reason)
 #else
-            if reason <> "" then this.clearTabActivationRetry()
+                this.clearTabActivationRetry()
 #endif
-            elif tabActivationRetryReady && current = previous then
+                // A newer activation owns selection until its normal save completes.
+                if reason <> "new-request" && not isDestroyed.value &&
+                   not tabActivationRetryRunning && tabActivationRetrySkippedSaveZorder then
+#if DEBUG
+                    this.saveZorder("retry-cancel")
+#else
+                    this.saveZorder()
+#endif
+            elif tabActivationRetryReady && otherMember then
                 // Consume before native calls, which can pump messages. No retry is queued.
+                let foreground = WinUserApi.GetForegroundWindow()
                 let fire = lock retryGate (fun () ->
                     match tabActivationRetry with
                     | Some(_, _, _, _, _, false) when request = TabActivationRequests.current() &&
                                                                       stripClock.ElapsedMilliseconds < deadline + 600L &&
-                                                                      WinUserApi.GetForegroundWindow() = previous ->
+                                                                      foreground <> target && this.windows.contains(foreground) ->
                         tabActivationRetry <- None
                         true
                     | _ -> false)
                 if fire then
-                    tabActivationRetrySkippedSaveZorder <- false
                     tabActivationRetryRunning <- true
                     try
 #if DEBUG
@@ -983,7 +995,6 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                     finally
                         tabActivationRetryRunning <- false
                         if not isDestroyed.value && tabActivationRetrySkippedSaveZorder then
-                            tabActivationRetrySkippedSaveZorder <- false
 #if DEBUG
                             this.saveZorder("retry-complete")
 #else
@@ -1268,7 +1279,18 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 #else
     member private this.saveZorder() =
 #endif
-        if tabActivationRetryRunning then
+        let pending = lock retryGate (fun () -> tabActivationRetry)
+        let pendingOtherMember =
+            match pending with
+            | Some(target, previous, deadline, request, _, false)
+                when request = TabActivationRequests.current() &&
+                     stripClock.ElapsedMilliseconds < deadline + 600L &&
+                     not isDestroyed.value && desktopShown ->
+                let current = WinUserApi.GetForegroundWindow()
+                current <> target && this.windows.contains(current) &&
+                this.windows.contains(target) && this.windows.contains(previous)
+            | _ -> false
+        if tabActivationRetryRunning || pendingOtherMember then
             tabActivationRetrySkippedSaveZorder <- true
         else
 #if DEBUG
@@ -1276,6 +1298,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 #else
             this.setZorder(this.inZorder(this.windows.items))
 #endif
+            tabActivationRetrySkippedSaveZorder <- false
 
     member private this.setWindows(newWindows: Set2<IntPtr>) =
         if this.windows.items.list <> newWindows.items.list then
@@ -1881,7 +1904,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             lastStripSignature <-
                 // A transient refresh cannot stand in for the first ordinary pass.
                 if not transient && not this.stripSwitchActive && not shellStripHold &&
-                   (!_ts).IsSome && not isDestroyed.value then
+                   not tabActivationRetrySkippedSaveZorder && (!_ts).IsSome && not isDestroyed.value then
                     (try this.stripStateSignature(false) with _ -> null)
                 else null
 
@@ -4145,8 +4168,9 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         tabActivationRetryReady <- false
         if defaultArg userInitiated false && not (defaultArg drag false) &&
            previous <> IntPtr.Zero && previous <> hwnd && this.windows.contains(hwnd) then
+            let seen = WinUserApi.GetForegroundWindow() = hwnd
             lock retryGate (fun () ->
-                tabActivationRetry <- Some(hwnd, previous, retryDeadline, retryRequest, force, WinUserApi.GetForegroundWindow() = hwnd))
+                tabActivationRetry <- Some(hwnd, previous, retryDeadline, retryRequest, force, seen))
 #if DEBUG
             if TabRevertTrace.level > 0 then
                 TabRevertTrace.recordGroup this "retry-armed" hwnd (fun () -> sprintf "previous=%X" (previous.ToInt64()))
