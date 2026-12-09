@@ -347,6 +347,19 @@ namespace Bemo
             return a.Left == b.Left && a.Top == b.Top && a.Right == b.Right && a.Bottom == b.Bottom;
         }
 
+        // A topmost member already precedes a normal anchor: leave it in place.
+        // Null means successful no-op; zero remains an explicit HWND_TOP request.
+        public static IntPtr? LayerPreservingInsertAfter(IntPtr hwnd, IntPtr anchor)
+        {
+            if (anchor == IntPtr.Zero) return anchor; // HWND_TOP preserves the current layer.
+            bool topmost = (WindowLongAsInt(WinUserApi.GetWindowLong(hwnd, WindowLongFieldOffset.GWL_EXSTYLE)) &
+                            WindowsExtendedStyles.WS_EX_TOPMOST) != 0;
+            bool anchorTopmost = (WindowLongAsInt(WinUserApi.GetWindowLong(anchor, WindowLongFieldOffset.GWL_EXSTYLE)) &
+                                  WindowsExtendedStyles.WS_EX_TOPMOST) != 0;
+            if (topmost == anchorTopmost) return anchor;
+            return topmost ? (IntPtr?)null : IntPtr.Zero;
+        }
+
         // Only the external-snap path calls this. Preserve the accepted outer
         // rectangle, not a DWM-visible or WindowMargin-adjusted group rectangle.
         public static bool ReleaseWindowArrangement(IntPtr hwnd)
@@ -376,9 +389,13 @@ namespace Bemo
             bool placed = WinUserApi.SetWindowPlacement(hwnd, ref placement);
             if (WinUserApi.IsWindow(hwnd) && (predecessor == IntPtr.Zero || WinUserApi.IsWindow(predecessor)) &&
                 WinUserApi.GetWindow(hwnd, 3) != predecessor)
-                WinUserApi.SetWindowPos(hwnd, predecessor, 0, 0, 0, 0,
-                    SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE |
-                    SetWindowPosFlags.SWP_NOACTIVATE | SetWindowPosFlags.SWP_NOOWNERZORDER);
+            {
+                IntPtr? anchor = LayerPreservingInsertAfter(hwnd, predecessor);
+                if (anchor.HasValue)
+                    WinUserApi.SetWindowPos(hwnd, anchor.Value, 0, 0, 0, 0,
+                        SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE |
+                        SetWindowPosFlags.SWP_NOACTIVATE | SetWindowPosFlags.SWP_NOOWNERZORDER);
+            }
             RECT actual;
             WINDOWPLACEMENT saved = WINDOWPLACEMENT.NewWindowPlacement();
             return placed && WindowArrangedState(hwnd) == 0 &&

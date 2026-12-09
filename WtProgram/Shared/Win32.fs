@@ -346,7 +346,9 @@ type OS() as this=
 
     member this.setZorder(hwnds:List2<IntPtr>) =
         let hdswp = ref(WinUserApi.BeginDeferWindowPos(hwnds.length))
-        hwnds.pairwise.iter <| fun (hwndPrev, hwnd) ->
+        let topmost = hwnds.list |> List.filter (fun h -> h <> WindowHandleTypes.HWND_TOP && this.windowFromHwnd(h).isTopMost) |> Set.ofList
+        let placements = MemberZorder.placements WindowHandleTypes.HWND_TOP (fun h -> Set.contains h topmost) hwnds.list
+        List2(placements).iter <| fun (hwndPrev, hwnd) ->
             hdswp := WinUserApi.DeferWindowPos(!hdswp,
                 hwnd,
                 hwndPrev, 0, 0, 0, 0,
@@ -666,6 +668,14 @@ and
             SetWindowPosFlags.SWP_NOSIZE |||
             SetWindowPosFlags.SWP_NOACTIVATE |||
             SetWindowPosFlags.SWP_ASYNCWINDOWPOS) |> ignore
+
+    member this.tryInsertAfterPreservingLayer(anchor: IntPtr) =
+        let target = Win32Helper.LayerPreservingInsertAfter(hwnd, anchor)
+        if target.HasValue then this.tryInsertAfter(target.Value) else true
+
+    member this.insertAfterAsyncPreservingLayer(anchor: IntPtr) =
+        let target = Win32Helper.LayerPreservingInsertAfter(hwnd, anchor)
+        if target.HasValue then this.insertAfterAsync(target.Value)
 
     member this.makeTopMost() =
         this.insertAfter(WindowHandleTypes.HWND_TOPMOST)

@@ -1147,7 +1147,14 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 
     member private this.inZorder(windows:List2<IntPtr>) =
         let position = this.zorderIndex()
-        this.windows.items.sortBy(position)
+        let nativeOrder = windows.sortBy(position)
+        let topmost = windows.list |> List.filter (fun h -> this.os.windowFromHwnd(h).isTopMost) |> Set.ofList
+        // Preserve the legacy path and retry rules for ordinary groups.
+        if Set.isEmpty topmost then nativeOrder
+        else
+            let order = MemberZorder.selection (fun h -> Set.contains h topmost) zorderCell.value.list
+                            (Some(WinUserApi.GetForegroundWindow())) nativeOrder.list
+            List2(order)
 
     // Everything a periodic refresh could act on: where the members and the
     // strip are in the top-level order and what sits directly above each of
@@ -1632,7 +1639,10 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                                              (traceSwap "swap-lower" (fun () ->
                                                  // Only proceed after observing the strip immediately below the frame.
                                                  VirtualDesktopGroups.lowerStripFront strip.hwnd front guards
-                                                     (fun h anchor -> this.os.windowFromHwnd(h).tryInsertAfter(anchor))))
+                                                     (fun h anchor ->
+                                                         let w = this.os.windowFromHwnd(h)
+                                                         if this.windows.contains(h) then w.tryInsertAfterPreservingLayer(anchor)
+                                                         else w.tryInsertAfter(anchor))))
                                              (traceSwap "swap-ordered" ordered)
 #else
                             let result = VirtualDesktopGroups.swapStripFront
@@ -1647,7 +1657,10 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                                              (fun () ->
                                                  // Only proceed after observing the strip immediately below the frame.
                                                  VirtualDesktopGroups.lowerStripFront strip.hwnd front guards
-                                                     (fun h anchor -> this.os.windowFromHwnd(h).tryInsertAfter(anchor)))
+                                                     (fun h anchor ->
+                                                         let w = this.os.windowFromHwnd(h)
+                                                         if this.windows.contains(h) then w.tryInsertAfterPreservingLayer(anchor)
+                                                         else w.tryInsertAfter(anchor)))
                                              ordered
 #endif
                             if result.staged && result.stageVerified && result.lowered = Some true && result.ordered then
@@ -2504,13 +2517,12 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 WindowFrameMargin.trace (sprintf "maximized-screen-map sourceNormalVisible=%A targetNormalVisible=%A targetWork=%A finalMaximized=%A sourceInsetsMeasured=%b"
                     sourceVisible targetVisible targetArea finalMaximized sourceMeasured)
 #endif
-                // Walk members in the group's z-order and chain each one behind
-                // the previous, so restoring the placement record keeps the
-                // existing back-to-front order of the tabs.
+                // Chain each member behind the last successful peer in its layer,
+                // so an intervening member of the other layer cannot reverse it.
                 let ordered =
                     let zorder = zorderCell.value.list |> List.filter (fun hwnd -> List.contains hwnd members)
                     zorder @ (members |> List.filter (fun hwnd -> not (List.contains hwnd zorder)))
-                let anchor = ref front
+                let mutable anchors = Map.ofList [(window.isTopMost, front)]
                 for hwnd in ordered do
                     if this.isSameWindow(hwnd) then
                         followerPlacements.Synchronous(hwnd, fun () ->
@@ -2552,9 +2564,14 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                                             restoreWritten <-
                                                 memberWindow.setPlacement
                                                     { current with rcNormalPosition=placementNormal; showCmd=showCmd }
-                                            if memberWindow.tryInsertAfter(anchor.Value) then
-                                                anchor.Value <- hwnd
-                                            else
+                                            let layer = memberWindow.isTopMost
+                                            let anchor = MemberZorder.layerAnchor WindowHandleTypes.HWND_TOP layer anchors
+                                            let inserted =
+                                                match anchor with
+                                                | Some peer -> memberWindow.tryInsertAfterPreservingLayer(peer)
+                                                | None -> true
+                                            anchors <- MemberZorder.recordPlacement layer hwnd inserted anchors
+                                            if not inserted then
                                                 // Never leave a raised member above the active tab.
                                                 orderKept <- false
                                                 window.tryInsertAfter(IntPtr.Zero) |> ignore
@@ -2873,7 +2890,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                             // top. Ordered after the show on the target's queue.
                             if restoreFrontHwnd <> IntPtr.Zero && restoreFrontHwnd <> hwnd &&
                                DateTime.Now < restoreFrontUntil && restoreFrontMembers.Contains(hwnd) then
-                                window.insertAfterAsync(restoreFrontHwnd)
+                                window.insertAfterAsyncPreservingLayer(restoreFrontHwnd)
                             ThreadHelper.cancelablePostBack 500 (fun() -> this.enableTransitions(hwnd)) |> ignore
                         with _ ->
                             if registerEcho && pendingMinMaxEchoes.Remove((hwnd, WinEvent.EVENT_SYSTEM_MINIMIZEEND)) then
