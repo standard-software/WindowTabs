@@ -2,6 +2,10 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.08_next11
+
+- Tests: three tests brought up to date with earlier changes
+
 ## version ss_2026.12.08_next10
 
 - Fixed: opening the settings dialog could freeze the app when the
