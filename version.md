@@ -2,6 +2,13 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.08_next8
+
+- Buttons page: the Start and End labels are no longer grayed out
+- Settings: disabled check boxes are drawn in gray
+- Renamed: "Show tool buttons", and the tooltips "Group actions
+  button" and "Close-all-tabs button"
+
 ## version ss_2026.12.08_next7
 
 - Fixed: a tab click could select a different tab of the same group
