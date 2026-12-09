@@ -2,6 +2,13 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.08_next10
+
+- Fixed: opening the settings dialog could freeze the app when the
+  shell did not answer
+  - The request that shows the dialog on every desktop now runs on a
+    worker thread
+
 ## version ss_2026.12.08_next9
 
 - Release build: fails when a debug-only environment variable name
