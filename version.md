@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.08_next9
+
+- Release build: fails when a debug-only environment variable name
+  is left in the executable
+
 ## version ss_2026.12.08_next8
 
 - Buttons page: the Start and End labels are no longer grayed out
