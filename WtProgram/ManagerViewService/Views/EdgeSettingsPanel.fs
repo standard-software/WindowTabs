@@ -874,6 +874,7 @@ type TabGroupCommonPanel() =
         UIHelper.settingsHalfRowGap grid 5
         grid
     let refreshControls () =
+        let previousRefreshing = refreshing
         refreshing <- true
         try
             let root = Services.settings.root
@@ -882,8 +883,6 @@ type TabGroupCommonPanel() =
             let checks = [menu; close]
             let enabled = TabEdgeSettings.toolButtonChecksEnabled (settings.position <> "none") [settings.groupMenu; settings.closeAll]
             List.iter2 (fun (check: SettingsCheckBox) isEnabled -> check.Enabled <- isEnabled) checks enabled
-            table.GetControlFromPosition(0, 1).Enabled <- menu.Enabled
-            table.GetControlFromPosition(0, 2).Enabled <- close.Enabled
             menuRow.Invalidate(true)
             closeRow.Invalidate(true)
             menu.Checked <- settings.groupMenu
@@ -895,7 +894,7 @@ type TabGroupCommonPanel() =
             table.GetControlFromPosition(0, 4).Enabled <- mode.Enabled
             mode.SelectedIndex <- TabEdgeSettings.closeAllModeChoices |> List.findIndex (fun (_, value) -> value = TabEdgeSettings.closeAllConfirmation root)
             for refreshChoice in buttonChoices do refreshChoice()
-        finally refreshing <- false
+        finally refreshing <- previousRefreshing
     let save () =
         if not refreshing && position.SelectedIndex >= 0 then
             let root = Services.settings.root
@@ -903,11 +902,14 @@ type TabGroupCommonPanel() =
             let requested = { previous with position = TabEdgeSettings.toolButtonPositions.[position.SelectedIndex]
                                             groupMenu = menu.Checked; closeAll = close.Checked; hideGroupItems = hide.Checked }
             let settings, resetConfirmation = TabEdgeSettings.transitionToolButtons previous requested
-            TabEdgeSettings.writeToolButtons root settings
-            if resetConfirmation then TabEdgeSettings.writeCloseAllMode root TabEdgeSettings.Confirm
-            Services.settings.root <- root
-            TabEdgeSettings.changed.Trigger(Services.settings.root)
-            refreshControls()
+            refreshing <- true
+            try
+                TabEdgeSettings.writeToolButtons root settings
+                if resetConfirmation then TabEdgeSettings.writeCloseAllMode root TabEdgeSettings.Confirm
+                Services.settings.root <- root
+                TabEdgeSettings.changed.Trigger(Services.settings.root)
+                refreshControls()
+            finally refreshing <- false
     do
         refreshControls()
         position.SelectedIndexChanged.Add(fun _ -> save())

@@ -133,7 +133,17 @@ module ScaledChoiceGlyph =
                     let image = new Bitmap(13, 13)
                     image.SetResolution(96.0f, 96.0f)
                     use g = Graphics.FromImage image
-                    if themed then
+                    if not radio && state % 4 = 0 then
+                        // Native disabled theme contrast varies; match disabled input text.
+                        use pen = new Pen(SystemColors.GrayText)
+                        g.DrawRectangle(pen, Rectangle(0, 0, 12, 12))
+                        if state = 12 then
+                            use brush = new SolidBrush(SystemColors.GrayText)
+                            g.FillRectangle(brush, Rectangle(3, 5, 7, 3))
+                        elif state = 8 then
+                            use tick = new Pen(SystemColors.GrayText, 2.0f)
+                            g.DrawLines(tick, [| Point(3, 6); Point(5, 9); Point(10, 3) |])
+                    elif themed then
                         let renderer = VisualStyles.VisualStyleRenderer("BUTTON", (if radio then 2 else 3), state)
                         renderer.DrawBackground(g, Rectangle(0, 0, 13, 13))
                     else
@@ -490,14 +500,14 @@ module DarkMode =
                     // bg" preference from branch-18 review.
                     use bg = new SolidBrush(cb.BackColor)
                     g.FillRectangle(bg, boxRect)
-                    use border = new Pen(Color.FromArgb(120, 120, 120))
+                    use border = new Pen(if cb.Enabled then Color.FromArgb(120, 120, 120) else textColor)
                     g.DrawRectangle(border, boxRect)
                     // The tick was drawn against a 13-px box, so every offset
                     // and the pen width are ratios of it rather than constants.
                     let ratio = float boxSize / 13.0
                     let at (v: int) = int (Math.Round(float v * ratio, MidpointRounding.AwayFromZero))
                     if cb.Checked then
-                        use checkPen = new Pen(darkText, float32 (2.0 * ratio))
+                        use checkPen = new Pen(textColor, float32 (2.0 * ratio))
                         checkPen.StartCap <- System.Drawing.Drawing2D.LineCap.Round
                         checkPen.EndCap <- System.Drawing.Drawing2D.LineCap.Round
                         g.DrawLines(checkPen, [|
@@ -506,7 +516,7 @@ module DarkMode =
                             Point(boxRect.X + at 10, boxRect.Y + at 3)
                         |])
                     elif cb.CheckState = CheckState.Indeterminate then
-                        use fillBrush = new SolidBrush(darkText)
+                        use fillBrush = new SolidBrush(textColor)
                         g.FillRectangle(fillBrush, Rectangle(boxRect.X + at 3, boxRect.Y + at 5, boxRect.Width - at 6, max 1 (at 3))))
             | :? RadioButton as rb ->
                 rb.BackColor <- darkSurface
