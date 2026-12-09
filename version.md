@@ -2,6 +2,12 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.08_next7
+
+- Fixed: a tab click could select a different tab of the same group
+  - Seen with apps that keep several windows in one process, when
+    tabs are switched quickly
+
 ## version ss_2026.12.08_next6
 
 - Tool buttons shared by a tab group: [≡] group menu and [x] close all
