@@ -2,72 +2,35 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
-## version ss_2026.12.08_next12
+## version ss_2026.12.11
 
-- Fix: with an always-on-top window in a tab group, the other tabs
-  could not be selected
-  - Other windows in the group could also become always-on-top
-
-## version ss_2026.12.08_next11
-
-- Tests: three tests brought up to date with earlier changes
-
-## version ss_2026.12.08_next10
-
-- Fixed: opening the settings dialog could freeze the app when the
-  shell did not answer
-  - The request that shows the dialog on every desktop now runs on a
-    worker thread
-
-## version ss_2026.12.08_next9
-
-- Release build: fails when a debug-only environment variable name
-  is left in the executable
-
-## version ss_2026.12.08_next8
-
-- Buttons page: the Start and End labels are no longer grayed out
-- Settings: disabled check boxes are drawn in gray
-- Renamed: "Show tool buttons", and the tooltips "Group actions
-  button" and "Close-all-tabs button"
-
-## version ss_2026.12.08_next7
-
-- Fixed: a tab click could select a different tab of the same group
-  - Seen with apps that keep several windows in one process, when
-    tabs are switched quickly
-
-## version ss_2026.12.08_next6
-
-- Tool buttons shared by a tab group: [≡] group menu and [x] close all
+- Tool buttons shared by a tab group
+  - [≡] group actions button,
+    [x] close-all-tabs button
   - Shown on one edge only: the first edge with tabs, or a chosen edge
   - [≡] at the start, [x] at the end; on right tabs both at the start
   - "Show toolbar" in the tab menu changes the edge for that group only
 - New "Buttons" page in the tab settings
-  - Tool buttons, and the close / pin / close-all button settings moved
-    there from "Interaction"
-- General page: the explanation of the taskbar button setting is now a
-  tooltip
-
-## version ss_2026.12.08_next5
-
-- Debug builds only: a trace of tab switching that can be turned up when
-  needed (nothing changes in Release builds)
-
-## version ss_2026.12.08_next4
-
-- Fixed: switching tabs sometimes went back to the previous tab at once
-  - Seen when several windows of one app are in the same tab group
-  - Applies to clicks, hover, the mouse wheel and hotkeys
-
-## version ss_2026.12.08_next3
-
+  - "Show tool buttons"
+  - The close / pin / close-all button settings moved there from
+    "Interaction"
 - The tab menu and the button menus open at the corner of the tab or button
   - Below it when there is room, otherwise above it, aligned left or right
   - "Open menus at the corner of the tab or button" in the settings (on by
-    default); off opens them at the mouse position
-
-## version ss_2026.12.08_next1
+    default); off opens them at the mouse position (as in earlier versions)
+- General page: the explanation of the taskbar button setting is now a
+  tooltip
+- Settings: disabled check boxes are drawn in gray
+- Fixed: switching tabs sometimes went back to the previous tab or to
+  another tab
+  - Seen when several windows of one app are in the same tab group
+  - Applies to clicks, hover, the mouse wheel and hotkeys
+- Fixed: with an always-on-top window in a tab group, the other tabs
+  could not be selected
+  - Other windows in the group could also become always-on-top
+- Fixed: opening the settings dialog could freeze the app when the
+  shell did not answer
+- Development: a new check in the release build, tests updated
 
 ## version ss_2026.12.08
 
