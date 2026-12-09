@@ -294,6 +294,7 @@ module Watchdog =
             startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_RESTART_EXIT_DELAY_MS")
             startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SHUTDOWN_AFTER_MS")
             startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SHUTDOWN_STALL_MS")
+            startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SETTINGS_PIN_BLOCK_MS")
 #endif
             use restartProcess = Process.Start(startInfo)
             if isNull restartProcess then failwith "Restart process was not created."
@@ -742,6 +743,7 @@ type NotifyIconPlugin() as this =
 #if DEBUG
         startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SHUTDOWN_AFTER_MS")
         startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SHUTDOWN_STALL_MS")
+        startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SETTINGS_PIN_BLOCK_MS")
 #endif
         try
             Process.Start(startInfo) |> ignore

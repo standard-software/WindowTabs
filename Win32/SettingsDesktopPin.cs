@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace Bemo
@@ -57,10 +58,28 @@ namespace Bemo
         private readonly WINEVENTPROC callback;
         private IntPtr hook;
         private GCHandle callbackRoot;
-        private bool disposed;
+        private volatile bool disposed;
         private bool queued;
-        private bool pinning;
-        private int generation;
+        private volatile int generation;
+
+        // Shared across form lifetimes: even a stuck, disposed form cannot
+        // cause more shell workers to accumulate when settings is reopened.
+        private static readonly object workerGate = new object();
+        private static bool workerRunning;
+        private static PinRequest pending;
+
+        private sealed class PinRequest
+        {
+            internal SettingsDesktopPin Owner;
+            internal IntPtr Root;
+            internal IntPtr[] Windows;
+            internal int Generation;
+
+            internal bool IsCurrent
+            {
+                get { return !Owner.disposed && Generation == Owner.generation; }
+            }
+        }
 
         public SettingsDesktopPin(Form form, Action<string> trace)
         {
@@ -98,6 +117,10 @@ namespace Bemo
         private void StopHook()
         {
             generation++;
+            lock (workerGate)
+            {
+                if (pending != null && pending.Owner == this) pending = null;
+            }
             queued = false;
             if (hook == IntPtr.Zero) return;
             if (WinUserApi.UnhookWinEvent(hook))
@@ -151,7 +174,8 @@ namespace Bemo
                 {
                     if (stamp != generation) return;
                     queued = false;
-                    if (!disposed && form.Visible) PinWindows();
+                    try { if (!disposed && form.Visible) PinWindows(); }
+                    catch (Exception ex) { LogFailure("queue", ex); }
                 });
             }
             catch (Exception ex) { queued = false; LogFailure("queue", ex); }
@@ -175,15 +199,123 @@ namespace Bemo
             if (value != null && Marshal.IsComObject(value)) Marshal.ReleaseComObject(value);
         }
 
+        // UI thread only. The worker uses handles, never Control members.
         private void PinWindows()
         {
-            if (pinning || disposed || !form.Visible || !form.IsHandleCreated) return;
-            pinning = true;
+            if (disposed || !form.Visible || !form.IsHandleCreated) return;
+            IntPtr root = form.Handle;
+            PinRequest request = new PinRequest {
+                Owner = this, Root = root,
+                Windows = VirtualDesktopHelper.GetOwnedDialogWindows(root),
+                Generation = generation
+            };
+            lock (workerGate)
+            {
+                if (workerRunning) { pending = request; return; }
+                StartWorker(request);
+            }
+        }
+
+        // Called only under workerGate; retain pending if starting fails.
+        private static void StartWorker(PinRequest request)
+        {
+            Thread worker = new Thread(delegate() { Work(request); });
+            worker.IsBackground = true;
+            worker.Name = "WindowTabs settings desktop pin";
+            worker.SetApartmentState(ApartmentState.STA);
+            workerRunning = true;
+            try { worker.Start(); }
+            catch
+            {
+                workerRunning = false;
+                throw;
+            }
+            pending = null;
+        }
+
+        private static void Work(PinRequest request)
+        {
+            bool released = false;
+            try
+            {
+                while (true)
+                {
+                    // Never hold the gate across COM, logging, or the debug delay.
+                    try
+                    {
+                        if (request.IsCurrent) request.Owner.PinWindows(request);
+                    }
+                    catch (Exception ex) { request.Owner.LogFailure("worker", ex); }
+                    lock (workerGate)
+                    {
+                        if (pending == null)
+                        {
+                            workerRunning = false;
+                            released = true;
+                            return;
+                        }
+                        request = pending;
+                        pending = null;
+                    }
+                }
+            }
+            // A failing trace callback must not become an unhandled worker exception.
+            catch (Exception) { }
+            finally
+            {
+                try
+                {
+                    lock (workerGate)
+                    {
+                        // Normal exit already released ownership atomically; a new
+                        // worker may have started since then and must not be cleared.
+                        if (!released)
+                        {
+                            workerRunning = false;
+                            if (pending != null) StartWorker(pending);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // Start failure leaves pending available for the next UI request.
+                    try { request.Owner.LogFailure("worker", ex); }
+                    catch (Exception) { }
+                }
+            }
+        }
+
+        // Handles may have closed or been reused while the shell was blocked.
+        // Recheck native ownership without touching the Form on this thread.
+        private static bool IsTarget(PinRequest request, IntPtr hwnd)
+        {
+            if (hwnd == request.Root) return true;
+            if (!WinUserApi.IsWindowVisible(hwnd)) return false;
+            System.Collections.Generic.List<IntPtr> seen = new System.Collections.Generic.List<IntPtr>();
+            IntPtr owner = WinUserApi.GetWindow(hwnd, 4); // GW_OWNER
+            while (owner != IntPtr.Zero && !seen.Contains(owner))
+            {
+                if (owner == request.Root) return true;
+                seen.Add(owner);
+                owner = WinUserApi.GetWindow(owner, 4);
+            }
+            return false;
+        }
+
+        // Worker STA only, including interface conversion and all releases.
+        private void PinWindows(PinRequest request)
+        {
             object shellObject = null;
             object views = null;
             object pinsObject = null;
             try
             {
+#if DEBUG
+                int blockMs;
+                if (Int32.TryParse(Environment.GetEnvironmentVariable("WINDOWTABS_DEBUG_SETTINGS_PIN_BLOCK_MS"), out blockMs) && blockMs > 0)
+                    Thread.Sleep(blockMs);
+#endif
+                if (!request.IsCurrent) return;
                 shellObject = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("C2F03A33-21F5-47FA-B4BB-156362A2F239")));
                 ISettingsShellServices shell = (ISettingsShellServices)shellObject;
                 // Modern first: Windows 10 1809+, Windows 11 including 26200.
@@ -198,15 +330,16 @@ namespace Bemo
                 pinsObject = Query(shell, new Guid("B5A399E7-1C87-46B8-88E9-FC5747B171BD"), typeof(ISettingsPinnedApps).GUID);
                 ISettingsPinnedApps pins = (ISettingsPinnedApps)pinsObject;
                 Log("interfaces ready collection=" + collectionId.ToString());
-                foreach (IntPtr hwnd in VirtualDesktopHelper.GetOwnedDialogWindows(form.Handle))
+                foreach (IntPtr hwnd in request.Windows)
                 {
-                    if (disposed || !form.Visible) break;
+                    if (!request.IsCurrent) break;
                     int pid;
                     WinUserApi.GetWindowThreadProcessId(hwnd, out pid);
                     using (System.Diagnostics.Process process = System.Diagnostics.Process.GetCurrentProcess())
                         if (pid != process.Id) continue;
+                    if (!IsTarget(request, hwnd)) continue;
                     IntPtr view = IntPtr.Zero;
-                    string kind = hwnd == form.Handle ? "root" : "owned";
+                    string kind = hwnd == request.Root ? "root" : "owned";
                     try
                     {
                         int hr = views is ISettingsViewsModern
@@ -217,6 +350,11 @@ namespace Bemo
                         bool pinned;
                         Marshal.ThrowExceptionForHR(pins.IsViewPinned(view, out pinned));
                         if (pinned) { Log(kind + " already pinned"); continue; }
+                        WinUserApi.GetWindowThreadProcessId(hwnd, out pid);
+                        using (System.Diagnostics.Process process = System.Diagnostics.Process.GetCurrentProcess())
+                            if (pid != process.Id) continue;
+                        if (!IsTarget(request, hwnd) || !request.IsCurrent) continue;
+                        // The window can still change between these checks and the COM call.
                         Marshal.ThrowExceptionForHR(pins.PinView(view));
                         Marshal.ThrowExceptionForHR(pins.IsViewPinned(view, out pinned));
                         Log(kind + (pinned ? " pinned" : " pin not confirmed"));
@@ -228,10 +366,12 @@ namespace Bemo
             catch (Exception ex) { LogFailure("interfaces", ex); }
             finally
             {
-                Release(pinsObject);
-                Release(views);
-                Release(shellObject);
-                pinning = false;
+                try { Release(pinsObject); }
+                finally
+                {
+                    try { Release(views); }
+                    finally { Release(shellObject); }
+                }
             }
         }
 
