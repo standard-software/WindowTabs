@@ -29,3 +29,18 @@ module TabButtonPolicy =
         { showClose = not pinned && not iconOnly && closeRoom && hover && allowed closeMode
           showPin = pinVisible
           pinClickable = pinVisible && allowed pinMode }
+
+// Shared by the close-all button tooltip and its confirmation dialog.
+module CloseAllButtonPolicy =
+    let selectedTargets confirm order active selected =
+        let members = Set.ofList order
+        match active with
+        | Some tab when confirm && Set.contains tab members ->
+            let targets = Set.add tab (Set.intersect members selected)
+            if targets.Count > 1 then Some targets else None
+        | _ -> None
+
+    let selectedCount targets = targets |> Option.map Set.count
+
+    let initialChecks order targets =
+        order |> List.map (fun tab -> targets |> Option.forall (Set.contains tab))

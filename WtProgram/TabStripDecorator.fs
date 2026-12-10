@@ -1450,6 +1450,15 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         try Win32Menu.showAnchored anchor group.hwnd point (this.menuScale(anchor, point)) (List2(items)) dark
         finally group.bb.write("contextMenuVisible", false)
 
+    member private this.closeAllSelectedTargets(order) =
+        let selected = group.selectedTabs.items.list |> Set.ofList
+        // The tooltip asks on every mouse move; read the settings only for a multi-selection.
+        if selected.IsEmpty then None
+        else
+            let confirm = TabEdgeSettings.closeAllConfirmation Services.settings.root = TabEdgeSettings.Confirm
+            let active = this.ts.zorder.tryHead |> Option.map (fun (Tab hwnd) -> hwnd)
+            CloseAllButtonPolicy.selectedTargets confirm order active selected
+
     member private this.onCloseAllButton() =
         if group.windows.items.count > 0 then
             match TabEdgeSettings.closeAllConfirmation Services.settings.root with
@@ -1470,7 +1479,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 let edges = snapshot |> List.map (fun hwnd -> this.ts.edgeOf(Tab hwnd))
                 let retained = this.ts.zorder.tryHead |> Option.map (fun (Tab hwnd) -> this.actionTargets(hwnd) |> Set.ofList) |> Option.defaultValue Set.empty
                 let selected = snapshot |> List.map retained.Contains
-                match AppDialog.selectTabsAt bounds workArea scale names edges selected with
+                let initialChecks = CloseAllButtonPolicy.initialChecks snapshot (this.closeAllSelectedTargets(snapshot))
+                match AppDialog.selectTabsAt bounds workArea scale names edges selected initialChecks with
                 | None -> ()
                 | Some checkedItems ->
                     let current = group.windows.items.list |> Set.ofList
@@ -5396,6 +5406,15 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 try Win32Menu.showAnchoredWithLeftDismiss consumeDismissPress anchor group.hwnd point scale (this.contextMenu(group.topWindow, scale, true)) darkMode
                 finally group.bb.write("contextMenuVisible", false)
 
+        member x.closeAllTooltip() =
+            let selectedCount =
+                try
+                    let order = this.ts.visualOrder.list |> List.map (fun (Tab hwnd) -> hwnd)
+                    this.closeAllSelectedTargets(order) |> CloseAllButtonPolicy.selectedCount
+                with _ -> None
+            match selectedCount with
+            | Some count -> Some(String.Format(Localization.getString "CloseSelectedTabsFormat", count))
+            | None -> Some(Localization.getString "CloseAllTabsOfGroup")
         // Only the close-all button follows the configured confirmation mode.
         member x.closeAllClick(button, point) =
             match button with

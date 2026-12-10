@@ -27,6 +27,7 @@ type ITabStripMonitor =
     // A click on the group's close-all button (AddTabButton.CloseAll).
     abstract member closeAllClick : MouseButton * Pt -> unit
     abstract member addTabTooltip : unit -> string option
+    abstract member closeAllTooltip : unit -> string option
     // A click on an add-tab button: the mouse button, the edge of the strip,
     // the group of tabs the button stands after, and where a menu goes.
     abstract member addTabClick : MouseButton * TabEdges.Edge * TabAlign * Pt -> unit
@@ -1634,12 +1635,11 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let align = if slot = AddTabButton.AtStart then TopLeft else TopRight
             monitor.addTabClick(btn, edge, align, this.screenPointOn(edge, this.logicalPt edge pt))
 
-    // What a button's tooltip says: the close-all button's is the name of
-    // the command it runs, which the tab menu and the hot keys' page show.
+    // Resolve button text from the current group selection and settings.
     member private this.buttonTooltip (slot: AddTabButton.Slot) : string option =
         match slot with
         | AddTabButton.GroupMenu -> Some(String.Format(Localization.getString "GroupMenuHeader", visualOrderCell.value.count))
-        | AddTabButton.CloseAll _ -> Some(Localization.getString "CloseAllTabsOfGroup")
+        | AddTabButton.CloseAll _ -> monitor.closeAllTooltip()
         | _ -> monitor.addTabTooltip()
 
     // A strip written across, drawn: the rows in the view, and the scroll

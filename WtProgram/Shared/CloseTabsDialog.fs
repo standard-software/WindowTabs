@@ -82,7 +82,7 @@ type private CloseTabCheckBox() =
 // Construction and layout do not depend on settings or a live group.
 type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
                      scale: float, dark: bool, text: string -> string,
-                     edges: TabEdges.Edge list, selected: bool list) as this =
+                     edges: TabEdges.Edge list, selected: bool list, ?initialChecks: bool list) as this =
     inherit DpiAwareDialog()
     let message = new Label(AutoSize = false)
     let panel = new Panel(AutoScroll = true, BorderStyle = BorderStyle.FixedSingle)
@@ -97,8 +97,9 @@ type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
     let mutable updating = false
     let ok = new Button(Text = text "OK", DialogResult = DialogResult.OK)
     let cancel = new Button(Text = text "Cancel", DialogResult = DialogResult.Cancel)
-    let rows = names |> List.map (fun name ->
-        new CloseTabCheckBox(Text = name, Checked = true, AutoEllipsis = false, UseMnemonic = false,
+    let checks = defaultArg initialChecks (names |> List.map (fun _ -> true))
+    let rows = List.zip names checks |> List.map (fun (name, checkedItem) ->
+        new CloseTabCheckBox(Text = name, Checked = checkedItem, AutoEllipsis = false, UseMnemonic = false,
                      AutoSize = false, Padding = Padding(6, 0, 6, 0))) |> List.toArray
     let update() =
         if not updating then
