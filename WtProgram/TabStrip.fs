@@ -1500,6 +1500,15 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let along = if TabEdges.runsHorizontally edge then pt.x else pt.y
             (start > 0 && along < start) || (button > 0 && along >= (this.logicalSizeOf edge).width - button)
 
+    /// Resolve only the exposed strip window, using the normal cropped hit test.
+    member this.menuButtonHit(point: Pt) =
+        let target = WinUserApi.WindowFromPoint(POINT(point.x, point.y))
+        TabEdges.edgesOf this.allowedEdges |> List.tryPick (fun edge ->
+            this.windowOf edge |> Option.bind (fun w ->
+                if w.hwnd <> target then None
+                else this.addButtonAt edge (w.ptToClient point)
+                     |> Option.map (fun slot -> (w.hwnd, edge), slot)))
+
     /// Visible button rectangle in physical screen coordinates.
     member this.menuButtonRect(point: Pt) : Rect option =
         TabEdges.edgesOf this.allowedEdges |> List.tryPick (fun edge ->

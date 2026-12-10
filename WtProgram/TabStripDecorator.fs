@@ -5390,7 +5390,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 let scale = this.menuScale(anchor, point)
                 let darkMode = Services.settings.root.getBool("EnableDarkMode").def(false)
                 group.bb.write("contextMenuVisible", true)
-                try Win32Menu.showAnchored anchor group.hwnd point scale (this.contextMenu(group.topWindow, scale, true)) darkMode
+                let opener = this.ts.menuButtonHit point
+                let consumeDismissPress pt =
+                    AddTabButton.consumesMenuDismissPress opener (this.ts.menuButtonHit pt)
+                try Win32Menu.showAnchoredWithLeftDismiss consumeDismissPress anchor group.hwnd point scale (this.contextMenu(group.topWindow, scale, true)) darkMode
                 finally group.bb.write("contextMenuVisible", false)
 
         // Only the close-all button follows the configured confirmation mode.

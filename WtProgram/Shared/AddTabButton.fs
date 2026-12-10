@@ -230,6 +230,13 @@ module AddTabButton =
     let hitAt (x, y) (buttons: (Slot * System.Drawing.Rectangle) list) =
         buttons |> List.rev |> List.tryPick (fun (slot, r) -> if r.Contains(x, y) then Some slot else None)
 
+    /// Only the same visible group-menu button can dismiss its own menu.
+    /// The caller consumes that down event, so no suppression state survives.
+    let consumesMenuDismissPress (opened: ('key * Slot) option) (hit: ('key * Slot) option) =
+        match opened, hit with
+        | Some(owner, GroupMenu), Some(target, GroupMenu) -> owner = target
+        | _ -> false
+
     /// A press on a button and the release that makes it a click: the state
     /// after a mouse button went down or up, and the pressed button when the
     /// release completes a click on it. `hit` is the button under the pointer.

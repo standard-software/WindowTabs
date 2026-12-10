@@ -80,7 +80,7 @@ module Win32Menu =
     /// menu is anchored on; the caller decides it once and uses the same value
     /// for whatever it draws into the menu, so no picture is produced at one
     /// scale and displayed at another.
-    let showAnchored (anchor: Rect option) (hwnd:IntPtr) (pt:Pt) (scale:float) (items:List2<_>) (enableDarkMode:bool) =
+    let showAnchoredWithLeftDismiss (consumeDismissPress: Pt -> bool) (anchor: Rect option) (hwnd:IntPtr) (pt:Pt) (scale:float) (items:List2<_>) (enableDarkMode:bool) =
         let placement = anchor |> Option.bind (fun target ->
             let mutable rect = target.RECT
             let monitor = WinUserApi.MonitorFromRect(&rect, MonitorFlags.MONITOR_DEFAULTTONEAREST)
@@ -364,7 +364,13 @@ module Win32Menu =
                     // WM_LBUTTONDOWN, WM_LBUTTONUP, WM_LBUTTONDBLCLK
                     elif msg = 0x0201 || msg = 0x0202 || msg = 0x0203 then
                         if pointOverSubMenuParent x y then swallow <- true
-                        elif msg = 0x0201 && not (pointOverMenu x y) then EndMenu() |> ignore
+                        elif msg = 0x0201 && not (pointOverMenu x y) then
+                            // Consume only the opener's toggle press. Passing it on
+                            // would arm a new strip click after this modal loop ends.
+                            // No marker or hook survives to consume a later click.
+                            let consume = try consumeDismissPress (Pt(x, y)) with _ -> false
+                            let ended = EndMenu()
+                            if consume && ended then swallow <- true
                     // WM_MBUTTONDOWN, WM_XBUTTONDOWN
                     elif msg = 0x0207 || msg = 0x020B then
                         if not (pointOverMenu x y) then EndMenu() |> ignore
@@ -461,6 +467,9 @@ module Win32Menu =
             match handlers.Value.tryFind id with
             | Some(click) -> click()
             | None -> ()
+
+    let showAnchored anchor hwnd pt scale items enableDarkMode =
+        showAnchoredWithLeftDismiss (fun _ -> false) anchor hwnd pt scale items enableDarkMode
 
     let show hwnd pt scale items enableDarkMode =
         showAnchored None hwnd pt scale items enableDarkMode
