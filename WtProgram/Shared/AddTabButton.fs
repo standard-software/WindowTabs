@@ -8,6 +8,58 @@ namespace Bemo
 // outside that layout. Nothing here depends on a window or a tab's identity.
 module AddTabButton =
 
+    /// Snapshot action targets in visual order; the active tab is implicit.
+    let launchTargets order active selected =
+        order |> List.filter (fun tab -> Some tab = active || Set.contains tab selected)
+
+    /// Missing paths are skipped without collapsing equal executables.
+    let launchPrograms targets paths =
+        targets |> List.choose (fun tab ->
+            Map.tryFind tab paths |> Option.bind (fun path ->
+                if System.String.IsNullOrWhiteSpace path then None else Some(tab, path)))
+
+    /// Tooltip text: each program once, in first-seen order, with its count.
+    let programSummary (names: string list) =
+        names |> List.distinct |> List.map (fun name ->
+            match names |> List.filter ((=) name) |> List.length with
+            | 1 -> name
+            | n -> sprintf "%s x%d" name n)
+        |> String.concat " | "
+
+    /// Only a multi-selection needs to retain the former active tab.
+    let selectionToRetain order active selected =
+        match launchTargets order active selected with
+        | _ :: _ :: _ as targets -> targets
+        | _ -> []
+
+    type Retention<'id when 'id: comparison> = {
+        originalActive: 'id
+        selected: Set<'id>
+        arrival: 'id option
+    }
+
+    // Consume the batch on its first arrival, retaining only that window's
+    // deferred activation. Residual requests cannot arm another transfer.
+    let observeArrival hwnd retention =
+        if retention.arrival.IsSome then retention else { retention with arrival = Some hwnd }
+
+    // Only transfer the original active tab, never replay the selected set.
+    // A changed selection or an ordinary foreground change cancels the transfer.
+    // Other batch arrivals may precede this batch without consuming its wait.
+    let advanceRetention members active batchForeground selected retention =
+        let applying = active <> Some retention.originalActive && active.IsSome && active = retention.arrival
+        let next = if applying then Set.remove active.Value selected else selected
+        let expected = Set.intersect members retention.selected
+        let unchanged = Set.remove retention.originalActive next = expected
+        if not unchanged || not (Set.contains retention.originalActive members) then selected, None
+        else
+            match active with
+            | Some arrival when arrival <> retention.originalActive && retention.arrival = Some arrival ->
+                Set.add retention.originalActive next, None
+            | Some _ when batchForeground -> selected, Some retention
+            | Some current when current <> retention.originalActive -> selected, None
+            | _ -> selected, Some retention
+
     /// The group of tabs a button belongs to: the one against the start of
     /// the strip (left, or top on a left or right strip) or against its end.
     ///

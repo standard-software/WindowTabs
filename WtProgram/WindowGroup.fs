@@ -258,6 +258,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     // set is cleared by a plain left click on any tab and by adding/removing
     // windows from the group.
     let selectedTabsCell = Cell.create(Set2<IntPtr>())
+    let mutable addTabRetentions : Map<Guid, int64 * AddTabButton.Retention<IntPtr>> = Map.empty
+    let mutable addTabArrivals : Map<IntPtr, int64> = Map.empty
     let prevTop = Cell.create(None)
     let placement = Cell.create(None:Option<Rect * OSWindowPlacement>)
     // Actual outer bounds include the maximized frame; placement uses work-area bounds.
@@ -1224,6 +1226,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             prevTop.set(zorderCell.value.tryHead)
             let frontChanged = zorderCell.value.tryHead <> newZorder.tryHead
             zorderCell.set(newZorder)
+            if not addTabRetentions.IsEmpty then this.advanceAddTabSelection()
             if taskbarOrderEnabled && frontChanged && not stripGroupMinimized then
                 newZorder.tryHead |> Option.iter (fun front -> this.requestTaskbarOrder(front, false))
 
@@ -1979,8 +1982,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 
     // ----- Multi-tab selection -----
     // The active tab is treated as an implicit action target alongside the
-    // selected ones, so selectedTabsCell explicitly excludes it. Helpers
-    // below maintain that invariant. WindowGroup is the source of truth (in
+    // selected ones. Pending add-button transfers live outside that set.
+    // WindowGroup is the source of truth (in
     // IntPtr form); it mirrors changes into the underlying TabStrip (in Tab
     // form) so the sprite layer can read them per-frame without translation.
     member private this.activeHwnd = zorderCell.value.tryHead
@@ -1994,10 +1997,13 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             this.pushSelectedToTabStrip(next)
     member this.selectedTabs = selectedTabsCell.value
     member this.isSelected(hwnd: IntPtr) = selectedTabsCell.value.contains(hwnd)
-    member this.clearSelected() = this.applySelected(Set2<IntPtr>())
+    member this.clearSelected() =
+        addTabRetentions <- Map.empty
+        this.applySelected(Set2<IntPtr>())
     // Set or clear the selected flag for a single tab. Setting it on the
     // active tab is a no-op (active is always the implicit target).
     member this.setSelected(hwnd: IntPtr, isSel: bool) =
+        addTabRetentions <- Map.empty
         let isActive = this.activeHwnd.exists((=) hwnd)
         if isActive then ()
         else
@@ -2006,12 +2012,46 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 if isSel then cur.add(hwnd)
                 else cur.remove(hwnd)
             this.applySelected(next)
+    member this.prepareAddTabSelection(batch, originals: IntPtr list) =
+        match this.activeHwnd with
+        | Some active when originals.Length > 1 ->
+            let retention: AddTabButton.Retention<IntPtr> = {
+                originalActive = active
+                selected = selectedTabsCell.value.items.list |> Set.ofList |> Set.remove active
+                arrival = None
+            }
+            addTabRetentions <- addTabRetentions |> Map.filter (fun _ (expires, _) -> stripClock.ElapsedMilliseconds < expires)
+                                |> Map.add batch (stripClock.ElapsedMilliseconds + 30000L, retention)
+        | _ -> ()
+
+    member private this.advanceAddTabSelection() =
+        addTabArrivals <- addTabArrivals |> Map.filter (fun _ expires -> stripClock.ElapsedMilliseconds < expires)
+        let batchForeground = this.activeHwnd |> Option.exists (fun hwnd -> Map.containsKey hwnd addTabArrivals)
+        let members = Set.ofList this.windows.items.list
+        let mutable selected = selectedTabsCell.value.items.list |> Set.ofList
+        addTabRetentions <- addTabRetentions |> Map.toList |> List.choose (fun (batch, (expires, retention)) ->
+            if stripClock.ElapsedMilliseconds >= expires then None
+            else
+                let next, pending = AddTabButton.advanceRetention members this.activeHwnd batchForeground selected retention
+                selected <- next
+                pending |> Option.map (fun value -> batch, (expires, value))) |> Map.ofList
+        this.applySelected(Set2(List2(Set.toList selected)))
+
+    member this.retainAddTabSelection(batch, arrival) =
+        addTabArrivals <- addTabArrivals |> Map.filter (fun _ expires -> stripClock.ElapsedMilliseconds < expires)
+                         |> Map.add arrival (stripClock.ElapsedMilliseconds + 30000L)
+        match Map.tryFind batch addTabRetentions with
+        | Some(expires, retention) ->
+            addTabRetentions <- Map.add batch (expires, AddTabButton.observeArrival arrival retention) addTabRetentions
+            this.advanceAddTabSelection()
+        | None -> ()
     member this.toggleSelected(hwnd: IntPtr) =
         this.setSelected(hwnd, this.isSelected(hwnd).not)
     // Select the inclusive range of tabs from the currently active tab to
     // `targetHwnd` in visualOrder. The active tab itself is NOT placed into
     // the selected set (it is the implicit target). Called by Shift+click.
     member this.selectRange(targetHwnd: IntPtr) =
+        addTabRetentions <- Map.empty
         match this.activeHwnd with
         | None ->
             this.applySelected(Set2(List2([targetHwnd])))
@@ -3916,6 +3956,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             this.adjustChildWindows()
 
     member this.removeWindow(hwnd, ?activate: bool) = this.withUpdate <| fun() ->
+        addTabArrivals <- Map.remove hwnd addTabArrivals
         snapRoomBounds.Remove(hwnd) |> ignore
         snapRoomPendingWrites.Remove(hwnd) |> ignore
         sharedPlacementWrites.Remove(hwnd) |> ignore

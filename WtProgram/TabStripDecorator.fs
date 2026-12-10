@@ -5268,7 +5268,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         member x.runsAcross = true
 
     // The add-tab button (AddTabButton). The left button starts another
-    // window of the active tab's program; the right button offers programs
+    // window per selected tab (including the active tab); the right button offers programs
     // on the clicked edge, then the remaining programs on the other edges,
     // and below them the other groups as the link menus list them,
     // each with its own programs.
@@ -5279,25 +5279,43 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
     member private this.addTabTooltip() =
         try
-            this.ts.zorder.tryHead |> Option.bind (fun (Tab hwnd) ->
-                let path = os.windowFromHwnd(hwnd).pid.processPath
-                if String.IsNullOrWhiteSpace(path) then None
-                else
-                    let name = this.addTabProgramName path
-                    if String.IsNullOrWhiteSpace(name) then None
-                    else Some(String.Format(Localization.getString "AddTabTooltip", name)))
+            // The same targets the left button starts, so the text matches the click.
+            let order = this.ts.visualOrder.list |> List.map (fun (Tab hwnd) -> hwnd)
+            let active = this.ts.zorder.tryHead |> Option.map (fun (Tab hwnd) -> hwnd)
+            let selected = group.selectedTabs.items.list |> Set.ofList
+            let names =
+                AddTabButton.launchTargets order active selected |> List.choose (fun hwnd ->
+                    let path = try os.windowFromHwnd(hwnd).pid.processPath with _ -> ""
+                    if String.IsNullOrWhiteSpace(path) then None
+                    else
+                        let name = this.addTabProgramName path
+                        if String.IsNullOrWhiteSpace(name) then None else Some name)
+            if names.IsEmpty then None
+            else Some(String.Format(Localization.getString "AddTabTooltip", AddTabButton.programSummary names))
         with _ -> None
 
     member private this.addTabClick(button: MouseButton, edge: TabEdges.Edge, align: TabAlign, point: Pt) =
         let pathOf (hwnd: IntPtr) = try os.windowFromHwnd(hwnd).pid.processPath with _ -> ""
+        let snapshot() =
+            let order = this.ts.visualOrder.list |> List.map (fun (Tab hwnd) -> hwnd)
+            let active = this.ts.zorder.tryHead |> Option.map (fun (Tab hwnd) -> hwnd)
+            let selected = group.selectedTabs.items.list |> Set.ofList
+            AddTabButton.launchTargets order active selected,
+            AddTabButton.selectionToRetain order active selected
         // A window whose program cannot be read starts nothing.
         let launch (hwnd: IntPtr) =
             let path = pathOf hwnd
             if not (String.IsNullOrWhiteSpace path) then
                 Services.program.launchNewWindowAt group.hwnd edge align hwnd path
-        let active = this.ts.zorder.tryHead |> Option.map (fun (Tab hwnd) -> hwnd)
         match button with
-        | MouseLeft -> active |> Option.iter launch
+        | MouseLeft ->
+            let targets, retained = snapshot()
+            let paths = targets |> List.map (fun hwnd -> hwnd, pathOf hwnd) |> Map.ofList
+            let programs = AddTabButton.launchPrograms targets paths
+            if not programs.IsEmpty then
+                let batch = Guid.NewGuid()
+                group.prepareAddTabSelection(batch, retained)
+                Services.program.launchNewWindowsAt group.hwnd edge align programs batch
         | MouseRight ->
             let anchor = this.menuAnchor(fun () -> this.ts.menuButtonRect point)
             let scale = this.menuScale(anchor, point)

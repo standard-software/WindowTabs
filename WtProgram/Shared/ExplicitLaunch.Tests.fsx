@@ -24,7 +24,7 @@ let title = "title-1"
 let peers = hs "1001,1002,1003,1004,1005,1006,1007,1008,1009,100A,100B"
 let request time destination : ExplicitLaunch.Request<string> = {
     id = Guid.NewGuid(); exePath = exe; startedAt = at time
-    existing = Set.ofList peers; destination = destination
+    reserved = None; existing = Set.ofList peers; destination = destination
 }
 type Entry = {
     path: string; title: string; closedAt: DateTime; hwnd: IntPtr; rank: int; group: IntPtr

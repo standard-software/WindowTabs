@@ -21,7 +21,7 @@ open System.Globalization
 type ExplicitDestination =
     | JoinGroup of IntPtr * IntPtr
     // The group, and the edge and group of tabs the window goes to the end of.
-    | JoinGroupAt of IntPtr * TabEdges.Edge * TabAlign
+    | JoinGroupAt of IntPtr * TabEdges.Edge * TabAlign * Guid option
     | FreshGroup of (IntPtr -> unit)
 
 type ProgramInput =
@@ -928,7 +928,8 @@ type Program() as this =
 
     member this.tryExplicitLaunch(window: Window) =
         let request, remaining =
-            ExplicitLaunch.take DateTime.Now window.pid.processPath window.hwnd pendingExplicitLaunches.value
+            ExplicitLaunch.takeForBatches (function JoinGroupAt(_, _, _, Some _) -> true | _ -> false)
+                DateTime.Now window.pid.processPath window.hwnd pendingExplicitLaunches.value
         pendingExplicitLaunches.set(remaining)
         match request with
         | None -> None
@@ -949,7 +950,7 @@ type Program() as this =
                     Some(Some(g))
                 // A vanished destination cannot hand control back to restore.
                 | None -> Some(None)
-            | JoinGroupAt(groupHwnd, edge, align) ->
+            | JoinGroupAt(groupHwnd, edge, align, _) ->
                 match target groupHwnd with
                 | Some(g) ->
                     pendingNewTabPlaces.map(fun m -> m.add window.hwnd (edge, align))
@@ -959,12 +960,13 @@ type Program() as this =
                 pendingStandalonePostActions.map(fun m -> m.add window.hwnd postAction)
                 Some(None)
 
-    member private this.withExplicitLaunch(processPath: string, destination: ExplicitDestination, launch: unit -> bool) =
+    member private this.withExplicitLaunch(processPath: string, destination: ExplicitDestination, launch: unit -> bool, ?existing: Set<IntPtr>) =
         let request: ExplicitLaunch.Request<ExplicitDestination> = {
             id = Guid.NewGuid()
             exePath = processPath
             startedAt = DateTime.Now
-            existing = os.windowsInZorder.list |> List.map (fun w -> w.hwnd) |> Set.ofList
+            existing = existing |> Option.defaultWith (fun () -> os.windowsInZorder.list |> List.map (fun w -> w.hwnd) |> Set.ofList)
+            reserved = None
             destination = destination
         }
         pendingExplicitLaunches.map(fun pending -> pending @ [request])
@@ -2450,6 +2452,11 @@ type Program() as this =
         let savedAlign =
             if (ExplicitLaunch.active DateTime.Now (explicitWindows.value.tryFind(hwnd))).IsSome then None
             else this.savedAlignFor(try window.pid.processPath with _ -> "")
+        let retainedAddTabSelection =
+            explicitWindows.value.tryFind(hwnd) |> Option.map (fun request ->
+                match request.destination with
+                | JoinGroupAt(_, _, _, retained) -> retained
+                | _ -> None) |> Option.defaultValue None
         let explicitLink =
             newTabPlace.IsSome ||
             (ExplicitLaunch.active DateTime.Now (explicitWindows.value.tryFind(hwnd))
@@ -2497,6 +2504,7 @@ type Program() as this =
                         // From an add-tab button: unpinned, at the end of that
                         // edge's group of tabs with this alignment.
                         let edge = TabEdges.fallback wg.ts.allowedEdges placeEdge
+                        retainedAddTabSelection |> Option.iter (fun batch -> wg.retainAddTabSelection(batch, hwnd))
                         if linked then
                             addLinked(fun () ->
                                 wg.addWindowLinked(hwnd, withDelay, alignment=placeAlign, pinned=false, edge=edge))
@@ -4462,7 +4470,23 @@ type Program() as this =
 
         member x.launchNewWindowAt(groupHwnd)(edge)(align)(sourceHwnd)(processPath) =
             NewWindowLaunch.startPlaced sourceHwnd processPath (fun launch ->
-                this.withExplicitLaunch(processPath, JoinGroupAt(groupHwnd, edge, align), launch))
+                this.withExplicitLaunch(processPath, JoinGroupAt(groupHwnd, edge, align, None), launch))
+
+        member x.launchNewWindowsAt(groupHwnd)(edge)(align)(programs)(batch) =
+            let windows = os.windowsInZorder.list
+            let existing = windows |> List.map (fun w -> w.hwnd) |> Set.ofList
+            let processed = windows |> List.choose (fun w ->
+                if this.isInGroup(w.hwnd) || explicitWindows.value.tryFind(w.hwnd).IsSome then Some w.hwnd else None)
+                            |> Set.ofList
+            let observed = windows |> List.choose (fun w ->
+                if processed.Contains w.hwnd then None
+                else try Some(w.hwnd, w.pid.processPath) with _ -> None)
+            let isBatch = function JoinGroupAt(_, _, _, Some _) -> true | _ -> false
+            pendingExplicitLaunches.map(ExplicitLaunch.reserve DateTime.Now isBatch processed observed)
+            for sourceHwnd, processPath in programs do
+                NewWindowLaunch.startPlaced sourceHwnd processPath (fun launch ->
+                    this.withExplicitLaunch(processPath, JoinGroupAt(groupHwnd, edge, align, Some batch),
+                                            launch, existing=existing))
 
         member x.launchStandaloneWindow(processPath)(postAction) =
             this.startExplicitWindow(processPath, FreshGroup(postAction))

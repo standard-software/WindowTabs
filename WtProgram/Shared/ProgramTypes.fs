@@ -199,6 +199,7 @@ type IProgram =
     abstract member launchNewWindow : IntPtr -> IntPtr -> string -> unit
     // Launch a process whose window joins the group at the end of an edge's
     // start or end group of tabs (the add-tab button).
+    abstract member launchNewWindowsAt : IntPtr -> TabEdges.Edge -> TabAlign -> (IntPtr * string) list -> Guid -> unit
     abstract member launchNewWindowAt : IntPtr -> TabEdges.Edge -> TabAlign -> IntPtr -> string -> unit
     // Launch a process as a standalone tab group (bypassing auto-grouping).
     // postAction runs after the new window has been added to its new group.
