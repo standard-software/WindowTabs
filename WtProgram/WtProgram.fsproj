@@ -236,6 +236,8 @@ if $(ConfigurationName) == Release (
     <Compile Include="Shared\UIHelper.fs" />
     <Compile Include="Shared\CloseTabsDialog.fs" />
     <Compile Include="Shared\AppDialog.fs" />
+    <Compile Include="Shared/AutoUpdate.fs" />
+    <Compile Include="Shared/UpdateToast.fs" />
     <Compile Include="NewWindowLaunch.fs" />
     <Compile Include="HotKeyManager.fs" />
     <Compile Include="DragDropController.fs" />

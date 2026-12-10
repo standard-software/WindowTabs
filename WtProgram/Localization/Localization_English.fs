@@ -415,6 +415,11 @@ module Localization_English =
         ("RestartConfirm", "Restart WindowTabs?")
         ("CloseConfirm", "Close WindowTabs?")
 
+        ("AutoCheckForUpdates", "Automatically check for updates")
+        ("AutoUpdateTitle", "WindowTabs update check")
+        ("AutoUpdateAvailableFormat", "A new version is available.\nNew version: {0}\nCurrent version: {1}")
+        ("UpdateNow", "Update now")
+        ("UpdateTomorrow", "Do not notify until tomorrow")
         ("CheckForUpdates", "Check for Updates")
         ("UpdateUpToDateFormat", "This version is the latest. (version {0})")
         ("UpdateAvailableFormat", "A new version is available: version {0}\nInstall it now?")

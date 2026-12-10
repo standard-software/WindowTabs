@@ -417,6 +417,11 @@
   "RestartConfirm": "WindowTabs 再起動すっけど、いいべか？",
   "CloseConfirm": "WindowTabs 終了すっけど、いいべか？",
 
+  "AutoCheckForUpdates": "最新バージョンを自動で確認する",
+  "AutoUpdateTitle": "WindowTabs 最新バージョンの確認",
+  "AutoUpdateAvailableFormat": "新しいバージョンがあるだよ。\n新しい版: {0}\n現在の版: {1}",
+  "UpdateNow": "今すぐ更新",
+  "UpdateTomorrow": "明日まで通知しない",
   "CheckForUpdates": "最新バージョンのチェックすっぺ",
   "UpdateUpToDateFormat": "このバージョンが最新版だべ。(version {0})",
   "UpdateAvailableFormat": "新しいバージョンあるべ。version {0}\nインストールすっか？",

@@ -417,6 +417,11 @@
   "RestartConfirm": "Mulai ulang WindowTabs?",
   "CloseConfirm": "Tutup WindowTabs?",
 
+  "AutoCheckForUpdates": "Periksa pembaruan secara otomatis",
+  "AutoUpdateTitle": "Pemeriksaan pembaruan WindowTabs",
+  "AutoUpdateAvailableFormat": "Versi baru tersedia.\nVersi baru: {0}\nVersi saat ini: {1}",
+  "UpdateNow": "Perbarui sekarang",
+  "UpdateTomorrow": "Jangan beri tahu hingga besok",
   "CheckForUpdates": "Periksa Pembaruan",
   "UpdateUpToDateFormat": "Versi ini adalah yang terbaru. (versi {0})",
   "UpdateAvailableFormat": "Versi baru tersedia: versi {0}\nInstal sekarang?",

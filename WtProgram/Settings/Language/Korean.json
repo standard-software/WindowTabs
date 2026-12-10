@@ -417,6 +417,11 @@
   "RestartConfirm": "WindowTabs를 다시 시작할까요?",
   "CloseConfirm": "WindowTabs를 종료할까요?",
 
+  "AutoCheckForUpdates": "최신 버전 자동 확인",
+  "AutoUpdateTitle": "WindowTabs 최신 버전 확인",
+  "AutoUpdateAvailableFormat": "새 버전이 있습니다.\n새 버전: {0}\n현재 버전: {1}",
+  "UpdateNow": "지금 업데이트",
+  "UpdateTomorrow": "내일까지 알리지 않기",
   "CheckForUpdates": "업데이트 확인",
   "UpdateUpToDateFormat": "이 버전이 최신 버전입니다. (version {0})",
   "UpdateAvailableFormat": "새 버전이 있습니다: version {0}\n지금 설치하시겠습니까?",

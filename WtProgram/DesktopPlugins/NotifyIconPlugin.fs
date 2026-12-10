@@ -604,6 +604,102 @@ module UpdateChecker =
 
 type NotifyIconPlugin() as this =
     let Cell = CellScope()
+    let updateTimer = new System.Windows.Forms.Timer()
+    let random = Random()
+    let mutable updateToast: UpdateToastForm option = None
+    let mutable checking = false
+    let mutable updating = false
+    let mutable disposed = false
+
+    member private this.closeUpdateToast() =
+        let toast = updateToast
+        updateToast <- None
+        toast |> Option.iter (fun form -> form.Close(); form.Dispose())
+
+    member private this.autoCheckForUpdates() =
+        try
+            let settings = Services.settings.root
+            let enabled = settings.getBool("AutoCheckForUpdates") |> Option.defaultValue true
+            if not enabled then this.closeUpdateToast()
+            let deferred = settings.getString("UpdateDeferredDate") |> Option.defaultValue ""
+            let mutable current = Services.program.version
+            let mutable roll = random.Next(10)
+#if DEBUG
+            let version = Environment.GetEnvironmentVariable("WINDOWTABS_DEBUG_UPDATE_VERSION")
+            if not (String.IsNullOrWhiteSpace version) then current <- version
+            if Environment.GetEnvironmentVariable("WINDOWTABS_DEBUG_UPDATE_ALWAYS") = "1" then roll <- 0
+#endif
+            if not disposed && not checking && AutoUpdate.canRunAutomatic updating && AutoUpdate.shouldCheck enabled deferred DateTime.Now current updateToast.IsSome roll then
+                checking <- true
+                try
+                    let invoker = InvokerService.invoker
+                    ThreadHelper.queueBackground <| fun () ->
+                        let release =
+                            try
+#if DEBUG
+                                let path = Environment.GetEnvironmentVariable("WINDOWTABS_DEBUG_UPDATE_JSON")
+                                if not (String.IsNullOrWhiteSpace path) then
+                                    let json = JObject.Parse(File.ReadAllText(path))
+                                    let asset name =
+                                        match json.["assets"] with
+                                        | :? JArray as assets ->
+                                            assets |> Seq.tryPick (fun item ->
+                                                if String.Equals(string item.["name"], name, StringComparison.OrdinalIgnoreCase) then
+                                                    Some(string item.["browser_download_url"])
+                                                else None)
+                                        | _ -> None
+                                    Some ({ tag = json.["tag_name"].ToString(); msiUrl = asset "WtSetup.msi"; zipUrl = asset "WindowTabs.zip" }: UpdateChecker.ReleaseInfo)
+                                else
+#endif
+                                    Some(UpdateChecker.fetchLatestRelease())
+                            with _ -> None
+                        invoker.asyncInvoke <| fun () ->
+                            checking <- false
+                            try
+                                if not disposed && AutoUpdate.canRunAutomatic updating then
+                                    // Recheck after the worker finishes: settings or the local date may have changed.
+                                    let latestSettings = Services.settings.root
+                                    let enabled = latestSettings.getBool("AutoCheckForUpdates") |> Option.defaultValue true
+                                    let deferred = latestSettings.getString("UpdateDeferredDate") |> Option.defaultValue ""
+                                    match release with
+                                    | Some info when AutoUpdate.shouldNotify UpdateChecker.isNewer enabled deferred DateTime.Now current updateToast.IsSome info.tag ->
+                                        let dark = latestSettings.getBool("EnableDarkMode") |> Option.defaultValue false
+                                        let screen = Screen.PrimaryScreen
+                                        let scale = Dpi.scaleForPoint(Pt(screen.Bounds.Left, screen.Bounds.Top))
+                                        let update () =
+#if DEBUG
+                                            if Environment.GetEnvironmentVariable("WINDOWTABS_DEBUG_UPDATE_NOOP") = "1" then
+                                                DesktopManagerFormState.log "auto update: debug update action suppressed"
+                                            else
+#endif
+                                                this.startUpdate info
+                                        let defer () =
+                                            let json = Services.settings.root
+                                            json.setString("UpdateDeferredDate", AutoUpdate.dateKey DateTime.Now)
+                                            Services.settings.root <- json
+                                        let message = String.Format(Localization.getString("AutoUpdateAvailableFormat"), info.tag, current)
+                                        use icon = Services.openIcon("Bemo.ico")
+                                        let canUpdate () = AutoUpdate.canStartUpdate (DialogState.isBusy()) updating
+                                        let form = UpdateToast.build scale dark icon (Localization.getString("AutoUpdateTitle")) message (Localization.getString("UpdateNow")) (Localization.getString("UpdateTomorrow")) canUpdate update defer
+                                        updateToast <- Some form
+                                        form.FormClosed.Add(fun _ -> updateToast <- None)
+                                        try UpdateToast.show form screen.WorkingArea scale
+                                        with _ -> updateToast <- None; form.Dispose()
+                                    | _ -> ()
+                            with _ -> ()
+                with _ -> checking <- false
+        with _ -> ()
+
+    member private this.startAutoUpdateTimer() =
+        let mutable interval = 3600000
+#if DEBUG
+        match Int32.TryParse(Environment.GetEnvironmentVariable("WINDOWTABS_DEBUG_UPDATE_INTERVAL_SECONDS")) with
+        | true, seconds when seconds > 0 && seconds <= Int32.MaxValue / 1000 -> interval <- seconds * 1000
+        | _ -> ()
+#endif
+        updateTimer.Interval <- interval
+        updateTimer.Tick.Add(fun _ -> this.autoCheckForUpdates())
+        updateTimer.Start()
 
     member this.icon = Cell.cacheProp this <| fun() ->
         let notifyIcon = new NotifyIcon()
@@ -681,7 +777,7 @@ type NotifyIconPlugin() as this =
         )
 
     // Check the latest GitHub release and report the result. Only invoked
-    // from the tray-menu item — WindowTabs never checks on its own.
+    // from the tray-menu item; automatic checks use the same release reader.
     member this.checkForUpdates() =
         match DialogState.tryAcquire() with
         | None -> ()
@@ -714,22 +810,34 @@ type NotifyIconPlugin() as this =
                 reraise()
 
     member this.startUpdate(release: UpdateChecker.ReleaseInfo) =
-        let invoker = InvokerService.invoker
-        let useMsi = UpdateChecker.isMsiInstall()
-        match (if useMsi then release.msiUrl else release.zipUrl) with
-        | None ->
-            AppDialog.info "WindowTabs" (Localization.getString("UpdateDownloadFailed"))
-        | Some(url) ->
-            this.icon.ShowBalloonTip(1000, "WindowTabs", Localization.getString("UpdateDownloading"), ToolTipIcon.Info)
-            ThreadHelper.queueBackground <| fun() ->
-                let downloaded = try Some(UpdateChecker.download url) with _ -> None
-                invoker.asyncInvoke <| fun() ->
-                    match downloaded with
-                    | None ->
-                        AppDialog.info "WindowTabs" (Localization.getString("UpdateDownloadFailed"))
-                    | Some(path) ->
-                        if useMsi then UpdateChecker.installMsi path
-                        else UpdateChecker.installZipAndExit path
+        if not updating then
+            updating <- true
+            try
+                this.closeUpdateToast()
+                let invoker = InvokerService.invoker
+                let useMsi = UpdateChecker.isMsiInstall()
+                match (if useMsi then release.msiUrl else release.zipUrl) with
+                | None ->
+                    updating <- false
+                    AppDialog.info "WindowTabs" (Localization.getString("UpdateDownloadFailed"))
+                | Some(url) ->
+                    this.icon.ShowBalloonTip(1000, "WindowTabs", Localization.getString("UpdateDownloading"), ToolTipIcon.Info)
+                    ThreadHelper.queueBackground <| fun() ->
+                        let downloaded = try Some(UpdateChecker.download url) with _ -> None
+                        invoker.asyncInvoke <| fun() ->
+                            try
+                                match downloaded with
+                                | None ->
+                                    updating <- false
+                                    AppDialog.info "WindowTabs" (Localization.getString("UpdateDownloadFailed"))
+                                | Some(path) ->
+                                    if useMsi then
+                                        UpdateChecker.installMsi path
+                                        // The wizard can be cancelled; allow another attempt.
+                                        updating <- false
+                                    else UpdateChecker.installZipAndExit path
+                            with _ -> updating <- false; reraise()
+            with _ -> updating <- false; reraise()
 
     // Restart application using normal shutdown
     member this.restartApplication() =
@@ -838,6 +946,7 @@ type NotifyIconPlugin() as this =
     interface IPlugin with
         member this.init() =
             AppDialog.initialize()
+            this.startAutoUpdateTimer()
             let notifyIcon = this.icon
             PortableSettings.writeFailed.Publish.Add(fun key ->
                 notifyIcon.ShowBalloonTip(5000, "WindowTabs", Localization.getString(key), ToolTipIcon.Warning))
@@ -907,6 +1016,10 @@ type NotifyIconPlugin() as this =
 
     interface IDisposable with
         member this.Dispose() =
+            disposed <- true
+            updateTimer.Dispose()
+            updateToast |> Option.iter (fun form -> form.Dispose())
+            updateToast <- None
             Watchdog.stop()
             this.icon.Dispose()
             ShutdownTrace.write "tray icon disposed"

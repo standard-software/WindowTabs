@@ -417,6 +417,11 @@
   "RestartConfirm": "WindowTabs neu starten?",
   "CloseConfirm": "WindowTabs beenden?",
 
+  "AutoCheckForUpdates": "Automatisch nach Updates suchen",
+  "AutoUpdateTitle": "WindowTabs – Suche nach Updates",
+  "AutoUpdateAvailableFormat": "Eine neue Version ist verfügbar.\nNeue Version: {0}\nAktuelle Version: {1}",
+  "UpdateNow": "Jetzt aktualisieren",
+  "UpdateTomorrow": "Bis morgen nicht benachrichtigen",
   "CheckForUpdates": "Nach Updates suchen",
   "UpdateUpToDateFormat": "Diese Version ist aktuell. (Version {0})",
   "UpdateAvailableFormat": "Eine neue Version ist verfügbar: Version {0}\nJetzt installieren?",

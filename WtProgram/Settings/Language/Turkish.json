@@ -417,6 +417,11 @@
   "RestartConfirm": "WindowTabs yeniden başlatılsın mı?",
   "CloseConfirm": "WindowTabs kapatılsın mı?",
 
+  "AutoCheckForUpdates": "Güncellemeleri otomatik denetle",
+  "AutoUpdateTitle": "WindowTabs güncelleme denetimi",
+  "AutoUpdateAvailableFormat": "Yeni bir sürüm mevcut.\nYeni sürüm: {0}\nGeçerli sürüm: {1}",
+  "UpdateNow": "Şimdi güncelle",
+  "UpdateTomorrow": "Yarına kadar bildirme",
   "CheckForUpdates": "Güncelleştirmeleri Denetle",
   "UpdateUpToDateFormat": "Bu sürüm en son sürümdür. (sürüm {0})",
   "UpdateAvailableFormat": "Yeni bir sürüm mevcut: sürüm {0}\nŞimdi yüklensin mi?",

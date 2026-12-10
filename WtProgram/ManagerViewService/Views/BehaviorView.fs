@@ -266,6 +266,14 @@ type GeneralView() =
         delay.Margin <- Padding(10, 0, 0, 0)
         let fields = List2([
             ("RunAtStartup", startupCheckbox())
+            ("AutoCheckForUpdates", checkBox {
+                new IProperty<bool> with
+                    member _.value
+                        with get() = Services.settings.root.getBool("AutoCheckForUpdates") |> Option.defaultValue true
+                        and set value =
+                            let json = Services.settings.root
+                            json.setBool("AutoCheckForUpdates", value)
+                            Services.settings.root <- json })
             ("IsTabbingEnabledForAllProcessesByDefault", checkBox(prop<IFilterService, bool>(Services.filter, "isTabbingEnabledForAllProcessesByDefault")))
             ("", new Panel() :> Control)
             ("GroupTaskbarButtons", taskbarButtons :> Control)
@@ -281,10 +289,10 @@ type GeneralView() =
         panel.Disposed.Add(fun _ -> taskbarTips.Dispose())
         let taskbarNote = Localization.getString("GroupTaskbarButtonsNote")
         taskbarTips.SetToolTip(taskbarButtons, taskbarNote)
-        let taskbarLabel = panel.GetControlFromPosition(0, 3)
+        let taskbarLabel = panel.GetControlFromPosition(0, 4)
         if not (isNull taskbarLabel) then taskbarTips.SetToolTip(taskbarLabel, taskbarNote)
-        UIHelper.settingsHalfRowGap panel 2
-        UIHelper.settingsHalfRowGap panel 5
+        UIHelper.settingsHalfRowGap panel 3
+        UIHelper.settingsHalfRowGap panel 6
         panel.Padding <- UIHelper.settingsPagePadding
         panel
     member _.refresh() =

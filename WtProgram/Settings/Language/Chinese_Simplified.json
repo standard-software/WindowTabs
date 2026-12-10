@@ -417,6 +417,11 @@
   "RestartConfirm": "要重启 WindowTabs 吗？",
   "CloseConfirm": "要关闭 WindowTabs 吗？",
 
+  "AutoCheckForUpdates": "自动检查最新版本",
+  "AutoUpdateTitle": "WindowTabs 检查最新版本",
+  "AutoUpdateAvailableFormat": "有新版本可用。\n新版本：{0}\n当前版本：{1}",
+  "UpdateNow": "立即更新",
+  "UpdateTomorrow": "明天之前不再通知",
   "CheckForUpdates": "检查更新",
   "UpdateUpToDateFormat": "当前已是最新版本。(version {0})",
   "UpdateAvailableFormat": "有新版本可用：version {0}\n现在安装吗？",

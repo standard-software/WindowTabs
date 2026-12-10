@@ -417,6 +417,11 @@
   "RestartConfirm": "Redémarrer WindowTabs ?",
   "CloseConfirm": "Fermer WindowTabs ?",
 
+  "AutoCheckForUpdates": "Rechercher automatiquement les mises à jour",
+  "AutoUpdateTitle": "Recherche de mises à jour de WindowTabs",
+  "AutoUpdateAvailableFormat": "Une nouvelle version est disponible.\nNouvelle version : {0}\nVersion actuelle : {1}",
+  "UpdateNow": "Mettre à jour maintenant",
+  "UpdateTomorrow": "Ne plus notifier avant demain",
   "CheckForUpdates": "Rechercher des mises à jour",
   "UpdateUpToDateFormat": "Cette version est la plus récente. (version {0})",
   "UpdateAvailableFormat": "Une nouvelle version est disponible : version {0}\nL'installer maintenant ?",
