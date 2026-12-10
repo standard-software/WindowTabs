@@ -2,6 +2,14 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.11_next3
+
+- Add-tab button with several tabs selected (left click)
+  - Opens one window for each selected tab, in tab order
+    (the same program is started once per tab).
+  - The selection is kept; the last new tab becomes active.
+  - The tooltip lists the programs, e.g. "a.exe x3 | b.exe".
+
 ## version ss_2026.12.11_next2
 
 - Automatic check for a new version
