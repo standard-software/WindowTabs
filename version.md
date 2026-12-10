@@ -2,6 +2,14 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.11_next4
+
+- Wording
+  - Settings [Color]: [Tool button color],
+    [Close-all-tabs button color].
+  - Update notification: [Do not notify until tomorrow] is now
+    [Not today].
+
 ## version ss_2026.12.11_next3
 
 - Add-tab button with several tabs selected (left click)
