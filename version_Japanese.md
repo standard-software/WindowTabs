@@ -2,6 +2,8 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.12.11_next1
+
 ## version ss_2026.12.11
 
 - タブグループ共通のツールボタンを追加

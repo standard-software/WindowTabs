@@ -2,6 +2,8 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.11_next1
+
 ## version ss_2026.12.11
 
 - Tool buttons shared by a tab group
