@@ -2,6 +2,12 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.11_next5
+
+- Group menu button (left click)
+  - Pressing the button while its menu is open closes the menu
+    and no longer opens it again on release.
+
 ## version ss_2026.12.11_next4
 
 - Wording
