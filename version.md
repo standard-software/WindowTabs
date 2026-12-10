@@ -2,6 +2,15 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.11_next2
+
+- Automatic check for a new version
+  - Checks about once every 10 hours while running (hourly, 1 in 10).
+  - A new version is shown in a notification that stays until answered:
+    [Update now] / [Do not notify until tomorrow] / close.
+  - Settings [General]: [Automatically check for updates],
+    on by default.
+
 ## version ss_2026.12.11_next1
 
 ## version ss_2026.12.11
