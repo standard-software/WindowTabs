@@ -2,6 +2,13 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.11_next6
+
+- Close-all-tabs button with several tabs selected
+  (when the button is set to show the confirmation dialog)
+  - The tooltip becomes "Close N selected tabs".
+  - The dialog opens with only the selected tabs checked.
+
 ## version ss_2026.12.11_next5
 
 - Group menu button (left click)
