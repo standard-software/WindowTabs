@@ -2,6 +2,15 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.11_next11
+
+- Clicking a tab of an app with several windows on one thread (for example
+  Windows Terminal) brings it to the front at once
+  - Another tab no longer flashes before the switch
+- Clicking a tab of a window that is not responding does nothing
+  - Its tab group and other tab groups no longer freeze
+  - Wheel and next/previous tab skip windows that are not responding
+
 ## version ss_2026.12.11_next10
 
 - Dragging a tab over a LINE window no longer attaches and detaches repeatedly
