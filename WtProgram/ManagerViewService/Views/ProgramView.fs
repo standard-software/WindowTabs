@@ -209,6 +209,7 @@ type ProgramView() as this=
     let mutable showAllSettings = false
     let toolBar =
         let ts = ToolStrip()
+        ThemedTooltip.attachToToolStrip ts |> ignore
         ts.GripStyle <- ToolStripGripStyle.Hidden
         // Use a soft-grey separator and balanced spacing in both light and
         // dark mode. The default Professional renderer paints the vertical

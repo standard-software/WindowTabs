@@ -285,7 +285,8 @@ type GeneralView() =
         ])
         let panel = UIHelper.form fields
         // The explanation is shown only as a tooltip on the label and the checkbox.
-        let taskbarTips = new ToolTip(AutoPopDelay = 30000)
+        let taskbarTips = ThemedTooltip.createForTabs ()
+        taskbarTips.AutoPopDelay <- 30000
         panel.Disposed.Add(fun _ -> taskbarTips.Dispose())
         let taskbarNote = Localization.getString("GroupTaskbarButtonsNote")
         taskbarTips.SetToolTip(taskbarButtons, taskbarNote)

@@ -794,7 +794,7 @@ type TabGroupCommonPanel() =
         control.MinimumSize <- control.Size
         control.AutoSize <- not (String.IsNullOrEmpty caption)
         control
-    let tips = new ToolTip()
+    let tips = ThemedTooltip.createForTabs ()
     let iconCheck key slot =
         let control = check ""
         control.MinimumSize <- Size(24, control.MinimumSize.Height)

@@ -39,28 +39,10 @@ module CloseTabsTooltip =
                            Size(Int32.MaxValue, Int32.MaxValue), captionFlags)
         if measured.Width > width then row.Text else ""
 
-    let padding scale = max 1 (int (Math.Round(8.0 * scale)))
-
-    let measure (graphics: Graphics) (font: Font) (text: string) scale (area: Size) =
-        let pad = padding scale
-        let width = max 1 (min (int (Math.Round(500.0 * scale))) (area.Width - 2 * pad))
-        use format = new StringFormat()
-        let measured = graphics.MeasureString(text, font, width, format)
-        Size(max 1 (min area.Width (int (Math.Ceiling(float measured.Width)) + 2 * pad)),
-             max 1 (min area.Height (int (Math.Ceiling(float measured.Height)) + 2 * pad)))
-
-    let draw (graphics: Graphics) (font: Font) text dark scale (bounds: Rectangle) =
-        let background, foreground, border = TooltipColors.forTheme dark
-        use fill = new SolidBrush(background)
-        use ink = new SolidBrush(foreground)
-        use pen = new Pen(border)
-        graphics.FillRectangle(fill, bounds)
-        graphics.DrawRectangle(pen, bounds.X, bounds.Y, max 0 (bounds.Width - 1), max 0 (bounds.Height - 1))
-        let pad = padding scale
-        let content = RectangleF(float32 (bounds.X + pad), float32 (bounds.Y + pad),
-                                 float32 (max 1 (bounds.Width - 2 * pad)), float32 (max 1 (bounds.Height - 2 * pad)))
-        use format = new StringFormat()
-        graphics.DrawString(text, font, ink, content, format)
+    let padding = ThemedTooltip.padding
+    let measure = ThemedTooltip.measure
+    let draw graphics font text dark scale bounds =
+        ThemedTooltip.draw graphics font text (TooltipColors.forTheme dark) scale bounds
 
 type private CloseTabCheckBox() =
     inherit CheckBox()
@@ -93,7 +75,7 @@ type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
     let occupied = CloseTabsFilter.occupied edges
     let mutable filter = None
     let visibility() = CloseTabsFilter.visible filter edges
-    let tooltip = new ToolTip(OwnerDraw = true, UseAnimation = false, UseFading = false)
+    let tooltip = ThemedTooltip.create (fun () -> TooltipColors.forTheme dark) (fun _ -> scale)
     let mutable updating = false
     let ok = new Button(Text = text "OK", DialogResult = DialogResult.OK)
     let cancel = new Button(Text = text "Cancel", DialogResult = DialogResult.Cancel)
@@ -118,13 +100,6 @@ type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
                 updating <- false
     do
         this.FormClosed.Add(fun _ -> tooltip.Dispose())
-        tooltip.Popup.Add(fun e ->
-            let row = e.AssociatedControl :?> CheckBox
-            use graphics = row.CreateGraphics()
-            let area = Screen.FromControl(row).WorkingArea.Size
-            e.ToolTipSize <- CloseTabsTooltip.measure graphics row.Font row.Text scale area)
-        tooltip.Draw.Add(fun e ->
-            CloseTabsTooltip.draw e.Graphics e.AssociatedControl.Font e.ToolTipText dark scale e.Bounds)
         this.Text <- "WindowTabs"
         this.FormBorderStyle <- FormBorderStyle.FixedDialog
         this.MaximizeBox <- false
