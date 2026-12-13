@@ -5563,15 +5563,17 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     let mods = System.Windows.Forms.Control.ModifierKeys
                     let shiftHeld = (mods &&& System.Windows.Forms.Keys.Shift) = System.Windows.Forms.Keys.Shift
                     let ctrlHeld = (mods &&& System.Windows.Forms.Keys.Control) = System.Windows.Forms.Keys.Control
+                    let canActivate = group.allowResponsiveTabActivation(hwnd)
                     if shiftHeld && part <> TabClose && part <> TabPin then
-                        if this.ts.edgeOf tab <> this.ts.edgeOf (Tab(group.topWindow)) then
+                        if not canActivate then ()
+                        elif this.ts.edgeOf tab <> this.ts.edgeOf (Tab(group.topWindow)) then
                             group.clearSelected()
                             group.tabActivate(tab, false, userInitiated=true, mouseClick=true)
                         else
                             group.selectRange(hwnd)
                     elif ctrlHeld && part <> TabClose && part <> TabPin then
                         // Ctrl+click on the active tab is a no-op per spec.
-                        if hwnd <> group.topWindow then
+                        if canActivate && hwnd <> group.topWindow then
                             group.toggleSelected(hwnd)
                     else
                         // Plain left click — Explorer-like selection model:
@@ -5588,9 +5590,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                         // The active tab itself counts as "selected" since the
                         // selection set is the implicit set + the active tab.
                         let wasSelected = group.isSelected(hwnd) || hwnd = group.topWindow
-                        mouseDownOnSelected := wasSelected
+                        mouseDownOnSelected := wasSelected && canActivate
                         mouseDownTab := Some tab
-                        if not wasSelected then
+                        if not canActivate then ()
+                        elif not wasSelected then
                             group.clearSelected()
                             group.tabActivate(tab, false, userInitiated=true, mouseClick=true)
                         else
@@ -5679,8 +5682,9 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                             // From the strip the tab is on.
                             Services.dragDrop.beginDrag(this.ts.hwndOf(this.ts.edgeOf tab), dragImage, imageOffset, ptScreen, dragInfo)
                 | MouseMiddle ->
-                    group.clearSelected()
-                    group.tabActivate(tab, false, userInitiated=true, mouseClick=true)
+                    if group.allowResponsiveTabActivation(hwnd) then
+                        group.clearSelected()
+                        group.tabActivate(tab, false, userInitiated=true, mouseClick=true)
             | MouseUp ->
                 match btn with
                 | MouseLeft ->
@@ -5691,7 +5695,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     let shiftHeld = (mods &&& System.Windows.Forms.Keys.Shift) = System.Windows.Forms.Keys.Shift
                     let ctrlHeld = (mods &&& System.Windows.Forms.Keys.Control) = System.Windows.Forms.Keys.Control
                     if not shiftHeld && not ctrlHeld && not isDraggingCell.value then
-                        if !mouseDownOnSelected then
+                        if !mouseDownOnSelected && group.allowResponsiveTabActivation(hwnd) then
                             group.clearSelected()
                     mouseDownOnSelected := false
                 | _ -> ()

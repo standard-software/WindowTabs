@@ -946,6 +946,19 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 tabActivationRetry <- Some(target, previous, deadline, request, force, true)
             | _ -> ())
 
+    member this.isTabResponsive(hwnd) =
+        TabActivationComparison.isResponsive WinUserApi.IsHungAppWindow hwnd
+
+    member this.allowResponsiveTabActivation(hwnd) =
+        TabActivationComparison.allowResponsiveActivation WinUserApi.IsHungAppWindow (fun () ->
+#if DEBUG
+            this.cancelTabActivationRetry("hung")
+            VirtualDesktopTrace.handover (fun () -> "[tab-revert] activation skipped=hung")
+#else
+            this.cancelTabActivationRetry()
+#endif
+        ) hwnd
+
     member private this.checkTabActivationRetry() =
         let pending = lock retryGate (fun () -> tabActivationRetry)
         match pending with
@@ -956,6 +969,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 if seen || current = target then "target-foreground"
                 elif request <> TabActivationRequests.current() then "new-request"
                 elif stripClock.ElapsedMilliseconds >= deadline + (if otherMember then 600L else 0L) then "expired"
+                elif not (this.isTabResponsive(target)) then "hung"
                 elif isDestroyed.value || not desktopShown then "inactive"
                 elif not (this.windows.contains(target) && this.windows.contains(previous)) then "membership"
                 elif current <> IntPtr.Zero && not (this.windows.contains(current)) then "other-foreground"
@@ -963,6 +977,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             if reason <> "" then
 #if DEBUG
                 this.clearTabActivationRetry(reason)
+                if reason = "hung" then
+                    VirtualDesktopTrace.handover (fun () -> "[tab-revert] retry skipped=hung")
 #else
                 this.clearTabActivationRetry()
 #endif
@@ -4044,6 +4060,13 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         nextTab.iter <| fun(nextTab) ->
             this.tabActivate(nextTab, force, userInitiated=true)
 
+    member private this.activateResponsiveIndex(index, forward, force) =
+        let order = this.ts.visualOrder
+        TabActivationComparison.responsiveIndex order.count index forward (fun i ->
+            let (Tab hwnd) = order.list.[i]
+            this.isTabResponsive(hwnd))
+        |> Option.iter (fun i -> this.activateIndex(i, force))
+
     member this.switchWindowByWheel steps =
         let order = this.ts.visualOrder
         zorderCell.value.tryHead
@@ -4052,7 +4075,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         // The wheel reaches the strip as a posted message and a hover is no
         // click: neither lets this process take the foreground, and a plain
         // request would only flash the target. Use the forced path.
-        |> Option.iter (fun index -> this.activateIndex(index, true))
+        |> Option.iter (fun index -> this.activateResponsiveIndex(index, steps > 0, true))
 
     member this.switchWindow(next,force) =
         if this.windowCount > 1 then
@@ -4060,7 +4083,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             let top = zorderCell.value.tryHead
             top.iter <| fun top ->
                 (order.tryFindIndex((=)(Tab(top)))).iter <| fun index ->
-                    this.activateIndex(TabEdges.stepIndex order.count index next, force)
+                    this.activateResponsiveIndex(TabEdges.stepIndex order.count index next, next, force)
                         
     // The drag's capture window and timer belong to this thread, even after
     // its last tab has left. Release only once the terminal callback has run.
@@ -4219,6 +4242,9 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             completed success)
 
     member this.tabActivate(Tab(hwnd), force, ?drag: bool, ?userInitiated: bool, ?mouseClick: bool) =
+        // Keep selection aligned with the actual front; the user can click again after recovery.
+        // Reject before placement waits, preview changes, or any native activation work.
+        if not (defaultArg drag false) && not (this.allowResponsiveTabActivation(hwnd)) then () else
 #if DEBUG
         this.cancelTabActivationRetry("activation-request")
 #else

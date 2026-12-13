@@ -1,6 +1,22 @@
 namespace Bemo
 
 module TabActivationComparison =
+    let isResponsive isHung target = not (isHung target)
+
+    // Search at most one full turn, preserving the requested direction.
+    let responsiveIndex count start forward isResponsiveAt =
+        if count <= 0 || start < 0 || start >= count then None
+        else
+            let step = if forward then 1 else -1
+            Seq.init count (fun offset -> (start + step * offset + count) % count)
+            |> Seq.tryFind isResponsiveAt
+
+    let allowResponsiveActivation isHung cancel target =
+        if not (isResponsive isHung target) then
+            cancel()
+            false
+        else true
+
     let eligible userInitiated drag target previous memberTarget memberPrevious sameThread =
         userInitiated && not drag && target <> previous && memberTarget && memberPrevious && sameThread
     let canAttach hung callerThread targetThread =
