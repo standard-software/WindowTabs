@@ -2,91 +2,33 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
-## version ss_2026.12.11_next11
-
-- Clicking a tab of an app with several windows on one thread (for example
-  Windows Terminal) brings it to the front at once
-  - Another tab no longer flashes before the switch
-- Clicking a tab of a window that is not responding does nothing
-  - Its tab group and other tab groups no longer freeze
-  - Wheel and next/previous tab skip windows that are not responding
-
-## version ss_2026.12.11_next10
-
-- Dragging a tab over a LINE window no longer attaches and detaches repeatedly
-  - A window that a member owns (part of its frame) counts as that member
-
-## version ss_2026.12.11_next9
-
-- Dragging a tab: it leaves the window when dragged toward the center
-  - A tab attaches only near a tab edge that is enabled and visible
-  - The same rule applies to its own group and to other groups
-  - A group with a single tab can be dragged the same way
-- A tab dropped on its own keeps the size it had when the drag began
-  - Passing over another group on the way no longer changes the size
-- Settings tool button: closes the settings dialog when it is open
-
-## version ss_2026.12.11_next8
+## version ss_2026.12.15
 
 - Tool buttons: settings button, snap left button and snap right button
   - A snap button snaps the tab group to that side of the display
   - Pressed again, the group moves to the next display, and loops
   - The mouse cursor follows the button (can be turned off)
-- Shortcut keys: step snap left / right (Ctrl+Shift+Win+Left / Right)
-  - Shortcut keys can now include the Windows key
-  - Right-click a shortcut key field to reset it to its default
+- Shortcut keys: step snap left / right
+  - Default Ctrl+Shift+Win+Left / Right
+- Dragging a tab: it leaves the window when dragged toward the center
+  - A tab attaches only near a tab edge that is enabled and visible
+  - A group with a single tab can be dragged the same way
+  - A tab dropped on its own keeps the size it had when the drag began
+- Better tab switching
+  - In apps with several windows, such as Windows Terminal,
+    another tab no longer flashes before the switch
+  - Clicking a tab of a window that is not responding no longer
+    freezes tab groups
+- Automatic check for a new version
+  - Checks about once every 10 hours and shows a notice for a new one
+  - Settings [General]: [Automatically check for updates], on by default
+- With several tabs selected
+  - Add-tab button: starts the program of each selected tab
+  - Close-all-tabs button: the dialog checks only the selected tabs
+- Added 19 interface languages (35 in total)
 - "Group buttons" is now called "Group menu button"
 - Settings: tool buttons are chosen in one checked list
-- Settings dialog tooltips use the same colors as tab tooltips
-- Larger symbols on the tool buttons
-
-## version ss_2026.12.11_next7
-
-- Added 19 interface languages (35 in total)
-  - Dutch, Swedish, Danish, Norwegian, Finnish, Czech, Slovak,
-    Hungarian, Romanian, Greek, Bulgarian, Croatian,
-    Serbian (Latin), Slovenian, Ukrainian, Estonian, Latvian,
-    Lithuanian, Thai
-
-## version ss_2026.12.11_next6
-
-- Close-all-tabs button with several tabs selected
-  (when the button is set to show the confirmation dialog)
-  - The tooltip becomes "Close N selected tabs".
-  - The dialog opens with only the selected tabs checked.
-
-## version ss_2026.12.11_next5
-
-- Group menu button (left click)
-  - Pressing the button while its menu is open closes the menu
-    and no longer opens it again on release.
-
-## version ss_2026.12.11_next4
-
-- Wording
-  - Settings [Color]: [Tool button color],
-    [Close-all-tabs button color].
-  - Update notification: [Do not notify until tomorrow] is now
-    [Not today].
-
-## version ss_2026.12.11_next3
-
-- Add-tab button with several tabs selected (left click)
-  - Opens one window for each selected tab, in tab order
-    (the same program is started once per tab).
-  - The selection is kept; the last new tab becomes active.
-  - The tooltip lists the programs, e.g. "a.exe x3 | b.exe".
-
-## version ss_2026.12.11_next2
-
-- Automatic check for a new version
-  - Checks about once every 10 hours while running (hourly, 1 in 10).
-  - A new version is shown in a notification that stays until answered:
-    [Update now] / [Do not notify until tomorrow] / close.
-  - Settings [General]: [Automatically check for updates],
-    on by default.
-
-## version ss_2026.12.11_next1
+- Fix: dragging a tab over LINE attached and detached it repeatedly
 
 ## version ss_2026.12.11
 
