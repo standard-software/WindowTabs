@@ -5092,7 +5092,11 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         let root = WinUserApi.GetAncestor(hit, GetAncestorConstants.GA_ROOT)
         let visible = if root = IntPtr.Zero then hit else root
         let visible = if TopEdgeGuardPlacement.isGuard visible then TopEdgeGuardPlacement.ownerOf visible else visible
+        // Some apps draw part of a member's frame as a separate owned
+        // top-level window. It belongs to the member and does not cover the edge.
+        let rootOwner = WinUserApi.GetAncestor(hit, GetAncestorConstants.GA_ROOTOWNER)
         visible = hwnd || group.windows.contains visible || this.ts.ownsHwnd visible ||
+        (rootOwner <> IntPtr.Zero && group.windows.contains rootOwner) ||
         TabEdges.ownWindowHomeUncovered TopEdgeGuardPlacement.above hwnd IntPtr.Zero visible
 
     // Live geometry is shared by source and destination groups. An empty

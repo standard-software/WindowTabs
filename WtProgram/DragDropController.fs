@@ -380,7 +380,13 @@ type DragAction(info:DragActionInfo, dragId:int) as this =
     member private this.visibleRoot(pt) =
         let hwnd = os.windowAtPt(pt).hwnd
         let root = WinUserApi.GetAncestor(hwnd, GetAncestorConstants.GA_ROOT)
-        if root = IntPtr.Zero then hwnd else root
+        let root = if root = IntPtr.Zero then hwnd else root
+        // Some apps draw part of a member's frame as a separate owned
+        // top-level window. Treat it as the member it belongs to.
+        let owner = WinUserApi.GetAncestor(root, GetAncestorConstants.GA_ROOTOWNER)
+        if owner <> IntPtr.Zero && owner <> root &&
+           hoverGroups |> List.exists (fun (_, hover) -> hover.ownsHoverWindow owner) then owner
+        else root
 
     member private this.traceActivation(phase) =
 #if DEBUG
