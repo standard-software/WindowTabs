@@ -32,6 +32,50 @@ module BackgroundPlacementPolicy =
                 else later 10 poll
             later 10 poll
 
+// PeekMessage creates the queue required by AttachThreadInput. The worker owns
+// no windows and needs no message pump for these calls.
+// https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-attachthreadinput
+// Foreground permission is process-based: receipt of the last input (a strip
+// click) can qualify this process, including its worker. Menus, foreground locks
+// or subsequent input can still deny activation; attachment is no guarantee.
+// https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow
+module TabForegroundWorker =
+    let private worker = TabActivationComparison.Worker()
+    let activate hwnd expectedThread request current =
+        worker.TryRun(request, current, fun valid ->
+            let mutable message = Unchecked.defaultof<MSG>
+            WinUserApi.PeekMessage(&message, IntPtr.Zero, 0, 0, 0) |> ignore
+            let caller = WinBaseApi.GetCurrentThreadId()
+            let target = Win32Helper.GetWindowThreadId(hwnd)
+            if not (valid()) || not (WinUserApi.IsWindow(hwnd)) || target <> expectedThread ||
+               not (TabActivationComparison.canAttach (WinUserApi.IsHungAppWindow(hwnd)) caller target) then
+                TabActivationComparison.Fallback
+            else
+                let mutable activated = false
+                let mutable detached = true
+                let mutable attached = false
+                try
+                    attached <- TabActivationComparison.tryAttached
+                                    (fun () ->
+                                        let success = WinUserApi.AttachThreadInput(caller, target, true)
+                                        if success then detached <- false
+                                        success)
+                                    (fun () -> detached <- WinUserApi.AttachThreadInput(caller, target, false))
+                                    (fun () ->
+                                        if valid() then
+                                            let foreground = WinUserApi.SetForegroundWindow(hwnd)
+                                            // An in-flight native call cannot be cancelled and may activate
+                                            // late. Only subsequent calls and result publication are suppressed.
+                                            if valid() then
+                                                let raised = WinUserApi.BringWindowToTop(hwnd)
+                                                activated <- foreground && raised)
+                with _ -> activated <- false
+                // Worker exits before accepting any more work on a possibly attached
+                // thread, including PeekMessage or any other USER call.
+                if not detached then TabActivationComparison.DetachFailed
+                elif attached && activated then TabActivationComparison.Ok
+                else TabActivationComparison.Failed)
+
 type MouseAction =
     | MouseDown
     | MouseUp

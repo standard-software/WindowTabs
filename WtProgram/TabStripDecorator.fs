@@ -5566,7 +5566,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     if shiftHeld && part <> TabClose && part <> TabPin then
                         if this.ts.edgeOf tab <> this.ts.edgeOf (Tab(group.topWindow)) then
                             group.clearSelected()
-                            group.tabActivate(tab, false, userInitiated=true)
+                            group.tabActivate(tab, false, userInitiated=true, mouseClick=true)
                         else
                             group.selectRange(hwnd)
                     elif ctrlHeld && part <> TabClose && part <> TabPin then
@@ -5592,7 +5592,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                         mouseDownTab := Some tab
                         if not wasSelected then
                             group.clearSelected()
-                            group.tabActivate(tab, false, userInitiated=true)
+                            group.tabActivate(tab, false, userInitiated=true, mouseClick=true)
                         else
                             // Activate first so prevActiveHwnd is no longer the
                             // implicit selection target, THEN add it to the
@@ -5600,7 +5600,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                             // tab). This preserves {active ∪ selected} across the
                             // activation swap.
                             let prevActiveHwnd = group.topWindow
-                            group.tabActivate(tab, false, userInitiated=true)
+                            group.tabActivate(tab, false, userInitiated=true, mouseClick=true)
                             if hwnd <> prevActiveHwnd && part <> TabClose && part <> TabPin then
                                 group.setSelected(prevActiveHwnd, true)
                         if part <> TabClose && part <> TabPin then
@@ -5680,7 +5680,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                             Services.dragDrop.beginDrag(this.ts.hwndOf(this.ts.edgeOf tab), dragImage, imageOffset, ptScreen, dragInfo)
                 | MouseMiddle ->
                     group.clearSelected()
-                    group.tabActivate(tab, false, userInitiated=true)
+                    group.tabActivate(tab, false, userInitiated=true, mouseClick=true)
             | MouseUp ->
                 match btn with
                 | MouseLeft ->

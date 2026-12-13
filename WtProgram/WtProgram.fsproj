@@ -185,6 +185,7 @@ if $(ConfigurationName) == Release (
     <Compile Include="Shared/SavedSession.fs" />
     <Compile Include="Shared/ClosedTabClaim.fs" />
     <Compile Include="Shared/Regroup.fs" />
+    <Compile Include="Shared/TabActivationComparison.fs" />
     <Compile Include="Shared/VirtualDesktopIntegrity.fs" />
     <Compile Include="Shared/VirtualDesktopGroups.fs" />
     <Compile Include="Shared/TaskbarAppId.fs" />

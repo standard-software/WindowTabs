@@ -937,6 +937,9 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 
     // Called before asynchronous delivery, so a brief target activation is retained.
     member private this.observeTabActivationForeground(hwnd: IntPtr) =
+#if DEBUG
+        TabRevertTrace.observeComparison this hwnd
+#endif
         lock retryGate (fun () ->
             match tabActivationRetry with
             | Some(target, previous, deadline, request, force, seen) when hwnd = target ->
@@ -986,12 +989,14 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                     tabActivationRetryRunning <- true
                     try
 #if DEBUG
+                        TabRevertTrace.retryComparison this target
                         TabRevertTrace.recordGroup this "retry-fire" target (fun () -> sprintf "previous=%X" (previous.ToInt64()))
 #endif
                         let window = this.os.windowFromHwnd(target)
                         window.setForegroundOrRestore(force)
                         if request = TabActivationRequests.current() then window.bringToTop()
 #if DEBUG
+                        TabRevertTrace.observeComparison this (WinUserApi.GetForegroundWindow())
                         TabRevertTrace.recordGroup this "retry-result" target (fun () -> "")
 #endif
                     finally
@@ -4213,7 +4218,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 with _ -> false
             completed success)
 
-    member this.tabActivate(Tab(hwnd), force, ?drag: bool, ?userInitiated: bool) =
+    member this.tabActivate(Tab(hwnd), force, ?drag: bool, ?userInitiated: bool, ?mouseClick: bool) =
 #if DEBUG
         this.cancelTabActivationRetry("activation-request")
 #else
@@ -4223,6 +4228,9 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         let retryDeadline = stripClock.ElapsedMilliseconds + 400L
 #if DEBUG
         TabRevertTrace.beginClick this hwnd previous force (defaultArg drag false) (defaultArg userInitiated false)
+        let attachStatus = TabRevertTrace.createAttachStatus()
+        TabRevertTrace.beginComparison this hwnd previous this.windows.items.list attachStatus
+            (defaultArg userInitiated false) (defaultArg drag false) |> ignore
 #endif
         // Cancel before placement or activation can deliver foreground events.
         if defaultArg userInitiated false then
@@ -4302,8 +4310,36 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             if TabRevertTrace.level > 0 then
                 TabRevertTrace.activation "setForegroundOrRestore-before" hwnd (fun () -> "")
 #endif
-            window.setForegroundOrRestore(force)
-            this.observeTabActivationForeground(WinUserApi.GetForegroundWindow())
+            let attachResult =
+                if defaultArg mouseClick false && not (defaultArg drag false) && preview.IsNone then
+                    // Membership is read on the UI thread immediately before handing off immutable values.
+                    let eligibleThread () =
+                        let foreground = WinUserApi.GetForegroundWindow()
+                        let targetThread = Win32Helper.GetWindowThreadId(hwnd)
+                        let foregroundThread = Win32Helper.GetWindowThreadId(foreground)
+                        if TabActivationComparison.eligibleNow true false false (window.isWindow)
+                               (retryRequest = TabActivationRequests.current()) hwnd foreground
+                               (this.windows.contains(hwnd)) (this.windows.contains(foreground)) targetThread foregroundThread then
+                            Some targetThread
+                        else None
+                    match eligibleThread() with
+                    | None -> TabActivationComparison.Fallback
+                    | Some _ ->
+                        if window.isMinimized then window.setForegroundOrRestore(force)
+                        match eligibleThread() with
+                        | Some targetThread -> TabForegroundWorker.activate hwnd targetThread retryRequest TabActivationRequests.current
+                        | None -> TabActivationComparison.Fallback
+                else TabActivationComparison.Fallback
+            let attachResult =
+                if retryRequest <> TabActivationRequests.current() then TabActivationComparison.Superseded
+                else attachResult
+            let canContinue () = TabActivationComparison.canContinue retryRequest (TabActivationRequests.current()) attachResult
+#if DEBUG
+            attachStatus.Publish(attachResult)
+#endif
+            let raisedWithAttachedInput = TabActivationComparison.useAttachedResult attachResult
+            if canContinue() && not raisedWithAttachedInput then window.setForegroundOrRestore(force)
+            if canContinue() then this.observeTabActivationForeground(WinUserApi.GetForegroundWindow())
 #if DEBUG
             if TabRevertTrace.level > 0 then
                 TabRevertTrace.activation "setForegroundOrRestore-after" hwnd (fun () -> "")
@@ -4318,19 +4354,20 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 if TabRevertTrace.level > 0 then
                     TabRevertTrace.activation "bringToTop-before" hwnd (fun () -> "")
 #endif
-                window.bringToTop()
-                this.observeTabActivationForeground(WinUserApi.GetForegroundWindow())
+                if canContinue() && not raisedWithAttachedInput then window.bringToTop()
+                if canContinue() then this.observeTabActivationForeground(WinUserApi.GetForegroundWindow())
 #if DEBUG
                 if TabRevertTrace.level > 0 then
                     TabRevertTrace.activation "bringToTop-after" hwnd (fun () -> "")
                 VirtualDesktopTrace.handover (fun () ->
                     sprintf "switch-raise-return strip=%X elapsedMs=%.3f" (this.ts.hwnd.ToInt64()) raising.Elapsed.TotalMilliseconds)
 #endif
-            this.bringToTop(hwnd)
-            tabActivationRetryReady <- true
-            if defaultArg drag false then
-                this.applyDragStack("drop-activate", [hwnd], WindowHandleTypes.HWND_TOP)
-            else this.repairStripZorder("tab-activate")
+            if canContinue() then this.bringToTop(hwnd)
+            if canContinue() then
+                tabActivationRetryReady <- true
+                if defaultArg drag false then
+                    this.applyDragStack("drop-activate", [hwnd], WindowHandleTypes.HWND_TOP)
+                else this.repairStripZorder("tab-activate")
 
     member this.onTabMoved(hwnd, index) =
         // Sync pinned state to global after drag-based auto-pin/unpin

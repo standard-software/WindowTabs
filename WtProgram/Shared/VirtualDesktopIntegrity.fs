@@ -230,7 +230,7 @@ module VirtualDesktopIntegrity =
 // Shared correlation only; native reads never activate or reposition a window.
 module TabRevertTrace =
     // Set WINDOWTABS_DEBUG_TAB_ACTIVATION_TRACE before starting the Debug process.
-    // Unset, empty, invalid, or 0: only retry-fire and retry-result are recorded.
+    // Unset, empty, invalid, or 0: retry events and comparison summaries only.
     // 1: slim click diagnostics; 2: all original verbose diagnostics, including idle work.
     // The level is read once at startup; Release builds contain none of this module.
     let level =
@@ -252,6 +252,56 @@ module TabRevertTrace =
             req <> 0L && clock.ElapsedMilliseconds - at < 2000L
     let private output req text =
         VirtualDesktopTrace.handover (fun () -> sprintf "[tab-revert] req=%d %s" req text)
+    // The timer and the foreground hook share only this locked diagnostic state.
+    // Membership is captured at the click; timer callbacks never read UI cells.
+    let mutable private comparison: (obj * IntPtr * (IntPtr -> bool -> unit) * (unit -> unit)) option = None
+    let observeComparison group hwnd =
+        lock gate (fun () ->
+            match comparison with
+            | Some(owner, _, observe, _) when obj.ReferenceEquals(owner, group) -> observe hwnd false
+            | _ -> ())
+    let retryComparison group target =
+        lock gate (fun () ->
+            match comparison with
+            | Some(owner, expected, observe, _) when obj.ReferenceEquals(owner, group) && expected = target ->
+                observe (WinUserApi.GetForegroundWindow()) true
+            | _ -> ())
+    let createAttachStatus () = TabActivationComparison.AttachStatus(gate)
+    let beginComparison group target previous members (attachStatus: TabActivationComparison.AttachStatus) userInitiated drag =
+        lock gate (fun () ->
+            comparison |> Option.iter (fun (_, _, _, finish) -> finish())
+            comparison <- None
+            if not userInitiated || drag then None
+            else
+                let methodNumber () = if attachStatus.Snapshot() = Some TabActivationComparison.Ok then Some 2 else None
+                let req, _, _, _, started = latest
+                let mutable result = TabActivationComparison.empty
+                let mutable doneWriting = false
+                let mutable timer: Threading.Timer = null
+                let finish () =
+                    if not doneWriting then
+                        doneWriting <- true
+                        if not (isNull timer) then timer.Dispose()
+                        output req (sprintf "%s attach=%s" (TabActivationComparison.format (methodNumber()) result)
+                            (TabActivationComparison.statusName (attachStatus.Snapshot())))
+                let observe hwnd retry =
+                    if not doneWriting then
+                        let elapsed = clock.ElapsedMilliseconds - started
+                        if elapsed <= 600L then
+                            result <- TabActivationComparison.observe elapsed (hwnd = target)
+                                (hwnd <> target && hwnd <> previous && List.contains hwnd members) result
+                            if retry then result <- { result with retried = true }
+                        if elapsed >= 600L then finish()
+                let sample _ =
+                    lock gate (fun () ->
+                        observe (WinUserApi.GetForegroundWindow()) false
+                        if not doneWriting then
+                            let remaining = 600L - (clock.ElapsedMilliseconds - started)
+                            timer.Change(int (max 1L (min 10L remaining)), Threading.Timeout.Infinite) |> ignore)
+                comparison <- Some(group, target, observe, finish)
+                timer <- new Threading.Timer(Threading.TimerCallback(sample), null, Threading.Timeout.Infinite, Threading.Timeout.Infinite)
+                timer.Change(10, Threading.Timeout.Infinite) |> ignore
+                methodNumber())
     let recordAlways phase (hwnd: IntPtr) detail =
         if level = 2 then
             try
@@ -295,7 +345,7 @@ module TabRevertTrace =
             with _ -> ()
     let beginClick (group: obj) (hwnd: IntPtr) (previous: IntPtr) force drag userInitiated =
         try
-            let at = if level > 0 then clock.ElapsedMilliseconds else 0L
+            let at = clock.ElapsedMilliseconds
             let req = lock gate (fun () ->
                 serial <- serial + 1L
                 latest <- (serial, group, hwnd, previous, at)
