@@ -73,7 +73,7 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 ## ダウンロード
 
 対応: Windows 10 / Windows 11  
-最新バージョン: ss_2026.12.11_next6 · [変更履歴 version_Japanese.md](version_Japanese.md)
+最新バージョン: ss_2026.12.11_next7 · [変更履歴 version_Japanese.md](version_Japanese.md)
 
 <a href="https://github.com/standard-software/WindowTabs/releases">![GitHub Downloads (all assets, all releases)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstandard-software%2FWindowTabs%2Fbadge-data%2Fdownloads.json)</a>
 
@@ -180,7 +180,7 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 - トレイメニューで言語変更、一時無効化、最新版の確認ができます。言語変更は再起動不要です。
 - 更新確認はクリックしたときだけ行います。更新時は MSI 版ではインストーラー、ZIP 版では exe の置き換えと再起動を行います。
 - 対応言語
-  - 英語、日本語（関西弁・東北弁版も同梱）、中国語（簡体・繁体）、韓国語、フランス語、ドイツ語、イタリア語、スペイン語、ポルトガル語、トルコ語、ポーランド語、ベトナム語、インドネシア語。
+  - 英語、日本語（関西弁・東北弁版も同梱）、中国語（簡体・繁体）、韓国語、フランス語、ドイツ語、イタリア語、スペイン語、ポルトガル語、トルコ語、ポーランド語、ベトナム語、インドネシア語、オランダ語、スウェーデン語、デンマーク語、ノルウェー語、フィンランド語、チェコ語、スロバキア語、ハンガリー語、ルーマニア語、ギリシャ語、ブルガリア語、クロアチア語、セルビア語（ラテン文字）、スロベニア語、ウクライナ語、エストニア語、ラトビア語、リトアニア語、タイ語。
 
 ## WindowTabsの設定
 

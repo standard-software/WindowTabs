@@ -73,7 +73,7 @@ If you have any feedback, I'd love to hear it on GitHub Issues.
 ## Download
 
 Supported: Windows 10 / Windows 11  
-Latest version: ss_2026.12.11_next6 · [Release notes version.md](version.md)
+Latest version: ss_2026.12.11_next7 · [Release notes version.md](version.md)
 
 <a href="https://github.com/standard-software/WindowTabs/releases">![GitHub Downloads (all assets, all releases)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstandard-software%2FWindowTabs%2Fbadge-data%2Fdownloads.json)</a>
 
@@ -180,7 +180,7 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 - Use the tray menu to change language, temporarily disable tabs, or check for updates. Language changes need no restart.
 - Updates are checked only when you click. Updating launches the MSI installer, or replaces the ZIP executable and restarts it.
 - Supported languages
-  - English, Japanese (including Kansai and Tohoku dialect files), Chinese (Simplified and Traditional), Korean, French, German, Italian, Spanish, Portuguese, Turkish, Polish, Vietnamese, and Indonesian.
+  - English, Japanese (including Kansai and Tohoku dialect files), Chinese (Simplified and Traditional), Korean, French, German, Italian, Spanish, Portuguese, Turkish, Polish, Vietnamese, Indonesian, Dutch, Swedish, Danish, Norwegian, Finnish, Czech, Slovak, Hungarian, Romanian, Greek, Bulgarian, Croatian, Serbian (Latin), Slovenian, Ukrainian, Estonian, Latvian, Lithuanian, and Thai.
 
 ## WindowTabs settings
 

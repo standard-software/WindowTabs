@@ -2,6 +2,14 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.11_next7
+
+- Added 19 interface languages (35 in total)
+  - Dutch, Swedish, Danish, Norwegian, Finnish, Czech, Slovak,
+    Hungarian, Romanian, Greek, Bulgarian, Croatian,
+    Serbian (Latin), Slovenian, Ukrainian, Estonian, Latvian,
+    Lithuanian, Thai
+
 ## version ss_2026.12.11_next6
 
 - Close-all-tabs button with several tabs selected
