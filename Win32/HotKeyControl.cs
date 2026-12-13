@@ -31,9 +31,15 @@ namespace Bemo.Win32
         // inside the native control and accesses it via HKM_GETHOTKEY).
         private int _managedHotKey;
 
-        public HotKeyControl()
+        private readonly bool _useManaged;
+        public bool IsManaged { get { return _useManaged; } }
+
+        public HotKeyControl() : this(false) { }
+
+        public HotKeyControl(bool allowWindowsKey)
         {
-            if (UseManaged)
+            _useManaged = UseManaged || allowWindowsKey;
+            if (_useManaged)
             {
                 // ReadOnly so the user can't type literal text but can still
                 // give focus and receive key events. Display the localized
@@ -47,10 +53,10 @@ namespace Bemo.Win32
         {
             set
             {
-                if (UseManaged)
+                if (_useManaged)
                 {
                     _managedHotKey = value;
-                    this.Text = FormatHotKey(value);
+                    this.Text = FormatFieldValue(value);
                 }
                 else
                 {
@@ -59,7 +65,7 @@ namespace Bemo.Win32
             }
             get
             {
-                if (UseManaged)
+                if (_useManaged)
                     return _managedHotKey;
                 return (int)WinUserApi.SendMessage(Handle, HotKeyConstants.HKM_GETHOTKEY, IntPtr.Zero, IntPtr.Zero);
             }
@@ -105,6 +111,11 @@ namespace Bemo.Win32
         }
 
         // The native hotkey class does not expose its display text via WM_GETTEXT.
+        private static string FormatFieldValue(int packed)
+        {
+            return UseManaged ? FormatHotKey(packed) : FormatNativeHotKey(packed);
+        }
+
         private static string FormatNativeHotKey(int packed)
         {
             int vk = packed & 0xFF;
@@ -113,6 +124,7 @@ namespace Bemo.Win32
             if ((mods & 2) != 0) text.Append(NativeKeyName((int)Keys.ControlKey, false)).Append(" + ");
             if ((mods & 1) != 0) text.Append(NativeKeyName((int)Keys.ShiftKey, false)).Append(" + ");
             if ((mods & 4) != 0) text.Append(NativeKeyName((int)Keys.Menu, false)).Append(" + ");
+            if ((mods & HotKeyConstants.HOTKEYF_WIN) != 0) text.Append("Win + ");
             if (vk != 0) text.Append(NativeKeyName(vk, (mods & 8) != 0));
             return text.Length == 0 ? NoneLabel : text.ToString();
         }
@@ -158,7 +170,7 @@ namespace Bemo.Win32
             get
             {
                 CreateParams cp = base.CreateParams;
-                if (!UseManaged)
+                if (!_useManaged)
                 {
                     cp.ClassName = CommonControlClassNames.HOTKEY_CLASS;
                     cp.ExStyle = 0;
@@ -168,9 +180,19 @@ namespace Bemo.Win32
             }
         }
 
+        private void SetKeyFromInput(int value)
+        {
+            _managedHotKey = value;
+            string display = FormatFieldValue(value);
+            if (this.Text != display)
+                this.Text = display; // OnTextChanged raises HotKeyChanged.
+            else if (HotKeyChanged != null)
+                HotKeyChanged(this, EventArgs.Empty);
+        }
+
         protected override void OnKeyDown(KeyEventArgs e)
         {
-            if (UseManaged)
+            if (_useManaged)
             {
                 int vk = e.KeyValue;
                 // Esc / Backspace / Delete clear the hotkey, matching the
@@ -180,14 +202,12 @@ namespace Bemo.Win32
                     vk == (int)Keys.Escape ||
                     vk == (int)Keys.Back ||
                     vk == (int)Keys.Delete;
-                if (isClearKey && !e.Shift && !e.Control && !e.Alt)
+                bool windows = GetKeyState((int)Keys.LWin) < 0 || GetKeyState((int)Keys.RWin) < 0;
+                if (isClearKey && !e.Shift && !e.Control && !e.Alt && !windows)
                 {
                     if (_managedHotKey != 0)
                     {
-                        _managedHotKey = 0;
-                        this.Text = FormatHotKey(0);
-                        if (HotKeyChanged != null)
-                            HotKeyChanged(this, EventArgs.Empty);
+                        SetKeyFromInput(0);
                     }
                     e.SuppressKeyPress = true;
                     e.Handled = true;
@@ -198,20 +218,20 @@ namespace Bemo.Win32
                 bool isModifierOnly =
                     vk == (int)Keys.ShiftKey ||
                     vk == (int)Keys.ControlKey ||
-                    vk == (int)Keys.Menu;
+                    vk == (int)Keys.Menu || vk == (int)Keys.LWin || vk == (int)Keys.RWin;
                 if (!isModifierOnly)
                 {
                     int modifiers = 0;
                     if (e.Shift) modifiers |= 1;   // HOTKEYF_SHIFT
                     if (e.Control) modifiers |= 2; // HOTKEYF_CONTROL
                     if (e.Alt) modifiers |= 4;     // HOTKEYF_ALT
+                    if (windows) modifiers |= HotKeyConstants.HOTKEYF_WIN;
+                    if (vk >= (int)Keys.Prior && vk <= (int)Keys.Down || vk == (int)Keys.Insert || vk == (int)Keys.Delete)
+                        modifiers |= HotKeyConstants.HOTKEYF_EXT;
                     int packed = (vk & 0xFF) | (modifiers << 8);
                     if (packed != _managedHotKey)
                     {
-                        _managedHotKey = packed;
-                        this.Text = FormatHotKey(packed);
-                        if (HotKeyChanged != null)
-                            HotKeyChanged(this, EventArgs.Empty);
+                        SetKeyFromInput(packed);
                     }
                 }
                 e.SuppressKeyPress = true;
@@ -235,6 +255,7 @@ namespace Bemo.Win32
             if ((mods & 2) != 0) sb.Append("Ctrl + ");
             if ((mods & 4) != 0) sb.Append("Alt + ");
             if ((mods & 1) != 0) sb.Append("Shift + ");
+            if ((mods & HotKeyConstants.HOTKEYF_WIN) != 0) sb.Append("Win + ");
             if (vk >= (int)Keys.D0 && vk <= (int)Keys.D9)
                 sb.Append((char)('0' + (vk - (int)Keys.D0)));
             else
@@ -266,7 +287,7 @@ namespace Bemo.Win32
                     break;
             }
             base.WndProc(ref m);
-            if (!UseManaged && _centeredTextBounds.Height > 0)
+            if (!_useManaged && _centeredTextBounds.Height > 0)
             {
                 // Painting outside BeginPaint must not overwrite the visible caret.
                 IntPtr caretWindow = Handle;

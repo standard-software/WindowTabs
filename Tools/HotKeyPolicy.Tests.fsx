@@ -163,6 +163,34 @@ check "walk: (release, acquire) = 0/0, 0/11, 0/0, 11/0, 0/11, 11/0, 0/0"
     (walk |> List.map snd = [ (0, 0); (0, 11); (0, 0); (11, 0); (0, 11); (11, 0); (0, 0) ])
 check "walk ends with nothing held" ((walk |> List.last |> fst) = [])
 
+// Step snapping has Windows-key defaults and is the only repeatable shortcut.
+check "left default registers Ctrl+Shift+Win+Left" (toRegisterHotKey (defaultCode stepSnapLeftKey) = (MOD_CONTROL ||| MOD_SHIFT ||| MOD_WIN, 0x25))
+check "right default registers Ctrl+Shift+Win+Right" (toRegisterHotKey (defaultCode stepSnapRightKey) = (MOD_CONTROL ||| MOD_SHIFT ||| MOD_WIN, 0x27))
+check "extended flag does not imply Win" (toRegisterHotKey (pack (HOTKEYF_CONTROL ||| HOTKEYF_EXT) 0x25) = (MOD_CONTROL,0x25))
+check "missing settings use step defaults" (bindings CustomNumbers defaultCode |> List.exists (fun b -> b.action = StepSnapLeft))
+let explicitlyCleared key = if key = stepSnapLeftKey || key = stepSnapRightKey then noKey else defaultCode key
+check "explicit None overrides defaults" (bindings CustomNumbers explicitlyCleared |> List.forall (fun b -> b.action <> StepSnapLeft && b.action <> StepSnapRight))
+check "legacy defaults unchanged" (defaultCode prevTabKey = 3621 && defaultCode nextTabKey = 3623)
+check "step snap keys repeat" (allowsRepeat stepSnapLeftKey && allowsRepeat stepSnapRightKey)
+check "existing keys still suppress repeat"
+    ([nextTabKey; prevTabKey; newTabRightKey; closeAllTabsKey; activateTabKey 1] |> List.forall (allowsRepeat >> not))
+let stepBindings = bindings CustomNumbers (fun key ->
+    if key = stepSnapLeftKey then pack HOTKEYF_CONTROL 0x25
+    elif key = stepSnapRightKey then pack HOTKEYF_CONTROL 0x27
+    else noKey)
+check "step snap actions in dialog order" (stepBindings |> List.map (fun b -> b.action) = [StepSnapLeft; StepSnapRight])
+check "unassigned step snaps do not register" (bindings CustomNumbers (fun _ -> noKey) = [])
+check "repeat bindings keep the same registration" (plan stepBindings stepBindings = { release = []; acquire = [] })
+let conflicts, droppedSteps = dedupe (bindings CustomNumbers (fun key -> if key = nextTabKey || key = stepSnapLeftKey then 1234 else noKey))
+check "existing shortcuts win conflicts with step snap" (conflicts.Head.action = NextTab && droppedSteps.Head.action = StepSnapLeft)
+
+let sameKeyDifferentStorage =
+    [ {name="first";code=pack HOTKEYF_CONTROL 0x25;action=PrevTab}
+      {name="second";code=pack (HOTKEYF_CONTROL ||| HOTKEYF_EXT) 0x25;action=StepSnapLeft}
+      {name="third";code=pack (HOTKEYF_CONTROL ||| HOTKEYF_WIN) 0x25;action=StepSnapRight} ]
+let keptExt, droppedExt = dedupe sameKeyDifferentStorage
+check "EXT-only differences deduplicate" (keptExt |> List.map (fun b -> b.name) = ["first";"third"] && droppedExt.Head.name="second")
+
 // ------------------------------------------------------------------- done --
 
 printfn ""

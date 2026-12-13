@@ -126,6 +126,8 @@ type IManagerView =
     abstract member show : SettingsViewType -> unit
     // Hide settings and release its visible session; keep the prepared form.
     abstract member close : unit -> unit
+    // Show settings, or close it when it is already visible.
+    abstract member toggle : unit -> unit
 
 type IProgram =
     abstract member version : string

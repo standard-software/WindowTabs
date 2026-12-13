@@ -24,6 +24,7 @@ type TabTooltipForm() =
 
 type ITabStripMonitor =
     abstract member groupMenuClick : Pt -> unit
+    abstract member toolButtonClick : TabEdges.Edge * AddTabButton.Slot -> unit
     // A click on the group's close-all button (AddTabButton.CloseAll).
     abstract member closeAllClick : MouseButton * Pt -> unit
     abstract member addTabTooltip : unit -> string option
@@ -637,9 +638,14 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let occupied = TabEdges.priority |> List.filter (fun edge -> not (this.bandOf edge).isEmpty) |> Set.ofList
         TabEdgeSettings.toolButtonEdge this.effectiveToolButtons occupied
 
-    member private this.groupMenuEdges =
-        if toolButtonsCell.value.groupMenu then this.toolButtonEdge |> Option.toList |> Set.ofList
-        else Set.empty
+    member private this.leadingToolSlots edge =
+        if this.toolButtonEdge <> Some edge then []
+        else
+            let settings = this.effectiveToolButtons
+            [ if settings.groupMenu then yield AddTabButton.GroupMenu
+              if settings.settingsButton then yield AddTabButton.Settings
+              if settings.snapLeftButton then yield AddTabButton.SnapLeft
+              if settings.snapRightButton then yield AddTabButton.SnapRight ]
 
     member private this.resolvedCloseAll =
         if toolButtonsCell.value.closeAll then
@@ -701,9 +707,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         if this.isAcross edge then
             // A scroll control, not a tab, borders each reserved button place.
             let size = this.logicalSizeOf edge
-            let candidate = AddTabButton.layoutWithMenu (this.buttonWanted edge size) size.width true
+            let candidate = AddTabButton.layoutWithTools (this.buttonWanted edge size) size.width true
                                 (this.addButtonsEnabledOn edge) (Set.contains (edge, true) closeAll)
-                                (Set.contains (edge, false) closeAll) (Set.contains edge this.groupMenuEdges) offsets
+                                (Set.contains (edge, false) closeAll) (this.leadingToolSlots edge) offsets
             let count = (this.bandOf edge).list.Length
             if count > 0 && (count - 1) * (length - overlap) + length > candidate.tabLength then 0, 0
             else offsets
@@ -713,9 +719,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let closeAll = this.resolvedCloseAll
         let size = this.logicalSizeOf edge
         let hasTabs = not (this.bandOf edge).isEmpty
-        AddTabButton.layoutWithMenu (this.buttonWanted edge size) size.width hasTabs
+        AddTabButton.layoutWithTools (this.buttonWanted edge size) size.width hasTabs
             (this.addButtonsEnabledOn edge) (Set.contains (edge, true) closeAll)
-            (Set.contains (edge, false) closeAll) (Set.contains edge this.groupMenuEdges) (this.buttonOffsetsFor edge None closeAll)
+            (Set.contains (edge, false) closeAll) (this.leadingToolSlots edge) (this.buttonOffsetsFor edge None closeAll)
 
     // Use the decorator placement for both tabs and empty-edge drop targets.
     member private this.placementOf (edge: TabEdges.Edge) : (Rect * TabAppearanceInfo * float) option =
@@ -1433,7 +1439,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let offset = match this.directionOn edge with TabUp -> 0 | TabDown -> 1
             let ends =
                 (AddTabButton.followingCloseEnds layout leading positions firstTabStart |> List.map (fun (first, at, size) -> AddTabButton.CloseAll first, at, size)) @
-                (AddTabButton.followingMenuEnds layout leading positions firstTabStart |> List.map (fun (_, at, size) -> AddTabButton.GroupMenu, at, size))
+                (List.map2 (fun slot (_, at, size) -> slot, at, size) layout.toolSlots (AddTabButton.followingMenuEnds layout leading positions firstTabStart))
             ends |> List.map (fun (slot, at, length) ->
                 let rect =
                     if TabEdges.runsHorizontally edge then Rectangle(at, offset, length, full.height - 1)
@@ -1519,6 +1525,16 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                     let at = w.ptToScreen(Pt(r.X - crop.x, r.Y - crop.y))
                     let rect = Rect(at, Sz(r.Width, r.Height)).intersection(w.bounds)
                     if not rect.isEmpty && rect.containsPoint point then Some rect else None)))
+
+    member this.toolButtonRect(edge, slot) : Rect option =
+        this.windowOf edge |> Option.bind (fun w ->
+            let crop = this.addButtonCropOrigin edge
+            this.addButtonsOn edge |> List.tryPick (fun (candidate, r) ->
+                if candidate <> slot then None
+                else
+                    let at = w.ptToScreen(Pt(r.X - crop.x, r.Y - crop.y))
+                    let rect = Rect(at, Sz(r.Width, r.Height)).intersection(w.bounds)
+                    if rect.isEmpty then None else Some rect))
 
     /// Use the same tab geometry and cropping as the rendered strip.
     member this.menuTabRect(tab: Tab) : Rect option =
@@ -1623,12 +1639,13 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         (match addTabHoverCell.value with Some(e, slot) when e = edge -> Some slot | _ -> None),
         (size.width, size.height),
         // The close-all button's end of the strip, and the place kept there.
-        this.closeButtonEnds edge, (this.buttonLayout edge).menuEnds
+        this.closeButtonEnds edge, AddTabButton.leadingToolKey (this.buttonLayout edge)
 
     // Use the same screen conversion as a tab menu, at the mouse position.
     // Both buttons use screen coordinates for the group's close menu.
     member private this.addTabClicked (edge: TabEdges.Edge, slot: AddTabButton.Slot, btn: MouseButton, pt: Pt) =
         match slot with
+        | AddTabButton.Settings | AddTabButton.SnapLeft | AddTabButton.SnapRight -> monitor.toolButtonClick(edge, slot)
         | AddTabButton.GroupMenu -> monitor.groupMenuClick(this.screenPointOn(edge, this.logicalPt edge pt))
         | AddTabButton.CloseAll _ -> monitor.closeAllClick(btn, this.screenPointOn(edge, this.logicalPt edge pt))
         | _ ->
@@ -1638,6 +1655,15 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // Resolve button text from the current group selection and settings.
     member private this.buttonTooltip (slot: AddTabButton.Slot) : string option =
         match slot with
+        | AddTabButton.Settings ->
+            let caption = Localization.getString "Settings"
+            let text =
+                if caption.EndsWith("...", StringComparison.Ordinal) then caption.Substring(0, caption.Length - 3).TrimEnd()
+                elif caption.EndsWith("…", StringComparison.Ordinal) then caption.Substring(0, caption.Length - 1).TrimEnd()
+                else caption
+            Some text
+        | AddTabButton.SnapLeft -> Some(Localization.getString "SnapLeft")
+        | AddTabButton.SnapRight -> Some(Localization.getString "SnapRight")
         | AddTabButton.GroupMenu -> Some(String.Format(Localization.getString "GroupMenuHeader", visualOrderCell.value.count))
         | AddTabButton.CloseAll _ -> monitor.closeAllTooltip()
         | _ -> monitor.addTabTooltip()
@@ -2162,7 +2188,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             // not by the second press of a double click: one double click
             // must not close the group's windows twice.
             let isDown =
-                if (match addHit with Some(AddTabButton.CloseAll _) | Some AddTabButton.GroupMenu -> true | _ -> false) then action = MouseDown && (btn = MouseLeft || btn = MouseRight)
+                if (match addHit with Some(AddTabButton.CloseAll _) | Some AddTabButton.GroupMenu | Some AddTabButton.Settings -> true | _ -> false) then action = MouseDown && (btn = MouseLeft || btn = MouseRight)
                 else (action = MouseDown || action = MouseDblClick) && (btn = MouseLeft || btn = MouseRight)
             let releasesPress = action = MouseUp && addPressed.IsSome
             let nextPress, clicked =

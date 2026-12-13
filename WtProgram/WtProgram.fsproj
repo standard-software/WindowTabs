@@ -325,6 +325,7 @@ if $(ConfigurationName) == Release (
     <Reference Include="UIAutomationClient" />
     <Reference Include="UIAutomationTypes" />
     <Reference Include="WindowsBase" />
+    <Reference Include="Accessibility" />
     <Reference Include="System.Windows.Forms" />
     <ProjectReference Include="..\Win32\Win32.csproj">
       <Name>Win32</Name>

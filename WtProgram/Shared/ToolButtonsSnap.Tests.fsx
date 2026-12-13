@@ -1,0 +1,118 @@
+#r "System.Drawing"
+#load "SnapGeometry.fs"
+#load "AddTabButton.fs"
+open Bemo
+let check name expected actual = if expected <> actual then failwithf "%s: %A <> %A" name expected actual
+let area x y w h = (x,y,w,h), (x,y+24,w,h-24)
+let areas = [area -1600 0 1600 900; area 0 0 1920 1080; area 1920 200 2560 1440]
+let step index rect direction = SnapGeometry.horizontalStep 1.0 3 index rect areas direction
+check "unsnapped goes to current left" (Some(1,"snapleft")) (step 1 (100,100,800,700) "snapleft")
+check "left crosses to right of left display" (Some(0,"snapright")) (step 1 (0,24,800,1056) "snapleft")
+check "right crosses to left of right display" (Some(2,"snapleft")) (step 1 (1120,24,800,1056) "snapright")
+check "opposite direction stays on display" (Some(1,"snapright")) (step 1 (0,24,800,1056) "snapright")
+check "left end wraps to rightmost" (Some(2,"snapright")) (step 0 (-1600,24,800,876) "snapleft")
+check "right end wraps to leftmost" (Some(0,"snapleft")) (step 2 (3680,224,800,1416) "snapright")
+check "tolerates rounding" (Some(0,"snapright")) (step 1 (2,26,800,1053) "snapleft")
+check "requires full reserved height" (Some(1,"snapleft")) (step 1 (0,24,800,700) "snapleft")
+check "full width must first become half" (Some(1,"snapleft")) (step 1 (0,24,1920,1056) "snapleft")
+let irregular = [area 0 0 1000 800; area -1000 1000 1000 800; area -2200 0 1000 800]
+check "vertical overlap preferred" (Some(2,"snapright")) (SnapGeometry.horizontalStep 1.0 3 0 (0,24,500,776) irregular "snapleft")
+check "diagonal fallback" (Some(1,"snapright")) (SnapGeometry.horizontalStep 1.0 3 0 (0,24,500,776) (List.take 2 irregular) "snapleft")
+let single = [area -700 100 1400 900]
+check "single display left wraps right" (Some(0,"snapright")) (SnapGeometry.horizontalStep 1.0 3 0 (-700,124,600,876) single "snapleft")
+check "single display right wraps left" (Some(0,"snapleft")) (SnapGeometry.horizontalStep 1.0 3 0 (100,124,600,876) single "snapright")
+check "single unsnapped still snaps in requested direction" (Some(0,"snapleft")) (SnapGeometry.horizontalStep 1.0 3 0 (-500,200,600,600) single "snapleft")
+let shuffled = [areas.[2]; areas.[0]; areas.[1]]
+check "wrap uses geometry rather than list order" (Some(0,"snapright")) (SnapGeometry.horizontalStep 1.0 3 1 (-1600,24,800,876) shuffled "snapleft")
+check "reverse wrap uses geometry rather than list order" (Some(1,"snapleft")) (SnapGeometry.horizontalStep 1.0 3 0 (3680,224,800,1416) shuffled "snapright")
+let offset = [area 0 0 1000 800; area 1000 0 1000 800; area 2400 1200 1600 900]
+check "wrap selects horizontal extreme despite vertical gap" (Some(2,"snapright")) (SnapGeometry.horizontalStep 1.0 3 0 (0,24,500,776) offset "snapleft")
+// Each display contributes two snap positions to a complete repeated-click cycle.
+for direction in ["snapleft"; "snapright"] do
+    let mutable current = 0
+    let mutable snapped = direction
+    let visited = System.Collections.Generic.HashSet<int * string>()
+    for _ in 1 .. 6 do
+        check "each position visited once before looping" true (visited.Add(current,snapped))
+        let _, (x,y,w,h) = areas.[current]
+        let width = w / 2
+        let rect = (if snapped = "snapleft" then x else x+w-width), y, width, h
+        match step current rect direction with
+        | Some(index, next) -> current <- index; snapped <- next
+        | None -> failwith "loop must always have a destination"
+    check "full cycle returns to starting position" (0,direction) (current,snapped)
+// Widths treated as full by the existing snap must shrink before advancing.
+for scale in [1.0; 1.25; 1.5; 2.0; 3.0] do
+    let tolerance = int (ceil (3.0 * scale))
+    for gap in [tolerance - 1; tolerance; tolerance + 1] do
+        let width = 1920 - gap
+        for direction in ["snapleft"; "snapright"] do
+            let x = if direction = "snapleft" then 0 else gap
+            let expected =
+                if gap <= tolerance then Some(1, direction)
+                elif direction = "snapleft" then Some(0, "snapright")
+                else Some(2, "snapleft")
+            check "DPI full-width boundary agrees with existing snap" expected
+                (SnapGeometry.horizontalStep scale 3 1 (x,24,width,1056) areas direction)
+            check "existing snap shrinks exactly the full-width cases" (gap <= tolerance)
+                (SnapGeometry.keepSnapLength scale 1920 width = 960)
+let stacked = [area 0 0 1200 900; area 0 900 1200 900]
+for index in [0; 1] do
+    for direction in ["snapleft"; "snapright"] do
+        let x = if direction = "snapleft" then 0 else 600
+        let opposite = if direction = "snapleft" then "snapright" else "snapleft"
+        check "equal horizontal centers prefer the current display" (Some(index,opposite))
+            (SnapGeometry.horizontalStep 1.0 3 index (x,24+index*900,600,876) stacked direction)
+let slots = [AddTabButton.GroupMenu; AddTabButton.Settings; AddTabButton.SnapLeft; AddTabButton.SnapRight]
+for width in [0; 20; 120; 400; 1000] do
+ for closeStart in [false; true] do
+  for closeEnd in [false; true] do
+   for showAdd in [false; true] do
+    let layout = AddTabButton.layoutWithTools 24 width true showAdd closeStart closeEnd slots (0,0)
+    check "nonnegative tab length" true (layout.tabLength >= 0)
+    check "leading slot order" (if layout.menuEnds.IsEmpty then [] else slots) layout.toolSlots
+    let ends = AddTabButton.followingMenuEnds layout 0 [] 0.0
+    check "all leading reservations" layout.menuEnds ends
+    for _, at, size in layout.closeEnds @ ends do
+     check "buttons inside strip" true (at >= 0 && at + size <= width)
+for slot in slots do
+ for right in [false; true] do
+  let state, _ = AddTabButton.press true false (Some(slot,right)) None
+  let _, click = AddTabButton.press false true (Some(slot,right)) state
+  check "both buttons click" (Some(slot,right)) click
+printfn "PASS: horizontal snap decisions and tool button layout"
+
+// Hidden intermediate states must not reuse a different button's cached glyph.
+let leadingLayout slots = AddTabButton.layoutWithTools 24 400 true false false false slots (0,0)
+for first in [AddTabButton.GroupMenu; AddTabButton.Settings; AddTabButton.SnapLeft; AddTabButton.SnapRight] do
+ for second in [AddTabButton.GroupMenu; AddTabButton.Settings; AddTabButton.SnapLeft; AddTabButton.SnapRight] do
+    let a, b = leadingLayout [first], leadingLayout [second]
+    check "single tool reservations stay equal" a.menuEnds b.menuEnds
+    check "cache distinguishes glyphs at identical positions" (first=second)
+        (AddTabButton.leadingToolKey a = AddTabButton.leadingToolKey b)
+let leftRight = leadingLayout [AddTabButton.SnapLeft; AddTabButton.SnapRight]
+let rightLeft = leadingLayout [AddTabButton.SnapRight; AddTabButton.SnapLeft]
+check "reordered reservations stay equal" leftRight.menuEnds rightLeft.menuEnds
+check "cache distinguishes glyph order" false (AddTabButton.leadingToolKey leftRight = AddTabButton.leadingToolKey rightLeft)
+printfn "PASS: leading tool cache identity and order"
+
+// Reserve before posting: arbitrary repeat bursts leave only one callback.
+let gate = SnapGeometry.StepRequestGate()
+let queued = System.Collections.Concurrent.ConcurrentQueue<unit -> unit>()
+let mutable executed = 0
+let request () =
+    if gate.TryAcquire() then queued.Enqueue(fun () ->
+        try
+            for _ in 1..100 do check "no reentrant step while executing" false (gate.TryAcquire())
+            executed <- executed + 1
+        finally gate.Release())
+System.Threading.Tasks.Parallel.For(0,1000,fun _ -> request()) |> ignore
+check "one pending request across threads" 1 queued.Count
+let mutable callback = Unchecked.defaultof<unit -> unit>
+if queued.TryDequeue(&callback) then callback()
+check "repeat burst ends after one step" 1 executed
+check "no backlog after release" 0 queued.Count
+request()
+if queued.TryDequeue(&callback) then callback()
+check "next independent press is accepted" 2 executed
+printfn "PASS: bounded cross-thread step requests and reentrancy"

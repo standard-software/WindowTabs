@@ -665,12 +665,8 @@ type Program() as this =
     // What a hot key field falls back to when the settings file has no entry
     // for it. nextTab / prevTab keep the values they have always shipped with
     // (Ctrl+Alt+Right / Ctrl+Alt+Left, as packed hot key control codes);
-    // every key the Shortcut Keys tab added starts out as None.
-    let hotKeyDefaults = Map2(List2([
-        (HotKeyPolicy.prevTabKey, 3621)
-        (HotKeyPolicy.nextTabKey, 3623)
-        ]))
-        
+    // step snap defaults to Ctrl+Shift+Win+Left/Right; the remaining new keys
+    // start out as None. HotKeyPolicy.defaultCode owns these defaults.
     let hotKeyManager = HotKeyManager()
     // The bindings RegisterHotKey holds for this process right now: the ones
     // that were wanted AND accepted. A refused one is not here, so the next
@@ -2780,7 +2776,7 @@ type Program() as this =
         // Read HotKeys once per synchronization. Calling IProgram.getHotKey
         // for every binding would clone the entire settings JSON each time.
         let hotKeys = settingsManager.settingsJsonReadOnly.getObject("HotKeys").def(JObject())
-        let getHotKey key = hotKeys.getInt32(key).def(hotKeyDefaults.tryFind(key).def(HotKeyPolicy.noKey))
+        let getHotKey key = hotKeys.getInt32(key).def(HotKeyPolicy.defaultCode key)
         let kept, dropped = HotKeyPolicy.dedupe (HotKeyPolicy.bindings mode getHotKey)
         // Two fields with one key: the first keeps it and the other is
         // inert. The dialog does not warn; this line is the one place it
@@ -2854,6 +2850,8 @@ type Program() as this =
             | HotKeyPolicy.ActivateTab n -> group.activateIndex(n - 1)
             | HotKeyPolicy.NextTab -> group.switchWindow(true, false)
             | HotKeyPolicy.PrevTab -> group.switchWindow(false, false)
+            | HotKeyPolicy.StepSnapLeft -> TabStripDecorator.stepSnapGroup(group.hwnd, SnapGeometry.snapLeft)
+            | HotKeyPolicy.StepSnapRight -> TabStripDecorator.stepSnapGroup(group.hwnd, SnapGeometry.snapRight)
             | HotKeyPolicy.CloseAllTabs -> TabStripDecorator.closeAllTabs(group.hwnd)
             | HotKeyPolicy.NewTabRight ->
                 // The tab menu's "New tab : right of this tab", from the
@@ -4305,7 +4303,7 @@ type Program() as this =
             let hotKeys = settingsManager.settingsJsonReadOnly.getObject("HotKeys").def(JObject())
             match hotKeys.getInt32(key) with
             | Some(value) -> value
-            | None -> hotKeyDefaults.tryFind(key).def(HotKeyPolicy.noKey)
+            | None -> HotKeyPolicy.defaultCode key
 
         member x.setHotKey key value = 
             let settings = settingsManager.settingsJson

@@ -70,6 +70,9 @@ module AddTabButton =
         | AtStart
         | AtEnd
         | GroupMenu
+        | Settings
+        | SnapLeft
+        | SnapRight
         | CloseAll of atStart: bool
 
 
@@ -77,22 +80,44 @@ module AddTabButton =
     let drawGlyph (g: System.Drawing.Graphics) (r: System.Drawing.Rectangle) (scale: float) (color: System.Drawing.Color) slot =
         let state = g.Save()
         try
-            use plus = new System.Drawing.Pen(color, float32 scale * 1.7f)
+            // Glyphs occupy 55-60% of the button thickness, including strokes.
+            let thickness = float32 (min r.Width r.Height)
+            use plus = new System.Drawing.Pen(color, max 1.0f (thickness * 0.065f))
             let cx = float32 r.X + float32 (r.Width - 1) / 2.0f
             let cy = float32 r.Y + float32 (r.Height - 1) / 2.0f
-            let half = min (float32 scale * 4.0f) (float32 (min r.Width r.Height) / 4.0f)
+            let half = thickness * 0.275f
             g.SmoothingMode <- System.Drawing.Drawing2D.SmoothingMode.AntiAlias
             if slot = GroupMenu then
                 // Match the cross stroke length and weight; keep all edges horizontal.
                 let spacing = half * 0.75f
                 for y in [cy - spacing; cy; cy + spacing] do
                     g.DrawLine(plus, cx - half, y, cx + half, y)
+            elif slot = Settings then
+                // Eight teeth surround an open hub, readable at small sizes.
+                g.DrawEllipse(plus, cx - half * 0.6f, cy - half * 0.6f, half * 1.2f, half * 1.2f)
+                for i in 0 .. 7 do
+                    let angle = float i * System.Math.PI / 4.0
+                    let dx, dy = float32 (cos angle), float32 (sin angle)
+                    g.DrawLine(plus, cx + dx * half * 0.6f, cy + dy * half * 0.6f, cx + dx * half, cy + dy * half)
+            elif slot = SnapLeft || slot = SnapRight then
+                // A bracket marks the screen edge, separate from the inward arrow.
+                let direction = if slot = SnapLeft then -1.0f else 1.0f
+                let x offset = cx + direction * half * offset
+                g.DrawLine(plus, x 1.0f, cy - half, x 1.0f, cy + half)
+                g.DrawLine(plus, x 1.0f, cy - half, x 0.55f, cy - half)
+                g.DrawLine(plus, x 1.0f, cy + half, x 0.55f, cy + half)
+                g.DrawLine(plus, x -1.0f, cy, x 0.25f, cy)
+                g.DrawLine(plus, x -0.35f, cy - half * 0.6f, x 0.25f, cy)
+                g.DrawLine(plus, x -0.35f, cy + half * 0.6f, x 0.25f, cy)
             elif (match slot with CloseAll _ -> true | _ -> false) then
-                // A stroke of the plus sign, turned by 45 degrees.
-                let arm = half * 0.70710678f
-                g.DrawLine(plus, cx - arm, cy - arm, cx + arm, cy + arm)
-                g.DrawLine(plus, cx - arm, cy + arm, cx + arm, cy - arm)
+                // 10 px across on a 24 px button, with a slightly heavier stroke.
+                let arm = thickness * (5.0f / 24.0f)
+                use cross = new System.Drawing.Pen(color, max 1.0f (thickness * 0.08f))
+                g.DrawLine(cross, cx - arm, cy - arm, cx + arm, cy + arm)
+                g.DrawLine(cross, cx - arm, cy + arm, cx + arm, cy - arm)
             else
+                // 13 px across on a 24 px button.
+                let half = thickness * (6.5f / 24.0f)
                 g.DrawLine(plus, cx - half, cy, cx + half, cy)
                 g.DrawLine(plus, cx, cy - half, cx, cy + half)
         finally g.Restore(state)
@@ -123,6 +148,7 @@ module AddTabButton =
     type Layout = {
         closeEnds: (bool * int * int) list
         menuEnds: (bool * int * int) list
+        toolSlots: Slot list
         closeReservation: int
         tabStart: int
         tabLength: int
@@ -130,6 +156,9 @@ module AddTabButton =
         before: int
         after: int
     }
+
+    /// Equal reservations can contain different glyphs; cache both identity and geometry.
+    let leadingToolKey (layout: Layout) = layout.menuEnds, layout.toolSlots
 
     // Tabs may use the neighbouring buttons' space, but not cross the strip ends.
     let private limitOffsets firstSize tailSize (leading, trailing) =
@@ -142,15 +171,17 @@ module AddTabButton =
         limitOffsets firstSize tailSize offsets
 
     /// Signed reservations return overlapped space to tabs. Buttons share edges.
-    let layoutWithMenu wanted stripLength hasTabs showAdd atStart atEnd menuStart (leading, trailing) =
+    let layoutWithTools wanted stripLength hasTabs showAdd atStart atEnd toolSlots (leading, trailing) =
         let total = max 0 stripLength
-        let count = [atStart; atEnd; menuStart] |> List.filter id |> List.length
+        let count = (List.filter id [atStart; atEnd] |> List.length) + List.length toolSlots
         let size = if not hasTabs || count = 0 then 0 else length wanted (total / count)
         let close =
             [ if atStart && size > 0 then yield true, 0, size
               if atEnd && size > 0 then yield false, total - size, size ]
         let menu =
-            [ if menuStart && size > 0 then yield true, (if atStart then size else 0), size ]
+            [ if size > 0 then
+                for i in 0 .. List.length toolSlots - 1 do
+                    yield true, (i + (if atStart then 1 else 0)) * size, size ]
         let ends = close @ menu
         let sizes = size * count
         let firstSize = ends |> List.sumBy (fun (first, _, size) -> if first then size else 0)
@@ -160,8 +191,11 @@ module AddTabButton =
         let before = if firstSize > 0 then min leading (max 0 (total - sizes - add)) else 0
         let after = if lastSize > 0 || add > 0 then min trailing (max 0 (total - sizes - add - before)) else 0
         let reserved = sizes + before + after
-        { closeEnds = close; menuEnds = menu; closeReservation = reserved; tabStart = firstSize + before
+        { closeEnds = close; menuEnds = menu; toolSlots = (if size > 0 then toolSlots else []); closeReservation = reserved; tabStart = firstSize + before
           tabLength = max 0 (total - reserved - add); addLength = add; before = before; after = after }
+
+    let layoutWithMenu wanted stripLength hasTabs showAdd atStart atEnd menuStart offsets =
+        layoutWithTools wanted stripLength hasTabs showAdd atStart atEnd (if menuStart then [GroupMenu] else []) offsets
 
     /// Show a button only for an alignment group containing real tabs.
     let slots (hasStart: bool) (hasEnd: bool) =
@@ -192,7 +226,7 @@ module AddTabButton =
             let area = max 0 area
             slots hasStart hasEnd |> List.choose (fun slot ->
                 match slot with
-                | CloseAll _ | GroupMenu -> None
+                | CloseAll _ | GroupMenu | Settings | SnapLeft | SnapRight -> None
                 | AtEnd -> Some(AtEnd, area)
                 | AtStart ->
                     let at = max 0 (int (ceil startEnd))

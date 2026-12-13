@@ -39,7 +39,7 @@ type HotKeyManager() =
         let id = this.findOrAllocateId name
         handlers.map(fun m -> m.add id handler)
         hotKeyWindow.unregisterHotKey(id).ignore
-        hotKeyWindow.registerHotKey(id,modifiers,key,true)
+        hotKeyWindow.registerHotKey(id,modifiers,key,not (HotKeyPolicy.allowsRepeat name))
 
     // True when the OS released the key. A name never registered is a
     // harmless false.

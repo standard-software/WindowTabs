@@ -275,6 +275,8 @@ namespace Bemo
         public const int HOTKEYF_CONTROL         = 0x02;
         public const int HOTKEYF_ALT             = 0x04;
         public const int HOTKEYF_EXT             = 0x08;
+        // App-only flag: native msctls_hotkey32 has no Windows-key modifier.
+        public const int HOTKEYF_WIN             = HOTKEYF_EXT << 1;
         public const int MOD_ALT                 = 0x0001;
         public const int MOD_CONTROL             = 0x0002;
         public const int MOD_SHIFT               = 0x0004;

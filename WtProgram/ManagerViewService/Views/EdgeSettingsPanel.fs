@@ -783,6 +783,173 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
             EdgeRows.setNumber inside.second (snd layout.insideDistance)
         finally refreshing <- previous
 
+/// A separator belongs to the following item's geometry, never to its selection.
+type ToolButtonListRow =
+    | ToolButtonChoice of AddTabButton.Slot * string * SettingsCheckBox
+    | ToolButtonSeparator
+
+/// Five fixed choices, with native list navigation and the settings preview artwork.
+type ToolButtonCheckList(rows: ToolButtonListRow list) as this =
+    inherit ListBox()
+    let items =
+        rows |> List.fold (fun (items, separator) row ->
+            match row with
+            | ToolButtonSeparator -> items, true
+            | ToolButtonChoice(slot, key, check) -> (slot, key, check, separator) :: items, false) ([], false)
+        |> fst |> List.rev |> List.toArray
+    let mutable keyboardSelection = false
+    let mutable mouseEntering = false
+    let tips = ThemedTooltip.createForTabs ()
+    let rowHeight () = max (SettingsDpi.px 28) (this.Font.Height + SettingsDpi.px 8)
+    let separatorHeight index = if (let _,_,_,separator = items.[index] in separator) then SettingsDpi.px 8 else 0
+    let contentRect index =
+        let bounds = this.GetItemRectangle index
+        let gap = separatorHeight index
+        Rectangle(bounds.X, bounds.Y + gap, bounds.Width, bounds.Height - gap)
+    let hit (point: Point) =
+        let index = this.IndexFromPoint point
+        if index >= 0 && index < items.Length && (contentRect index).Contains point then Some index else None
+    let toggle index =
+        if this.Enabled && index >= 0 && index < items.Length then
+            let _,_,check,_ = items.[index]
+            if check.Enabled then check.Checked <- not check.Checked
+    do
+        this.DrawMode <- DrawMode.OwnerDrawVariable
+        this.IntegralHeight <- false
+        this.BorderStyle <- BorderStyle.FixedSingle
+        this.SelectionMode <- SelectionMode.One
+        this.HorizontalScrollbar <- false
+        this.Margin <- Padding(0, 4, 0, 4)
+        this.Height <- items.Length * rowHeight() + SettingsDpi.px 8 + 2
+        for index,(_,key,check,_) in items |> Array.indexed do
+            this.Items.Add(Localization.getString key) |> ignore
+            check.CheckedChanged.Add(fun _ -> this.notifyChecked(index))
+            check.EnabledChanged.Add(fun _ -> this.Invalidate())
+        this.MeasureItem.Add(fun e ->
+            if e.Index >= 0 && e.Index < items.Length then e.ItemHeight <- rowHeight() + separatorHeight e.Index)
+        this.FontChanged.Add(fun _ -> this.refreshMeasurements())
+        this.DrawItem.Add(fun e ->
+            if e.Index >= 0 && e.Index < items.Length then
+                let slot,key,check,_ = items.[e.Index]
+                let dark = DarkMode.darkModeEnabled
+                let selected = keyboardSelection && (e.State &&& DrawItemState.Selected) <> DrawItemState.None
+                let background = if dark then DarkMode.darkPanel else this.BackColor
+                use surface = new SolidBrush(background)
+                e.Graphics.FillRectangle(surface, e.Bounds)
+                let gap = separatorHeight e.Index
+                if gap > 0 then
+                    use pen = new Pen(if dark then DarkMode.darkBorder else SystemColors.ControlDark)
+                    let y = e.Bounds.Top + gap / 2
+                    e.Graphics.DrawLine(pen, e.Bounds.Left + SettingsDpi.px 4, y, e.Bounds.Right - SettingsDpi.px 4, y)
+                let r = Rectangle(e.Bounds.X, e.Bounds.Y + gap, e.Bounds.Width, e.Bounds.Height - gap)
+                let bg = if selected then (if dark then DarkMode.darkAccent else SystemColors.Highlight) else background
+                use brush = new SolidBrush(bg)
+                e.Graphics.FillRectangle(brush, r)
+                let enabled = this.Enabled && check.Enabled
+                let fg = if not enabled then SystemColors.GrayText elif selected && not dark then SystemColors.HighlightText elif dark then DarkMode.darkText else this.ForeColor
+                let boxSize = SettingsDpi.px 13
+                let x = r.Left + SettingsDpi.px 6
+                let box = Rectangle(x, r.Top + (r.Height-boxSize)/2, boxSize, boxSize)
+                // Explicit colors keep the checkbox legible in both settings themes.
+                use border = new Pen(fg)
+                e.Graphics.DrawRectangle(border, box)
+                if check.Checked then
+                    use tick = new Pen(fg, float32 (SettingsDpi.px 2))
+                    e.Graphics.DrawLines(tick, [|Point(box.Left+boxSize/5, box.Top+boxSize/2); Point(box.Left+boxSize*2/5, box.Top+boxSize*3/4); Point(box.Left+boxSize*4/5, box.Top+boxSize/4)|])
+                let iconSize = SettingsDpi.px 24
+                let icon = Rectangle(box.Right + SettingsDpi.px 8, r.Top + (r.Height-iconSize)/2, iconSize, iconSize)
+                let appearance = Services.program.tabAppearanceInfo
+                let colors =
+                    match slot with
+                    | AddTabButton.CloseAll _ -> appearance.closeAllTabsButtonNormalTabColor, appearance.closeAllTabsButtonNormalBorderColor, appearance.closeAllTabsButtonNormalTextColor
+                    | _ -> appearance.addTabButtonNormalTabColor, appearance.addTabButtonNormalBorderColor, appearance.addTabButtonNormalTextColor
+                AddTabButton.drawButton e.Graphics icon (float iconSize / 24.0) colors slot
+                if not enabled then
+                    use veil = new SolidBrush(Color.FromArgb(160, bg))
+                    e.Graphics.FillRectangle(veil, icon)
+                let name = Rectangle(icon.Right + SettingsDpi.px 8, r.Top, r.Right-icon.Right-SettingsDpi.px 12, r.Height)
+                TextRenderer.DrawText(e.Graphics, Localization.getString key, this.Font, name, fg,
+                    TextFormatFlags.Left ||| TextFormatFlags.VerticalCenter ||| TextFormatFlags.SingleLine ||| TextFormatFlags.NoPrefix)
+                if selected && this.Focused then ControlPaint.DrawFocusRectangle(e.Graphics, r, fg, bg))
+        this.MouseMove.Add(fun e ->
+            let caption = hit e.Location |> Option.map (fun index -> let _,key,_,_ = items.[index] in Localization.getString key) |> Option.defaultValue ""
+            if tips.GetToolTip(this) <> caption then tips.SetToolTip(this, caption))
+        this.MouseLeave.Add(fun _ -> tips.SetToolTip(this, ""))
+        this.Disposed.Add(fun _ ->
+            tips.Dispose()
+            for _,_,check,_ in items do check.Dispose())
+    member private _.notifyChecked(index) =
+        this.Invalidate()
+        this.AccessibilityNotifyClients(AccessibleEvents.StateChange, index)
+    override _.CreateAccessibilityInstance() =
+        { new Control.ControlAccessibleObject(this) with
+            override _.Role = AccessibleRole.List
+            override _.GetChildCount() = items.Length
+            override _.GetChild(index) =
+                if index < 0 || index >= items.Length then null
+                else
+                    let _,key,check,_ = items.[index]
+                    { new AccessibleObject() with
+                        override _.Name with get() = Localization.getString key and set _ = ()
+                        override _.Role = AccessibleRole.CheckButton
+                        override _.Parent = this.AccessibilityObject
+                        override _.Bounds = this.RectangleToScreen(contentRect index)
+                        override _.State =
+                            AccessibleStates.Selectable ||| AccessibleStates.Focusable |||
+                            (if check.Checked then AccessibleStates.Checked else AccessibleStates.None) |||
+                            (if not this.Enabled || not check.Enabled then AccessibleStates.Unavailable else AccessibleStates.None) |||
+                            (if this.SelectedIndex = index then AccessibleStates.Selected else AccessibleStates.None) |||
+                            (if this.Focused && this.SelectedIndex = index then AccessibleStates.Focused else AccessibleStates.None)
+                        override _.DefaultAction = check.AccessibilityObject.DefaultAction
+                        override _.DoDefaultAction() = toggle index }
+            override root.GetFocused() = if this.Focused then root.GetChild(this.SelectedIndex) else null
+            override root.GetSelected() = root.GetChild(this.SelectedIndex) }
+    member private _.refreshMeasurements() =
+        this.RefreshItems()
+        this.Invalidate()
+    member _.choiceBounds index = contentRect index
+    member _.choiceChecked index = let _,_,check,_ = items.[index] in check.Checked
+    member _.choiceEnabled index = this.Enabled && (let _,_,check,_ = items.[index] in check.Enabled)
+    override _.GetPreferredSize(proposedSize) =
+        Size(proposedSize.Width, items.Length * rowHeight() + (items |> Array.mapi (fun i _ -> separatorHeight i) |> Array.sum) + 2)
+    override _.WndProc(message: Message byref) =
+        // Block the separator before the native list can select its following item.
+        if message.Msg = 0x0201 || message.Msg = 0x0203 then
+            let packed = message.LParam.ToInt64()
+            let point = Point(int (int16 (packed &&& 0xffffL)), int (int16 ((packed >>> 16) &&& 0xffffL)))
+            if hit point |> Option.isSome then
+                mouseEntering <- true
+                try base.WndProc(&message)
+                finally mouseEntering <- false
+        else base.WndProc(&message)
+    override _.OnEnter(e) =
+        base.OnEnter(e)
+        keyboardSelection <- not mouseEntering
+        if keyboardSelection then
+            this.SelectedIndex <- items |> Array.tryFindIndex (fun (_,_,check,_) -> check.Enabled) |> Option.defaultValue -1
+        this.Invalidate()
+    override _.OnLostFocus(e) =
+        base.OnLostFocus(e)
+        this.Invalidate()
+    override _.OnMouseDown(e) =
+        keyboardSelection <- false
+        this.Invalidate()
+        match hit e.Location with
+        | Some index ->
+            base.OnMouseDown(e)
+            if e.Button = MouseButtons.Left then toggle index
+        | None -> ()
+    override _.OnKeyDown(e) =
+        keyboardSelection <- true
+        if this.SelectedIndex < 0 then
+            this.SelectedIndex <- items |> Array.tryFindIndex (fun (_,_,check,_) -> check.Enabled) |> Option.defaultValue -1
+        this.Invalidate()
+        if e.KeyCode = Keys.Space then
+            toggle this.SelectedIndex
+            e.Handled <- true
+            e.SuppressKeyPress <- true
+        else base.OnKeyDown(e)
+
 /// Shared tool-button preferences use the existing settings page controls.
 type TabGroupCommonPanel() =
     let mutable refreshing = false
@@ -794,45 +961,23 @@ type TabGroupCommonPanel() =
         control.MinimumSize <- control.Size
         control.AutoSize <- not (String.IsNullOrEmpty caption)
         control
-    let tips = ThemedTooltip.createForTabs ()
-    let iconCheck key slot =
-        let control = check ""
-        control.MinimumSize <- Size(24, control.MinimumSize.Height)
-        control.Width <- 24
-        control.Margin <- Padding(0)
-        control.AccessibleName <- text key
-        let icon = new Panel(Size = Size(24, 24), MinimumSize = Size(24, 24),
-                             Margin = Padding(0), BackColor = Color.Transparent, TabStop = false)
-        icon.AccessibleName <- text key
-        icon.Paint.Add(fun e ->
-            let scale = float icon.Height / 24.0
-            let appearance = Services.program.tabAppearanceInfo
-            let colors =
-                match slot with
-                | AddTabButton.CloseAll _ -> appearance.closeAllTabsButtonNormalTabColor, appearance.closeAllTabsButtonNormalBorderColor, appearance.closeAllTabsButtonNormalTextColor
-                | _ -> appearance.addTabButtonNormalTabColor, appearance.addTabButtonNormalBorderColor, appearance.addTabButtonNormalTextColor
-            AddTabButton.drawButton e.Graphics icon.ClientRectangle scale colors slot
-            if not control.Enabled then
-                let surface = if icon.BackColor.A = 255uy then icon.BackColor else icon.Parent.BackColor
-                use veil = new SolidBrush(Color.FromArgb(160, surface))
-                e.Graphics.FillRectangle(veil, icon.ClientRectangle))
-        control.EnabledChanged.Add(fun _ -> icon.Invalidate())
-        icon.ForeColorChanged.Add(fun _ -> icon.Invalidate())
-        icon.SizeChanged.Add(fun _ -> icon.Invalidate())
-        icon.Click.Add(fun _ ->
-            if control.Enabled then
-                control.Focus() |> ignore
-                control.Checked <- not control.Checked)
-        tips.SetToolTip(control, text key)
-        tips.SetToolTip(icon, text key)
-        let row = new FlowLayoutPanel(AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                                      WrapContents = false, Margin = Padding(0), Anchor = AnchorStyles.Left)
-        row.Controls.Add(control)
-        row.Controls.Add(icon)
-        control, row
-    let menu, menuRow = iconCheck "ToolButtonsGroupMenu" AddTabButton.GroupMenu
-    let close, closeRow = iconCheck "ToolButtonsCloseAll" (AddTabButton.CloseAll false)
+    // Keep the fixed ordering and the boundary together for future list editing.
+    let rows = [
+        ToolButtonChoice(AddTabButton.GroupMenu, "ToolButtonsGroupMenu", check "")
+        ToolButtonChoice(AddTabButton.Settings, "ToolButtonsSettings", check "")
+        ToolButtonChoice(AddTabButton.SnapLeft, "ToolButtonsSnapLeft", check "")
+        ToolButtonChoice(AddTabButton.SnapRight, "ToolButtonsSnapRight", check "")
+        ToolButtonSeparator
+        ToolButtonChoice(AddTabButton.CloseAll false, "ToolButtonsCloseAll", check "") ]
+    let choice slot = rows |> List.pick (function ToolButtonChoice(s,_,check) when s = slot -> Some check | _ -> None)
+    let menu = choice AddTabButton.GroupMenu
+    let settingsButton = choice AddTabButton.Settings
+    let snapLeft = choice AddTabButton.SnapLeft
+    let snapRight = choice AddTabButton.SnapRight
+    let close = choice (AddTabButton.CloseAll false)
+    let choices = new ToolButtonCheckList(rows)
     let hide = check ""
+    let moveCursor = check ""
     let mode = EdgeRows.choice (["CloseAllButtonConfirm"; "CloseAllButtonImmediate"] |> List.map text)
     let buttonChoices = ResizeArray<unit -> unit>()
     let buttonChoice key captions =
@@ -847,10 +992,10 @@ type TabGroupCommonPanel() =
     let table =
         let fields = List2([
             "ToolButtonsDisplay", position :> Control
-            "ToolButtonsStart", menuRow :> Control
-            "ToolButtonsEnd", closeRow :> Control
+            "", choices :> Control
             "HideGroupItemsInTabMenu", hide :> Control
             "CloseAllTabsButtonBehavior", mode :> Control
+            "SnapButtonMoveCursor", moveCursor :> Control
             "", new Panel() :> Control
             "TabCloseButton", buttonChoice "tabCloseButton" ["TabCloseActiveOnly"; "TabCloseAll"; "TabCloseNone"]
             "TabPinButton", buttonChoice "tabPinButton" ["TabPinActiveOnly"; "TabPinAll"; "TabPinNone"] ])
@@ -860,17 +1005,20 @@ type TabGroupCommonPanel() =
         grid.AutoScroll <- false
         grid.Margin <- Padding(0)
         EdgeRows.alignRowCaptions grid
-        // Use the same fixed row geometry and centering as Interaction settings.
-        for row in [0; 1; 2; 3; 4; 6; 7] do
+        // The list stays in the control column; its caption cell is left empty.
+        choices.Dock <- DockStyle.Fill
+        choices.Margin <- Padding(0)
+        for row in [0; 2; 3; 6; 7] do
             let label = grid.GetControlFromPosition(0, row)
             label.MinimumSize <- Size(0, UIHelper.settingsRowHeightPx)
-            label.Margin <- Padding((if row = 1 || row = 2 then 20 else 0), 0, 0, 0)
+            label.Margin <- Padding(0)
             let control = grid.GetControlFromPosition(1, row)
-            control.Anchor <- if row = 1 || row = 2 || row = 3 then AnchorStyles.Left else AnchorStyles.Left ||| AnchorStyles.Right
+            control.Anchor <- if row = 2 then AnchorStyles.Left else AnchorStyles.Left ||| AnchorStyles.Right
             control.Dock <- DockStyle.None
             control.Margin <- Padding(0)
-            grid.RowStyles.[row].SizeType <- SizeType.Absolute
-            grid.RowStyles.[row].Height <- float32 UIHelper.settingsRowHeightPx
+            grid.RowStyles.[row].SizeType <- SizeType.AutoSize
+        // Allow the existing long cursor caption to wrap in the label column.
+        moveCursor.Anchor <- AnchorStyles.Left
         UIHelper.settingsHalfRowGap grid 5
         grid
     let refreshControls () =
@@ -880,19 +1028,24 @@ type TabGroupCommonPanel() =
             let root = Services.settings.root
             let settings = TabEdgeSettings.toolButtons root
             position.SelectedIndex <- TabEdgeSettings.toolButtonPositions |> List.findIndex ((=) settings.position)
-            let checks = [menu; close]
-            let enabled = TabEdgeSettings.toolButtonChecksEnabled (settings.position <> "none") [settings.groupMenu; settings.closeAll]
+            let checks = [menu; settingsButton; snapLeft; snapRight; close]
+            let enabled = TabEdgeSettings.toolButtonChecksEnabled (settings.position <> "none") [settings.groupMenu; settings.settingsButton; settings.snapLeftButton; settings.snapRightButton; settings.closeAll]
             List.iter2 (fun (check: SettingsCheckBox) isEnabled -> check.Enabled <- isEnabled) checks enabled
-            menuRow.Invalidate(true)
-            closeRow.Invalidate(true)
+            choices.Enabled <- settings.position <> "none"
+            settingsButton.Checked <- settings.settingsButton
+            snapLeft.Checked <- settings.snapLeftButton
+            snapRight.Checked <- settings.snapRightButton
             menu.Checked <- settings.groupMenu
             close.Checked <- settings.closeAll
             hide.Enabled <- TabEdgeSettings.menuEnabled settings
-            table.GetControlFromPosition(0, 3).Enabled <- hide.Enabled
+            table.GetControlFromPosition(0, 2).Enabled <- hide.Enabled
             hide.Checked <- settings.hideGroupItems
             mode.Enabled <- TabEdgeSettings.closeEnabled settings
-            table.GetControlFromPosition(0, 4).Enabled <- mode.Enabled
+            table.GetControlFromPosition(0, 3).Enabled <- mode.Enabled
             mode.SelectedIndex <- TabEdgeSettings.closeAllModeChoices |> List.findIndex (fun (_, value) -> value = TabEdgeSettings.closeAllConfirmation root)
+            moveCursor.Enabled <- TabEdgeSettings.snapCursorEnabled settings
+            table.GetControlFromPosition(0, 4).Enabled <- moveCursor.Enabled
+            moveCursor.Checked <- TabEdgeSettings.snapButtonMoveCursor root
             for refreshChoice in buttonChoices do refreshChoice()
         finally refreshing <- previousRefreshing
     let save () =
@@ -900,7 +1053,7 @@ type TabGroupCommonPanel() =
             let root = Services.settings.root
             let previous = TabEdgeSettings.toolButtons root
             let requested = { previous with position = TabEdgeSettings.toolButtonPositions.[position.SelectedIndex]
-                                            groupMenu = menu.Checked; closeAll = close.Checked; hideGroupItems = hide.Checked }
+                                            groupMenu = menu.Checked; settingsButton = settingsButton.Checked; snapLeftButton = snapLeft.Checked; snapRightButton = snapRight.Checked; closeAll = close.Checked; hideGroupItems = hide.Checked }
             let settings, resetConfirmation = TabEdgeSettings.transitionToolButtons previous requested
             refreshing <- true
             try
@@ -913,16 +1066,21 @@ type TabGroupCommonPanel() =
     do
         refreshControls()
         position.SelectedIndexChanged.Add(fun _ -> save())
-        for check in [menu; close; hide] do check.CheckedChanged.Add(fun _ -> save())
+        for check in [menu; settingsButton; snapLeft; snapRight; close; hide] do check.CheckedChanged.Add(fun _ -> save())
         mode.SelectedIndexChanged.Add(fun _ ->
             if not refreshing && mode.SelectedIndex >= 0 then
                 let root = Services.settings.root
                 TabEdgeSettings.writeCloseAllMode root (snd TabEdgeSettings.closeAllModeChoices.[mode.SelectedIndex])
                 Services.settings.root <- root
                 TabEdgeSettings.changed.Trigger(Services.settings.root))
+        moveCursor.CheckedChanged.Add(fun _ ->
+            if not refreshing then
+                let root = Services.settings.root
+                TabEdgeSettings.writeSnapButtonMoveCursor root moveCursor.Checked
+                Services.settings.root <- root
+                TabEdgeSettings.changed.Trigger(Services.settings.root))
         let subscription = TabEdgeSettings.changed.Publish.Subscribe(fun _ -> refreshControls())
         table.Disposed.Add(fun _ ->
-            subscription.Dispose()
-            tips.Dispose())
+            subscription.Dispose())
     member _.control = table :> Control
     member _.refresh() = refreshControls()

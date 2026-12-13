@@ -31,16 +31,26 @@ type ShortcutKeysView() =
     // that write to the settings stay quiet.
     let mutable suppress = false
 
-    let hotKeyEditor () =
+    let hotKeyEditor key =
         let editor = HotKeyEditor() :> IPropEditor
         editor.control.Margin <- Padding(0, UIHelper.settingsRowMarginPx, 0, UIHelper.settingsRowMarginPx)
+        let defaultValue = HotKeyPolicy.defaultCode key
+        let caption =
+            if defaultValue = HotKeyPolicy.noKey then Localization.getString "HotKeyNone"
+            else HotKeyControl.FormatMenuShortcut(defaultValue, HotKeyControl.UseManaged)
+        NumericFieldMenu.attach editor.control (fun _ -> false) ignore (Some(caption, fun () ->
+            if editor.control.Enabled && not suppress then
+                suppress <- true
+                try editor.value <- box defaultValue
+                finally suppress <- false
+                Services.program.setHotKey key defaultValue))
         editor
 
     // A hot key field that reads and writes one settings key. The value is
     // put in before the handler is attached, so opening the tab writes
     // nothing.
     let boundEditor key =
-        let editor = hotKeyEditor()
+        let editor = hotKeyEditor key
         editor.value <- box(Services.program.getHotKey(key))
         editor.changed.Add <| fun () ->
             if not suppress then
@@ -49,7 +59,7 @@ type ShortcutKeysView() =
 
     // ----------------------------------------------------- activate tab --
 
-    let numberEditors = HotKeyPolicy.numbers |> List.map (fun n -> n, hotKeyEditor())
+    let numberEditors = HotKeyPolicy.numbers |> List.map (fun n -> n, hotKeyEditor (HotKeyPolicy.activateTabKey n))
 
     // The check boxes carry their own caption, "[x] Enable Ctrl+1, ...",
     // inside the item's input column, rather than the Interaction page's
@@ -87,7 +97,7 @@ type ShortcutKeysView() =
                 // itself and must never accept typed text - so it stays
                 // read-only in the custom mode too.
                 match editor.control with
-                | :? TextBox as textBox -> textBox.ReadOnly <- (not editable) || HotKeyControl.UseManaged
+                | :? HotKeyControl as hotKey -> hotKey.ReadOnly <- (not editable) || hotKey.IsManaged
                 | _ -> ()
         finally
             suppress <- previous
@@ -184,6 +194,8 @@ type ShortcutKeysView() =
     let prevTabEditor = boundEditor HotKeyPolicy.prevTabKey
     let newTabRightEditor = boundEditor HotKeyPolicy.newTabRightKey
     let closeAllTabsEditor = boundEditor HotKeyPolicy.closeAllTabsKey
+    let stepSnapLeftEditor = boundEditor HotKeyPolicy.stepSnapLeftKey
+    let stepSnapRightEditor = boundEditor HotKeyPolicy.stepSnapRightKey
 
     let panel =
         let form = UIHelper.form (List2([
@@ -192,6 +204,8 @@ type ShortcutKeysView() =
             ("PrevTab", prevTabEditor.control)
             ("NewTabRightOfActive", newTabRightEditor.control)
             ("CloseAllTabsOfGroup", closeAllTabsEditor.control)
+            ("StepSnapLeft", stepSnapLeftEditor.control)
+            ("StepSnapRight", stepSnapRightEditor.control)
             ]))
         // The nested table itself owns five complete 35-px rows. An additional
         // outer margin would make the following shortcut start off-grid.
@@ -213,7 +227,9 @@ type ShortcutKeysView() =
             for key, editor in [HotKeyPolicy.nextTabKey, nextTabEditor;
                                 HotKeyPolicy.prevTabKey, prevTabEditor;
                                 HotKeyPolicy.newTabRightKey, newTabRightEditor;
-                                HotKeyPolicy.closeAllTabsKey, closeAllTabsEditor] do
+                                HotKeyPolicy.closeAllTabsKey, closeAllTabsEditor;
+                                HotKeyPolicy.stepSnapLeftKey, stepSnapLeftEditor;
+                                HotKeyPolicy.stepSnapRightKey, stepSnapRightEditor] do
                 editor.value <- box(Services.program.getHotKey(key))
             applyMode()
         finally

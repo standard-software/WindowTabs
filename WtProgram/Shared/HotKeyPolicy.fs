@@ -27,6 +27,11 @@ module HotKeyPolicy =
     let HOTKEYF_CONTROL = 0x02
     [<Literal>]
     let HOTKEYF_ALT = 0x04
+    [<Literal>]
+    let HOTKEYF_EXT = 0x08
+    // App extension after the native flags; EXT must never mean Windows.
+    [<Literal>]
+    let HOTKEYF_WIN = HOTKEYF_EXT <<< 1
 
     // What RegisterHotKey wants instead. The Alt and Shift bits are swapped
     // between the two encodings.
@@ -36,6 +41,8 @@ module HotKeyPolicy =
     let MOD_CONTROL = 0x0002
     [<Literal>]
     let MOD_SHIFT = 0x0004
+    [<Literal>]
+    let MOD_WIN = 0x0008
 
     /// The "None" of a hot key field.
     let noKey = 0
@@ -58,7 +65,8 @@ module HotKeyPolicy =
         let modifiers =
             (if flags &&& HOTKEYF_CONTROL <> 0 then MOD_CONTROL else 0) |||
             (if flags &&& HOTKEYF_ALT <> 0 then MOD_ALT else 0) |||
-            (if flags &&& HOTKEYF_SHIFT <> 0 then MOD_SHIFT else 0)
+            (if flags &&& HOTKEYF_SHIFT <> 0 then MOD_SHIFT else 0) |||
+            (if flags &&& HOTKEYF_WIN <> 0 then MOD_WIN else 0)
         modifiers, virtualKeyOf code
 
     // VK_1 .. VK_9 are 0x31 .. 0x39: the digit plus 0x30.
@@ -76,6 +84,17 @@ module HotKeyPolicy =
     let prevTabKey = "prevTab"
     let newTabRightKey = "newTabRight"
     let closeAllTabsKey = "closeAllTabs"
+    let stepSnapLeftKey = "stepSnapLeft"
+    let stepSnapRightKey = "stepSnapRight"
+
+    let allowsRepeat name = name = stepSnapLeftKey || name = stepSnapRightKey
+
+    let defaultCode key =
+        if key = prevTabKey then 3621
+        elif key = nextTabKey then 3623
+        elif key = stepSnapLeftKey then pack (HOTKEYF_CONTROL ||| HOTKEYF_SHIFT ||| HOTKEYF_WIN ||| HOTKEYF_EXT) 0x25
+        elif key = stepSnapRightKey then pack (HOTKEYF_CONTROL ||| HOTKEYF_SHIFT ||| HOTKEYF_WIN ||| HOTKEYF_EXT) 0x27
+        else noKey
     let activateTabKey (n: int) = sprintf "activateTab%d" n
 
     /// The tab numbers the grid offers.
@@ -133,6 +152,8 @@ module HotKeyPolicy =
         /// window right of the active tab.
         | NewTabRight
         | CloseAllTabs
+        | StepSnapLeft
+        | StepSnapRight
 
     /// One key to hold: its settings name, its packed code, its action.
     type Binding = {
@@ -160,7 +181,9 @@ module HotKeyPolicy =
             [ { name = nextTabKey; code = stored nextTabKey; action = NextTab }
               { name = prevTabKey; code = stored prevTabKey; action = PrevTab }
               { name = newTabRightKey; code = stored newTabRightKey; action = NewTabRight }
-              { name = closeAllTabsKey; code = stored closeAllTabsKey; action = CloseAllTabs } ]
+              { name = closeAllTabsKey; code = stored closeAllTabsKey; action = CloseAllTabs }
+              { name = stepSnapLeftKey; code = stored stepSnapLeftKey; action = StepSnapLeft }
+              { name = stepSnapRightKey; code = stored stepSnapRightKey; action = StepSnapRight } ]
         numberBindings @ others |> List.filter (fun b -> isSet b.code)
 
     /// Two fields holding one key. RegisterHotKey would refuse the second
@@ -169,8 +192,9 @@ module HotKeyPolicy =
     let dedupe (bindings: Binding list) : Binding list * Binding list =
         let kept, dropped, _ =
             bindings |> List.fold (fun (kept, dropped, seen) b ->
-                if Set.contains b.code seen then kept, b :: dropped, seen
-                else b :: kept, dropped, Set.add b.code seen) ([], [], Set.empty)
+                let registered = toRegisterHotKey b.code
+                if Set.contains registered seen then kept, b :: dropped, seen
+                else b :: kept, dropped, Set.add registered seen) ([], [], Set.empty)
         List.rev kept, List.rev dropped
 
     // ----------------------------------------------------------- foreground --

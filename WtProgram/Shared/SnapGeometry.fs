@@ -8,6 +8,12 @@ namespace Bemo
 // Rectangles are (x, y, width, height) tuples in device pixels, the same
 // values System.Drawing.Rectangle carries at the call sites.
 module SnapGeometry =
+    /// One posted or executing step. Reserve before crossing threads; drop repeats.
+    type StepRequestGate() =
+        let mutable busy = 0
+        member _.TryAcquire() = System.Threading.Interlocked.CompareExchange(&busy, 1, 0) = 0
+        member _.Release() = System.Threading.Interlocked.Exchange(&busy, 0) |> ignore
+
     type PlacementSource =
         | RestoredPlacement
         | GroupScreenMove
@@ -284,3 +290,37 @@ module SnapGeometry =
     let previewCentered scale (x, y, width, height) =
         let w, h = max 1 (int (float width * scale)), max 1 (int (float height * scale))
         x + (width - w) / 2, y + (height - h) / 2, w, h
+
+    /// Choose a horizontal step using physical work areas and reserved snap areas.
+    /// Keeping both areas preserves monitor adjacency independently of tab margins.
+    let horizontalStep scale tolerance currentIndex (x, y, width, height) areas direction =
+        let near a b = abs (int64 a - int64 b) <= int64 tolerance
+        let (_, (ax, ay, aw, ah)) = List.item currentIndex areas
+        let aligned =
+            near y ay && near (y + height) (ay + ah) &&
+            (if direction = snapLeft then near x ax else near (x + width) (ax + aw)) &&
+            not (fillsSnapLength scale aw width)
+        if not aligned then Some(currentIndex, direction)
+        else
+            let ((sx, sy, sw, sh), _) = List.item currentIndex areas
+            let center = int64 sx * 2L + int64 sw
+            areas |> List.mapi (fun index ((tx, ty, tw, th), _) ->
+                let targetCenter = int64 tx * 2L + int64 tw
+                let inDirection = if direction = snapLeft then targetCenter < center else targetCenter > center
+                let overlap = min (sy + sh) (ty + th) - max sy ty
+                let horizontalGap = max 0 (if direction = snapLeft then sx - (tx + tw) else tx - (sx + sw))
+                let verticalGap = max 0 (-overlap)
+                let distance = int64 horizontalGap * int64 horizontalGap + int64 verticalGap * int64 verticalGap
+                index, inDirection, (if overlap > 0 then 0 else 1), distance, abs (targetCenter - center))
+            |> List.filter (fun (index, valid, _, _, _) -> index <> currentIndex && valid)
+            |> List.sortBy (fun (index, _, overlap, distance, centerDistance) -> overlap, distance, centerDistance, index)
+            |> List.tryHead
+            |> Option.map (fun (index, _, _, _, _) -> index)
+            |> Option.defaultWith (fun () ->
+                // Wrap to the opposite horizontal extreme, including a single display.
+                areas |> List.mapi (fun index ((tx, _, tw, _), _) ->
+                    let center = int64 tx * 2L + int64 tw
+                    index, (if direction = snapLeft then -center else center))
+                |> List.minBy (fun (index, order) -> order, (if index = currentIndex then 0 else 1), index)
+                |> fst)
+            |> fun index -> Some(index, if direction = snapLeft then snapRight else snapLeft)

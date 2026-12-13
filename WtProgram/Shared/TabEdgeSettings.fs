@@ -217,6 +217,13 @@ module TabEdgeSettings =
     [<Literal>]
     let closeAllModeKey = "CloseAllTabsButtonMode"
 
+    [<Literal>]
+    let snapButtonMoveCursorKey = "SnapButtonMoveCursor"
+
+    /// Missing or invalid values preserve the original cursor-follow behavior.
+    let snapButtonMoveCursor (root: JObject) =
+        defaultArg (boolIn root snapButtonMoveCursorKey) true
+
     type CloseAllMode = Confirm | Immediate
 
     let closeAllModeChoices = [ "confirm", Confirm; "immediate", Immediate ]
@@ -247,6 +254,9 @@ module TabEdgeSettings =
     type ToolButtons = {
         position: string
         groupMenu: bool
+        settingsButton: bool
+        snapLeftButton: bool
+        snapRightButton: bool
         closeAll: bool
         hideGroupItems: bool
     }
@@ -259,9 +269,12 @@ module TabEdgeSettings =
 
     /// Repair empty content on read without changing position or writing settings.
     let restoreDefaultToolButton settings =
-        if settings.groupMenu || settings.closeAll then settings else { settings with closeAll = true }
+        if settings.groupMenu || settings.settingsButton || settings.snapLeftButton || settings.snapRightButton || settings.closeAll then settings else { settings with closeAll = true }
     let inheritToolButtonOverride position =
         position |> Option.filter (fun value -> List.contains value toolButtonPositions)
+    let snapCursorEnabled settings =
+        settings.position <> "none" && (settings.snapLeftButton || settings.snapRightButton)
+
     let menuEnabled settings = settings.position <> "none" && settings.groupMenu
     let closeEnabled settings = settings.position <> "none" && settings.closeAll
 
@@ -275,6 +288,9 @@ module TabEdgeSettings =
             | None -> if legacyClose then "first" else "none"
         let menu = defaultArg (boolIn root "ToolButtonsGroupMenu") false
         { position = position; groupMenu = menu
+          settingsButton = defaultArg (boolIn root "ToolButtonsSettings") false
+          snapLeftButton = defaultArg (boolIn root "ToolButtonsSnapLeft") false
+          snapRightButton = defaultArg (boolIn root "ToolButtonsSnapRight") false
           closeAll = defaultArg (boolIn root "ToolButtonsCloseAll") legacyClose
           hideGroupItems = position <> "none" && menu && defaultArg (boolIn root "HideGroupItemsInTabMenu") true }
         |> restoreDefaultToolButton
@@ -391,6 +407,9 @@ module TabEdgeSettings =
     let writeToolButtons (root: JObject) settings =
         put root "ToolButtonsPosition" (JValue(settings.position))
         put root "ToolButtonsGroupMenu" (JValue(settings.groupMenu))
+        put root "ToolButtonsSettings" (JValue(settings.settingsButton))
+        put root "ToolButtonsSnapLeft" (JValue(settings.snapLeftButton))
+        put root "ToolButtonsSnapRight" (JValue(settings.snapRightButton))
         put root "ToolButtonsCloseAll" (JValue(settings.closeAll))
         put root "HideGroupItemsInTabMenu" (JValue(settings.hideGroupItems))
 
@@ -403,6 +422,9 @@ module TabEdgeSettings =
     let writeListed (root: JObject) (edges: Edge list) =
         let names = priority |> List.filter (fun e -> List.contains e edges) |> List.map edgeName
         put root allowedKey (JArray(names |> List.map (fun n -> JValue(n) :> obj) |> Array.ofList))
+
+    let writeSnapButtonMoveCursor (root: JObject) enabled =
+        put root snapButtonMoveCursorKey (JValue(enabled: bool))
 
     let writeCloseAllMode (root: JObject) mode =
         let name = closeAllModeChoices |> List.find (fun (_, m) -> m = mode) |> fst

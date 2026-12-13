@@ -3166,6 +3166,11 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             if not (this.isTop fallbackHwnd) then this.endCaptionDragFallback "tab switched"
         | None -> ()
 
+    /// Publish accepted tool-button placement before measuring the moved button.
+    member this.refreshToolSnapPlacement() = this.withUpdate <| fun () ->
+        this.saveTopWindowPlacement()
+        this.queueChildPlacement()
+
     member this.recordInternalSnapGeometry(hwnd) =
         snapRoomPendingWrites.Remove(hwnd) |> ignore
         if this.windows.contains(hwnd) then

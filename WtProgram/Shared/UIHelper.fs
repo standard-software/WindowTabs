@@ -439,7 +439,8 @@ type ColorEditor() as this =
 
 
 type HotKeyEditor() =
-    let control = HotKeyControl()
+    // The native hotkey class cannot store or capture a Windows-key modifier.
+    let control = HotKeyControl(true)
     do
         SettingsField.apply control
         SettingsField.alignHeight control

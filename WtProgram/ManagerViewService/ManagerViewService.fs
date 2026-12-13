@@ -174,3 +174,8 @@ type ManagerViewService() =
             match DesktopManagerFormState.currentForm with
             | Some form -> (try form.Close() with _ -> ())
             | None -> ()
+
+        member x.toggle() =
+            match DesktopManagerFormState.currentForm with
+            | Some form when form.Visible -> (x :> IManagerView).close()
+            | _ -> (x :> IManagerView).show()
