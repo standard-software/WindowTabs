@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.11_next10
+
+- Dragging a tab over a LINE window no longer attaches and detaches repeatedly
+  - A window that a member owns (part of its frame) counts as that member
+
 ## version ss_2026.12.11_next9
 
 - Dragging a tab: it leaves the window when dragged toward the center
