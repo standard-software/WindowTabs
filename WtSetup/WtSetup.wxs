@@ -109,6 +109,44 @@
                               Source="$(var.WtProgram.TargetDir)Settings\Language\Vietnamese.json" />
                         <File Id="IndonesianJson"
                               Source="$(var.WtProgram.TargetDir)Settings\Language\Indonesian.json" />
+                        <File Id="DutchJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Dutch.json" />
+                        <File Id="SwedishJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Swedish.json" />
+                        <File Id="DanishJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Danish.json" />
+                        <File Id="NorwegianJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Norwegian.json" />
+                        <File Id="FinnishJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Finnish.json" />
+                        <File Id="CzechJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Czech.json" />
+                        <File Id="SlovakJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Slovak.json" />
+                        <File Id="HungarianJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Hungarian.json" />
+                        <File Id="RomanianJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Romanian.json" />
+                        <File Id="GreekJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Greek.json" />
+                        <File Id="BulgarianJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Bulgarian.json" />
+                        <File Id="CroatianJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Croatian.json" />
+                        <File Id="SerbianLatinJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Serbian_Latin.json" />
+                        <File Id="SlovenianJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Slovenian.json" />
+                        <File Id="UkrainianJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Ukrainian.json" />
+                        <File Id="EstonianJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Estonian.json" />
+                        <File Id="LatvianJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Latvian.json" />
+                        <File Id="LithuanianJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Lithuanian.json" />
+                        <File Id="ThaiJson"
+                              Source="$(var.WtProgram.TargetDir)Settings\Language\Thai.json" />
                      </Component>
                   </Directory>
                </Directory>
