@@ -2,6 +2,20 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.11_next8
+
+- Tool buttons: settings button, snap left button and snap right button
+  - A snap button snaps the tab group to that side of the display
+  - Pressed again, the group moves to the next display, and loops
+  - The mouse cursor follows the button (can be turned off)
+- Shortcut keys: step snap left / right (Ctrl+Shift+Win+Left / Right)
+  - Shortcut keys can now include the Windows key
+  - Right-click a shortcut key field to reset it to its default
+- "Group buttons" is now called "Group menu button"
+- Settings: tool buttons are chosen in one checked list
+- Settings dialog tooltips use the same colors as tab tooltips
+- Larger symbols on the tool buttons
+
 ## version ss_2026.12.11_next7
 
 - Added 19 interface languages (35 in total)
