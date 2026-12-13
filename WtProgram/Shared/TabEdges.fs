@@ -134,33 +134,55 @@ module TabEdges =
     /// A single enabled edge has no own-window edge switching.
     let isSingleEdge (allowed: Allowed) = List.length allowed.edges = 1
 
-    /// Edge-switch tolerance in logical pixels; geometry uses screen pixels.
-    let ownWindowEdgeHysteresis = 16
-
-    /// Every body point chooses the nearest allowed edge, with half-open bounds.
-    let ownWindowEdgeAt scale allowed (x, y, width, height) (px, py) (current: Edge option) =
-        if width <= 0 || height <= 0 ||
-           px < x || py < y || px >= x + width || py >= y + height then None
-        else
-            let distance = function
-                | Edge.Top -> py - y
-                | Edge.Left -> px - x
-                | Edge.Right -> x + width - 1 - px
-                | Edge.Bottom -> y + height - 1 - py
-            let stick = int (System.Math.Round(float ownWindowEdgeHysteresis * scale, System.MidpointRounding.AwayFromZero))
-            let best = allowed.edges |> List.minBy distance
-            match current with
-            | Some edge when List.contains edge allowed.edges && distance edge <= distance best + stick -> Some edge
-            | _ -> Some best
-
-    let ownWindowEdge allowed rect pt current =
-        if isSingleEdge allowed then None else ownWindowEdgeAt 1.0 allowed rect pt current
-
     /// Legacy strip tolerance is admitted only after visible-window checks.
     /// Receiver hints keep their exact rectangle.
     let ownWindowStripContains receiver horizontal gap (x, y, w, h) (px, py) =
         let dx, dy = if receiver then 0, 0 elif horizontal then 0, gap else gap, 0
         px >= x - dx && px < x + w + dx && py >= y - dy && py < y + h + dy
+
+    // Logical pixels, shared by every group's body docking decision.
+    let groupBandAttachDistance, groupBandDetachDistance = 96.0, 128.0
+
+    /// Reserve a central square at least one third of the body's short side.
+    /// Scale both margins together, accounting for bands drawn inside the body.
+    let groupBandDistances (x,y,w,h) edge (bx,by,bw,bh) scale =
+        let core = (min w h + 2) / 3
+        let depth, axis =
+            match edge with
+            | Edge.Top -> by+bh-y, h | Edge.Left -> bx+bw-x, w
+            | Edge.Right -> x+w-bx, w | Edge.Bottom -> y+h-by, h
+        let room = max 0 ((axis-core)/2 - max 0 depth)
+        let pixels (value: float) = int (System.Math.Round(value * scale, System.MidpointRounding.AwayFromZero))
+        let fullDetach = pixels groupBandDetachDistance
+        let detach = min room fullDetach
+        let attach = if detach = fullDetach then pixels groupBandAttachDistance
+                     else int (float detach * groupBandAttachDistance / groupBandDetachDistance)
+        attach, detach
+
+    let groupWindowBandEdgeAt allowed (x,y,w,h as body) (px,py as point) current bands =
+        let core = (min w h + 2) / 3
+        let cx, cy = x+(w-core)/2, y+(h-core)/2
+        if w <= 0 || h <= 0 || (px >= cx && px < cx+core && py >= cy && py < cy+core) then None
+        else
+            bands |> List.choose (fun (edge, (bx,by,bw,bh as rect), bandScale) ->
+                let attach, detach = groupBandDistances body edge rect bandScale
+                let gap = if Option.isNone current then attach else detach
+                let distance =
+                    match edge with
+                    | Edge.Top -> max 0 (py-(by+bh-1))
+                    | Edge.Left -> max 0 (px-(bx+bw-1))
+                    | Edge.Right -> max 0 (bx-px)
+                    | Edge.Bottom -> max 0 (by-py)
+                // Expansion is toward the body only; exterior hits keep their
+                // existing native-strip and screen-edge handling.
+                let along = if runsHorizontally edge then px >= bx && px < bx+bw else py >= by && py < by+bh
+                let inward = match edge with
+                             | Edge.Top -> py >= by | Edge.Left -> px >= bx
+                             | Edge.Right -> px < bx+bw | Edge.Bottom -> py < by+bh
+                if List.contains edge allowed.edges && bw > 0 && bh > 0 && along && inward && distance <= gap then
+                    Some(edge, distance)
+                else None)
+            |> List.sortBy snd |> List.tryHead |> Option.map fst
 
     /// Query only on a changed hit/order. Hidden siblings have no arbitrary
     /// count limit; a repeated handle terminates a corrupt native chain.
@@ -944,6 +966,37 @@ module TabEdges =
     /// The edge a saved tab comes back on (1-4-1, 1-5).
     let restoredEdge (allowed: Allowed) (t: SavedTabState.SavedTab) =
         fallback allowed (edgeOfSaved t.edge)
+
+    /// Immutable geometry captured before any drag-hover group can resize a window.
+    type DragWindowGeometry = {
+        size: int * int
+        restoreSize: int * int
+        scale: float
+        maximized: bool
+        minimized: bool
+    }
+
+    /// Group drops use the receiver's geometry. Floating drops restore the
+    /// source's logical normal size; maximized sources detach as normal windows.
+    let dragDropSize source targetScale destinationSize =
+        match destinationSize with
+        | Some size -> size
+        | None ->
+            let w,h = if source.maximized || source.minimized then source.restoreSize else source.size
+            let ratio = targetScale / max 0.01 source.scale
+            let pixels value = max 1 (int (System.Math.Round(float value * ratio, System.MidpointRounding.AwayFromZero)))
+            pixels w, pixels h
+
+    /// Select once using the legacy provisional center, then recompute all
+    /// final geometry at the selected monitor's scale without selecting again.
+    let dragDropPlacement source initialScale pointAtScale monitorAt =
+        let sx,sy = pointAtScale initialScale
+        let sw,sh = dragDropSize source initialScale None
+        let scale, (ax,ay,aw,ah) = monitorAt (sx+sw/2,sy+sh/2)
+        let x,y = pointAtScale scale
+        let w,h = dragDropSize source scale None
+        let w,h = min w aw, min h ah
+        max ax (min x (ax+aw-w)), max ay (min y (ay+ah-h)), w, h
 
     // Keep floating-image rendering and non-top detached placement at one scale.
     let dragPreviewScale = 0.5

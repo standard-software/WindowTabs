@@ -11,36 +11,66 @@ let equal label expected actual =
     if expected <> actual then failwithf "%s: expected %A, got %A" label expected actual
 let all = allowedOf priority |> Option.get
 let home = 0, 0, 1000, 800
+// Keep full-distance DPI cases clear of the unchanged small-window limit.
+let largeHome = 0, 0, 2000, 1600
+// Synthetic full-width strips, with their inner boundary at the body border.
+let bands = [Edge.Top,(0,-24,1000,24),1.0; Edge.Left,(-24,0,24,800),1.0;
+             Edge.Right,(1000,0,24,800),1.0; Edge.Bottom,(0,800,1000,24),1.0]
+let bandHit allowed point current = groupWindowBandEdgeAt allowed home point current bands
+for allowed in everyAllowed do
+    equal "center detaches for every setting" None (bandHit allowed (500,400) (Some Edge.Top))
+    for edge,point in [Edge.Top,(500,10); Edge.Left,(10,400); Edge.Right,(990,400); Edge.Bottom,(500,790)] do
+        equal "only nearby enabled bands attach" (if isAllowed allowed edge then Some edge else None)
+            (bandHit allowed point (Some edge))
+for scale in [1.0;1.5;2.0;3.0] do
+    let gap = int (128.0 * scale)
+    for edge in priority do
+        // Translate and rotate an inside strip; test its actual inner boundary.
+        let rect,near,far =
+            match edge with
+            | Edge.Top -> (0,0,2000,24), (1000,23+gap), (1000,24+gap)
+            | Edge.Left -> (0,0,24,1600), (23+gap,800), (24+gap,800)
+            | Edge.Right -> (1976,0,24,1600), (1976-gap,800), (1975-gap,800)
+            | Edge.Bottom -> (0,1576,2000,24), (1000,1576-gap), (1000,1575-gap)
+        let hit pt current = groupWindowBandEdgeAt all largeHome pt current [(edge,rect,scale)]
+        equal "legacy margin inclusive inner pixel" (Some edge) (hit near (Some edge))
+        equal "past legacy margin detaches" None (hit far (Some edge))
+        equal "floating margin does not attach" None (hit near None)
+        let x,y,w,h = rect
+        let inside = x+w/2,y+h/2
+        equal "return inside band attaches" (Some edge) (hit inside None)
+        let mutable current = Some edge
+        for point in [near;far;near;far;near] do
+            current <- hit point current
+        equal "boundary oscillation stays detached" None current
+        current <- hit inside current
+        equal "entering band restores attachment" (Some edge) current
+        equal "restored attachment holds margin" (Some edge) (hit near current)
+        // Pointer DPI changes cannot alter a band's detach distance.
+        for pointerScale in [1.0;2.0;3.0] do
+            equal "band DPI controls retention" (Some edge)
+                (groupWindowBandEdgeAt all largeHome near (Some edge) [(edge,rect,scale)])
+            equal "band DPI controls separation" None
+                (groupWindowBandEdgeAt all largeHome far (Some edge) [(edge,rect,scale)])
+equal "overlapping bands choose nearest" (Some Edge.Left) (bandHit all (1,10) (Some Edge.Top))
+equal "ineligible current cannot retain center" None (bandHit all (500,400) (Some Edge.Top))
+equal "missing or covered bands cannot attach" None (groupWindowBandEdgeAt all home (500,10) None [])
+// Empty homes reuse the exact saved bands, including outside strips and DPI.
+for edge,(x,y,w,h),scale in bands do
+    let inside = x+w/2,y+h/2
+    equal "saved outside band admits return" (Some edge) (bandHit all inside None)
+    equal "empty home return routes to source" (EnterOwn edge)
+        (ownWindowDragRoute None false (bandHit all inside None))
 for allowed in everyAllowed do
     equal "single-edge guard covers every allowed set"
         (List.length (edgesOf allowed) = 1) (isSingleEdge allowed)
 for edge in priority do
     let allowed = allowedOf [edge;edge] |> Option.get
     equal "duplicate setting still means one edge" true (isSingleEdge allowed)
-    for current in None :: (priority |> List.map Some) do
-        equal "single edge never returns to own body" None (ownWindowEdge allowed home (500,400) current)
-        // Geometry remains usable for a foreign body receiver; actual strip
-        // registration and strip drop routing do not use the session guard.
-        equal "body geometry still resolves the enabled edge" (Some edge)
-            (ownWindowEdgeAt 1.0 allowed home (500,400) current)
     equal "enabled strip remains allowed" true (isAllowed allowed edge)
     equal "occupied strip needs no empty receiver" [] (receiverEdges allowed [edge])
     equal "direct foreign strip remains routable" (EnterForeign 2)
         (ownWindowPointerRoute (Some 1) false (Some 2) (fun () -> None))
-for allowed in everyAllowed do
-    for scale in [1; 2; 3] do
-        for ox, oy in [0,0; -2000,-1200] do
-            let bounds = ox, oy, 1000*scale, 800*scale
-            let point x y = ox+x*scale, oy+y*scale
-            equal "center stays on an allowed edge" (List.length (edgesOf allowed) > 1) ((ownWindowEdge allowed bounds (point 500 400) None).IsSome)
-            equal "outside" None (ownWindowEdge allowed bounds (point 1000 100) None)
-            for x,y in [500,10; 10,400; 990,400; 500,790] do
-                let actual = ownWindowEdge allowed bounds (point x y) None
-                if List.length (edgesOf allowed) = 1 then equal "single edge has no own-body return" None actual
-                else equal "only allowed edges" true (actual |> Option.exists (fun e -> List.contains e (edgesOf allowed)))
-equal "empty geometry" None (ownWindowEdge all (0,0,0,1) (0,0) None)
-equal "corner retention" (Some Edge.Top) (ownWindowEdge all home (91,100) (Some Edge.Top))
-equal "corner switches" (Some Edge.Left) (ownWindowEdge all home (80,100) (Some Edge.Top))
 for horizontal in [true;false] do
     let rect = if horizontal then 0,0,100,20 else 0,0,20,100
     let near = if horizontal then 50,-19 else -19,50
@@ -120,7 +150,7 @@ type DragModel(initial: Placed<int> list, selected: int list, pivot: int) =
             preview <- at
     member this.Pointer(pt) =
         let edge = current |> Option.bind (fun (g,e) -> if g="G" then Some e else None)
-        let target = ownWindowEdgeAt 1.0 all home pt edge
+        let target = bandHit all pt edge
         let x,y = pt
         let along = match target with Some e when not (runsHorizontally e) -> y | _ -> x
         this.Move(target,along)
@@ -160,6 +190,160 @@ type DragModel(initial: Placed<int> list, selected: int list, pivot: int) =
     member _.Detaches = detaches
     member _.Current = current
 
+// A lone tab parks once and stays parked while the pointer crosses the
+// detach boundary repeatedly; only entering its saved band restores it.
+let single = DragModel([placed 1 Edge.Top AlignStart false],[1],1)
+single.Pointer(500,127)
+equal "single tab retained within margin" 1 single.Source.Length
+single.Pointer(500,128)
+equal "single tab departure empties source" [] single.Source
+for y in [127;128;127;129;100;127] do
+    single.Pointer(500,y)
+    equal "single tab does not flicker at boundary" [] single.Source
+    equal "single tab parks only once" 1 single.Parks
+single.Pointer(500,-1)
+equal "single tab restores inside saved band" 1 single.Source.Length
+single.Pointer(500,127)
+equal "single tab retains restored attachment" 1 single.Source.Length
+
+// Foreign destinations use the same production geometry and strip visibility
+// decision. The source's current edge is not a current edge of the destination.
+for edge in priority do
+    for bandScale in [1.0;1.5;2.0;3.0] do
+        let gap = int (128.0*bandScale)
+        let rect,inside,near,far =
+            match edge with
+            | Edge.Top -> (0,0,2000,24),(1000,12),(1000,23+gap),(1000,24+gap)
+            | Edge.Left -> (0,0,24,1600),(12,800),(23+gap,800),(24+gap,800)
+            | Edge.Right -> (1976,0,24,1600),(1988,800),(1976-gap,800),(1975-gap,800)
+            | Edge.Bottom -> (0,1576,2000,24),(1000,1588),(1000,1576-gap),(1000,1575-gap)
+        for pointerScale in [1.0;2.0] do
+            let hit allowed visible current point =
+                groupWindowBandEdgeAt allowed largeHome point current [(edge,rect,bandScale)]
+                |> Option.filter (fun _ -> visible)
+            equal "foreign center never attaches" None (hit all true None (1000,800))
+            equal "foreign margin cannot initiate attachment" None (hit all true None near)
+            equal "foreign band initiates attachment" (Some edge) (hit all true None inside)
+            equal "foreign pointer routes entry" (EnterForeign edge)
+                (ownWindowPointerRoute None false (hit all true None inside) (fun () -> None))
+            let mutable current = hit all true None inside
+            current <- hit all true current near
+            equal "foreign band DPI retains attachment" (Some edge) current
+            current <- hit all true current far
+            equal "foreign band DPI detaches" None current
+            for point in [near;far;near;(1000,800);near] do
+                current <- hit all true current point
+                equal "foreign boundary oscillation stays floating" None current
+            current <- hit all true current inside
+            equal "foreign reentry attaches again" (Some edge) current
+            equal "foreign central move detaches again" None (hit all true current (1000,800))
+            let disabled = allowedOf (priority |> List.filter ((<>) edge)) |> Option.get
+            equal "foreign disabled band rejects" None (hit disabled true None inside)
+            equal "foreign covered band rejects" None (hit all false None inside)
+            equal "foreign covered band cannot retain" None (hit all false (Some edge) near)
+            // Controller's ContinueDrag falls through to stripKeeps, then exits
+            // and floats. A central drop therefore has no destination group.
+            equal "foreign center has no destination" ContinueDrag
+                (ownWindowPointerRoute (Some edge) false (hit all true (Some edge) (1000,800)) (fun () -> None))
+            equal "foreign central exit is not held by strip margin" false
+                (dragStripKeeps false false false false true false false)
+
+// Full-size thresholds include exactly 96 pixels for entry and 128 for hold.
+for scale in [1.0;1.2;1.5;2.0] do
+    let strip = Edge.Top,(0,0,2000,24),scale
+    let hit y current = groupWindowBandEdgeAt all largeHome (1000,y) current [strip]
+    let px value = int (System.Math.Round(value*scale, System.MidpointRounding.AwayFromZero))
+    let entry,leave = px 96.0,px 128.0
+    equal "entry includes 96 logical pixels" (Some Edge.Top) (hit (23+entry) None)
+    equal "entry excludes next pixel" None (hit (24+entry) None)
+    equal "hold includes 128 logical pixels" (Some Edge.Top) (hit (23+leave) (Some Edge.Top))
+    equal "hold excludes next pixel" None (hit (24+leave) (Some Edge.Top))
+for w,h in [60,60;120,90;90,240;240,90;24,24;1,1] do
+    let body = 0,0,w,h
+    let core = (min w h+2)/3
+    let strips = [Edge.Top,(0,0,w,8),1.0;Edge.Left,(0,0,8,h),2.0;
+                  Edge.Right,(w-8,0,8,h),1.5;Edge.Bottom,(0,h-8,w,8),3.0]
+    for allowed in everyAllowed do
+        for x in (w-core)/2 .. (w-core)/2+core-1 do
+            for y in (h-core)/2 .. (h-core)/2+core-1 do
+                for current in [None;Some Edge.Top;Some Edge.Bottom] do
+                    equal "small body retains central third" None
+                        (groupWindowBandEdgeAt allowed body (x,y) current strips)
+    for edge,rect,scale in strips do
+        let attach,detach = groupBandDistances body edge rect scale
+        equal "small thresholds retain proportional hysteresis" (int (float detach*0.75)) attach
+        if detach > 0 then equal "small thresholds remain distinct" true (attach < detach)
+// At 100% DPI, square bodies first shrink below 384 pixels with outside
+// bands, or below 456 pixels when the band extends 24 pixels into the body.
+for side,depth,expected in [384,0,(96,128);383,0,(95,127);456,24,(96,128);455,24,(95,127)] do
+    let rect = 0,depth-24,side,24
+    equal "small-window shrink onset" expected (groupBandDistances (0,0,side,side) Edge.Top rect 1.0)
+
+// Disabled sides have no veto over a nearby enabled band.
+let leftOnly = allowedOf [Edge.Left] |> Option.get
+equal "disabled top does not block enabled left" (Some Edge.Left)
+    (groupWindowBandEdgeAt leftOnly home (10,10) None bands)
+
+// Hover geometry never replaces the drag-start snapshot. The same decision
+// serves single tabs, every member of a selection and maximized sources.
+for maximized,minimized in [false,false;true,false;false,true] do
+    let source = { size=(1200,900); restoreSize=(800,600); scale=1.5;
+                   maximized=maximized; minimized=minimized }
+    for targetScale in [1.0;1.5;2.0] do
+        let normal = if maximized || minimized then (800,600) else (1200,900)
+        let px n = int (System.Math.Round(float n * targetScale/1.5, System.MidpointRounding.AwayFromZero))
+        let expected = px (fst normal), px (snd normal)
+        for visited in [[(400,300)];[(400,300);(1600,1000);(400,300)]] do
+            for receiver in visited do
+                equal "linked drop retains receiver size" receiver (dragDropSize source targetScale (Some receiver))
+                equal "floating drop ignores every hover size" expected (dragDropSize source targetScale None)
+        equal "source snapshot remains immutable" (1200,900) source.size
+let selectedGeometry = [for n in [1;2;3] -> {size=(600*n,400*n); restoreSize=(300*n,200*n); scale=2.0; maximized=false; minimized=false}]
+equal "selection snapshots retain each normal size" [(300,200);(600,400);(900,600)]
+    (selectedGeometry |> List.map (fun source -> dragDropSize source 1.0 None))
+
+// The cursor and provisional center can straddle either side of a DPI seam.
+let geometry = { size=(300,200); restoreSize=(300,200); scale=1.0; maximized=false; minimized=false }
+for cursorScale,targetScale,origin,area in
+    [1.0,2.0,(900,100),(1000,0,1600,1200)
+     2.0,1.0,(650,100),(0,0,1000,1200)] do
+    let mutable queries = 0
+    let choose center =
+        queries <- queries+1
+        equal "selection uses provisional center" (fst origin + int (300.0*cursorScale)/2, snd origin + int (200.0*cursorScale)/2) center
+        equal "center selects correct side of seam" (targetScale = 2.0) (fst center >= 1000)
+        targetScale,area
+    let x,y,w,h = dragDropPlacement geometry cursorScale (fun _ -> origin) choose
+    equal "monitor selected once" 1 queries
+    equal "final size uses destination DPI" (int (300.0*targetScale),int (200.0*targetScale)) (w,h)
+    let ax,ay,aw,ah = area
+    equal "final bounds fit selected monitor" true (x>=ax && y>=ay && x+w<=ax+aw && y+h<=ay+ah)
+for scale in [1.0;1.5;2.0] do
+    for origin in [(900,100);(-100,1100);(100,100)] do
+        let w,h = dragDropSize geometry scale None
+        let x,y = origin
+        let expected = max 0 (min x (1000-w)),max 0 (min y (1200-h)),w,h
+        equal "same DPI matches previous clamp exactly" expected
+            (dragDropPlacement geometry scale (fun _ -> origin) (fun _ -> scale,(0,0,1000,1200)))
+let destinationPlacement = dragDropPlacement geometry 1.0 (fun scale -> 900, int (20.0*scale)) (fun _ -> 2.0,(1000,0,1600,1200))
+equal "position recomputed at destination DPI" (1000,40,600,400) destinationPlacement
+
+// Default top-only sessions use the same band routing without inventing a
+// foreign transfer block; native activation remains in the existing branch.
+let topHit point current = groupWindowBandEdgeAt topOnly home point current bands
+let mutable topCurrent = Some Edge.Top
+for point,expected in [(500,10),Some Edge.Top;(500,400),None;(500,120),None;(500,20),Some Edge.Top] do
+    topCurrent <- topHit point topCurrent
+    equal "top-only detach and return thresholds" expected topCurrent
+equal "top-only outside leaves source" LeaveOwn
+    (ownWindowDragRoute (Some Edge.Top) true (topHit (1100,400) (Some Edge.Top)))
+equal "top-only foreign arrival still wins" (EnterForeign 2)
+    (ownWindowPointerRoute (Some 1) true (Some 2) (fun () -> None))
+equal "top-only contiguous selection restored" [1;2]
+    (ownWindowBlock [1;2] (fun h -> List.contains h [1;2;3]))
+equal "top-only cancellation restores order" [1;2;3]
+    (ownWindowRestoreOrder [1;2;3] (fun _ -> true) [3;1;2])
+
 let scenarios =
     [ [placed 1 Edge.Top AlignStart false], [1], 1
       [placed 1 Edge.Top AlignStart false;placed 2 Edge.Top AlignStart false], [1;2], 2
@@ -176,8 +360,10 @@ for initial,selected,pivot in scenarios do
             equal "band stays attached" 0 model.Detaches
             equal "band block" expectedBlock model.Block
             model.Pointer(500,400)
-            equal "center keeps block attached" [] model.Floating
-            equal "center never detaches" 0 model.Detaches
+            equal "center floats selected set" (Set.ofList selected) (model.Floating |> List.map (fun t -> t.id) |> Set.ofList)
+            equal "center detaches once" 1 model.Detaches
+            equal "source contains only remaining tabs" (initial.Length-selected.Length) model.Source.Length
+            equal "center parks the carried windows" 1 model.Parks
             equal "center keeps original block" expectedBlock model.Block
             model.Pointer(1100,400)
             equal "outside detaches once" 1 model.Detaches
@@ -253,57 +439,16 @@ for current in [None; Some ("G",Edge.Top); Some ("H",Edge.Top)] do
     equal "foreign strip wins over empty home below anchor" (EnterForeign ("J",Edge.Left)) decision
     equal "foreign hit avoids home walk" false homeQueried
 
-// Exercise production geometry over the whole body, including the old center.
-for scale in [1.0; 1.5; 2.0; 3.0] do
-    for w,h in [1,1; 4,4; 80,60; 200,120; 1600,900; 1920,1040; 800,600; 600,1000; 2000,80; 80,2000; 3840,2160] do
-        for ox,oy in [0,0; -2000,-1000] do
-            let bounds = ox,oy,w,h
-            let distance x y = function
-                | Edge.Top -> y | Edge.Left -> x
-                | Edge.Right -> w-1-x | Edge.Bottom -> h-1-y
-            for allowed in everyAllowed do
-                for x in [0; w/4; w/2; 3*w/4; w-1] do
-                    for y in [0; h/4; h/2; 3*h/4; h-1] do
-                        let expected = edgesOf allowed |> List.minBy (distance x y)
-                        equal "nearest pixel distance" (Some expected)
-                            (ownWindowEdgeAt scale allowed bounds (ox+x,oy+y) None)
-                        for current in priority do
-                            let actual = ownWindowEdgeAt scale allowed bounds (ox+x,oy+y) (Some current)
-                            equal "body never detaches" true actual.IsSome
-                            equal "body chooses allowed edge" true (actual |> Option.exists (isAllowed allowed))
-                for point in [ox-1,oy; ox,oy-1; ox+w,oy; ox,oy+h] do
-                    equal "outside half-open body" None (ownWindowEdgeAt scale allowed bounds point (Some Edge.Top))
-    let hold = int (System.Math.Round(float ownWindowEdgeHysteresis * scale, System.MidpointRounding.AwayFromZero))
-    let mutable current = Some Edge.Top
-    for x in [100;99;101;100;100-hold] do
-        current <- ownWindowEdgeAt scale all home (x,100) current
-        equal "diagonal jitter retains top" (Some Edge.Top) current
-    current <- ownWindowEdgeAt scale all home (99-hold,100) current
-    equal "beyond tolerance switches left" (Some Edge.Left) current
-    for x in [99;100;101;100+hold] do
-        current <- ownWindowEdgeAt scale all home (x,100) current
-        equal "reverse jitter retains left" (Some Edge.Left) current
-    equal "reverse beyond tolerance switches top" (Some Edge.Top)
-        (ownWindowEdgeAt scale all home (101+hold,100) current)
-for w,h in [1600,900;1920,1040;800,600;600,1000;2000,80;80,2000] do
-    let mutable vertical = Some Edge.Top
-    for y in 0 .. h-1 do
-        vertical <- ownWindowEdgeAt 1.0 all (0,0,w,h) (w/2,y) vertical
-        equal "vertical center crossing stays attached" true vertical.IsSome
-    equal "vertical reaches bottom" (Some Edge.Bottom) vertical
-    let mutable horizontal = Some Edge.Left
-    for x in 0 .. w-1 do
-        horizontal <- ownWindowEdgeAt 1.0 all (0,0,w,h) (x,h/2) horizontal
-        equal "horizontal center crossing stays attached" true horizontal.IsSome
-    equal "horizontal reaches right" (Some Edge.Right) horizontal
 let released = DragModel(ordered,[1;2],1)
 released.Release(500,400)
-equal "release in center stays attached" [] released.Floating
-equal "release in center does not park" 0 released.Parks
+equal "release in center stays floating" [1;2] (released.Floating |> List.map (fun t -> t.id))
+equal "release in center parks" 1 released.Parks
 let returned = DragModel(ordered,[1;2],1)
 returned.Pointer(1100,400)
 returned.Pointer(500,400)
-equal "return directly to center attaches" [] returned.Floating
+equal "return directly to center stays floating" [1;2] (returned.Floating |> List.map (fun t -> t.id))
+returned.Pointer(500,-1)
+equal "return to band restores membership" [] returned.Floating
 equal "center return restores block" [1;2] returned.Block
 // Production hover clock: stationary ticks, slop, target changes, cancellation.
 let mutable hover = None

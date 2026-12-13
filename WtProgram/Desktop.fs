@@ -477,60 +477,47 @@ type Desktop(notify:IDesktopNotification) as this =
                 // point and the window rectangles are physical now that the process
                 // is DPI aware, so this offset has to be scaled to match or the
                 // window lands about a third of a strip height too high at 150%.
-                let tabAppearance = Dpi.scaleAppearance (Dpi.scaleForPoint pt) Services.program.tabAppearanceInfo
-                let previewWindowOffset = Pt(0, tabAppearance.tabHeight - (tabAppearance.tabHeightOffset + 1))
-                let x, y =
-                    TabEdges.dragPreviewDropPoint (pt.x, pt.y)
-                        (dragInfo.imageOffset.x, dragInfo.imageOffset.y)
-                        (dragInfo.previewWindowOffset |> Option.map (fun at -> at.x, at.y))
-                        (previewWindowOffset.x, previewWindowOffset.y)
-                let windowPt = Pt(x, y)
-                let monitor = Mon.fromPoint windowPt
-                let workspaceOffset = monitor.map(fun mon -> mon.workRect.location.sub(mon.displayRect.location)).def(Pt())
-                let windowPt = windowPt.sub(workspaceOffset)
+                let pointAtScale scale =
+                    let tabAppearance = Dpi.scaleAppearance scale Services.program.tabAppearanceInfo
+                    let previewWindowOffset = Pt(0, tabAppearance.tabHeight - (tabAppearance.tabHeightOffset + 1))
+                    let x, y =
+                        TabEdges.dragPreviewDropPoint (pt.x, pt.y)
+                            (dragInfo.imageOffset.x, dragInfo.imageOffset.y)
+                            (dragInfo.previewWindowOffset |> Option.map (fun at -> at.x, at.y))
+                            (previewWindowOffset.x, previewWindowOffset.y)
+                    let windowPt = Pt(x,y)
+                    // Keep the existing workspace conversion for equal-DPI layouts.
+                    let monitor = Mon.fromPoint windowPt
+                    let offset = monitor.map(fun mon -> mon.workRect.location.sub(mon.displayRect.location)).def(Pt())
+                    x-offset.x, y-offset.y
+                let initialScale = Dpi.scaleForPoint pt
+                let monitorAt (cx,cy) =
+                    match Mon.nearestFromPoint(Pt(cx,cy)) with
+                    | Some mon ->
+                        let r = mon.workRect
+                        float (DpiApi.GetDpiForMonitorHandle(mon.hMonitor)) / 96.0, (r.x,r.y,r.width,r.height)
+                    | None ->
+                        let x,y = pointAtScale initialScale
+                        let w,h = TabEdges.dragDropSize dragInfo.sourceWindowGeometry.[hwnd] initialScale None
+                        initialScale, (x,y,w,h)
+                let adjustedX, adjustedY, finalWidth, finalHeight =
+                    TabEdges.dragDropPlacement dragInfo.sourceWindowGeometry.[hwnd] initialScale pointAtScale monitorAt
 
-                // First restore the window if it's minimized or maximized
                 if window.isMinimized || window.isMaximized then
                     window.showWindow(ShowWindowCommands.SW_RESTORE)
 
-                // Get window size for boundary checking
-                let windowSize = window.bounds.size
-
-                // Calculate window center point to determine which screen it belongs to.
-                // Mon (a live MonitorFromPoint query) instead of Screen.FromPoint:
-                // the WinForms screen cache is process-wide and may have been filled
-                // by the deliberately DPI-unaware settings dialog, whose rectangles
-                // are virtualized rather than device pixels.
-                let centerX = windowPt.x + windowSize.width / 2
-                let centerY = windowPt.y + windowSize.height / 2
-                let workArea =
-                    match Mon.nearestFromPoint(Pt(centerX, centerY)) with
-                    | Some(mon) -> mon.workRect
-                    | None -> Rect(windowPt, windowSize)
-
-                // Limit window size to screen size if it exceeds
-                let maxWidth = workArea.width
-                let maxHeight = workArea.height
-                let finalWidth = min windowSize.width maxWidth
-                let finalHeight = min windowSize.height maxHeight
-
-                // Adjust position to keep window within screen boundaries
-                let adjustedX = max workArea.left (min windowPt.x (workArea.right - finalWidth))
-                let adjustedY = max workArea.top (min windowPt.y (workArea.bottom - finalHeight))
-
-                // Resize window if it exceeds screen size, then move to position
-                if windowSize.width > maxWidth || windowSize.height > maxHeight then
-                    WinUserApi.SetWindowPos(
-                        hwnd,
-                        WindowHandleTypes.HWND_TOP,
-                        adjustedX,
-                        adjustedY,
-                        finalWidth,
-                        finalHeight,
-                        SetWindowPosFlags.SWP_NOACTIVATE ||| SetWindowPosFlags.SWP_NOZORDER) |> ignore
-                else
-                    // Move window position only
-                    window.setPositionOnly adjustedX adjustedY
+                // Move first so per-monitor applications receive their DPI change
+                // before the final source-sized rectangle is applied. Preserve the
+                // existing cursor offset, workspace conversion and screen clamp.
+                window.setPositionOnly adjustedX adjustedY
+                WinUserApi.SetWindowPos(
+                    hwnd,
+                    WindowHandleTypes.HWND_TOP,
+                    adjustedX,
+                    adjustedY,
+                    finalWidth,
+                    finalHeight,
+                    SetWindowPosFlags.SWP_NOACTIVATE ||| SetWindowPosFlags.SWP_NOZORDER) |> ignore
 
                 completeDrop dragInfo.sourceCenteredTabEdges
 

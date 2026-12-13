@@ -4829,11 +4829,9 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     // A dragged tab enters the strip of `edge` (the top strip's through this
     // decorator, the others' through edgeDropTarget), `pt` along the strip.
     member private this.dragEnterOn(edge: TabEdges.Edge, data: obj, pt: Pt) =
-        // An edge tabs may not use shows its window only for the close-all
-        // button, and that is no place to drop a tab on - the always
-        // registered top strip included. Without the button nothing changes.
+        // Reject disabled edges even if a stale or button-only strip is registered.
         if this.invokeSync (fun () ->
-            this.ts.hasCloseAllOn edge && not (TabEdges.isAllowed this.ts.allowedEdges edge)) then false else
+            not (TabEdges.isAllowed this.ts.allowedEdges edge)) then false else
         let accepted = this.invokeSync <| fun() ->
             let dragInfo = data :?> TabDragInfo
             let (Tab(hwnd)) = dragInfo.tab
@@ -5083,14 +5081,38 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             this.finishDragHover(false)
             this.updateTsSlide()
 
+    // Probe the nearest pixel of the band as well as the pointer's body hit.
+    // A visible body must not expose a band covered by another application.
+    member private this.dragBandUncovered(edge, pt: Pt) =
+        let hwnd = this.ts.hwndOf edge
+        let r = os.windowFromHwnd(hwnd).bounds
+        if r.width <= 0 || r.height <= 0 then false else
+        let probe = Pt(max r.x (min (r.right - 1) pt.x), max r.y (min (r.bottom - 1) pt.y))
+        let hit = os.windowAtPt(probe).hwnd
+        let root = WinUserApi.GetAncestor(hit, GetAncestorConstants.GA_ROOT)
+        let visible = if root = IntPtr.Zero then hit else root
+        let visible = if TopEdgeGuardPlacement.isGuard visible then TopEdgeGuardPlacement.ownerOf visible else visible
+        visible = hwnd || group.windows.contains visible || this.ts.ownsHwnd visible ||
+        TabEdges.ownWindowHomeUncovered TopEdgeGuardPlacement.above hwnd IntPtr.Zero visible
+
+    // Live geometry is shared by source and destination groups. An empty
+    // source session retains the last snapshot, including each band's DPI.
+    member private this.dragBandBounds() =
+        TabEdges.edgesOf this.ts.allowedEdges |> List.choose (fun edge ->
+            let hwnd = this.ts.hwndOf edge
+            if this.ts.edgeOfHwnd hwnd <> Some edge then None else
+            let r = os.windowFromHwnd(hwnd).bounds
+            Some(edge, (r.x, r.y, r.width, r.height), Dpi.scaleForRect r))
+
     interface IDragHoverGroup with
         member x.ownsHoverWindow hwnd = group.windowsThreadSafe.contains hwnd
         member x.bodyDragTarget(pt, current) = this.invokeSync <| fun () ->
             group.tryTopWindow |> Option.bind (fun hwnd ->
                 let bounds = os.windowFromHwnd(hwnd).bounds
-                TabEdges.ownWindowEdgeAt (Dpi.scaleForPoint pt) this.ts.allowedEdges
+                TabEdges.groupWindowBandEdgeAt this.ts.allowedEdges
                     (bounds.x, bounds.y, bounds.width, bounds.height) (pt.x, pt.y)
-                    (current |> Option.bind this.ts.edgeOfHwnd)
+                    (current |> Option.bind this.ts.edgeOfHwnd) (this.dragBandBounds())
+                |> Option.filter (fun edge -> this.dragBandUncovered(edge, pt))
                 |> Option.map this.ts.hwndOf)
         member x.hoverFront(data, valid) = this.invokeAsync <| fun () ->
             if valid() then
@@ -5129,11 +5151,12 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
     interface IOwnWindowDragSource with
         member this.beginOwnWindowDrag(data, registered) = this.invokeSync <| fun () ->
-            if TabEdges.isSingleEdge this.ts.allowedEdges || not (data :? TabDragInfo) || group.tryTopWindow.IsNone then None
+            if not (data :? TabDragInfo) || group.tryTopWindow.IsNone then None
             else
                 let dragInfo = data :?> TabDragInfo
                 let originalFront = group.topWindow
                 let mutable homeBounds = os.windowFromHwnd(originalFront).bounds
+                let mutable homeBands = this.dragBandBounds()
                 let originalOrder = this.ts.visualOrder.list
                 let placements =
                     (dragInfo.tab :: (dragInfo.selectedHwnds |> List.map Tab))
@@ -5206,6 +5229,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     match group.tryTopWindow with
                     | Some front when canEmpty ->
                         homeBounds <- os.windowFromHwnd(front).bounds
+                        homeBands <- this.dragBandBounds()
                         if anchor.IsNone then
                             anchor <- Some(os.createWindow (fun msg -> msg.def()) WindowsStyles.WS_POPUP
                                         (WindowsExtendedStyles.WS_EX_TOOLWINDOW ||| WindowsExtendedStyles.WS_EX_NOACTIVATE))
@@ -5242,11 +5266,20 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                             | None -> homeBounds
                         let currentEdge = current |> Option.bind this.ts.edgeOfHwnd
                         let rect = bounds.x, bounds.y, bounds.width, bounds.height
-                        let scale = Dpi.scaleForPoint pt
-                        let bodyEdge =
+                        let bands = if front.IsSome then this.dragBandBounds() else homeBands
+                        let bandEdge point =
                             allowed |> Option.bind (fun edges ->
-                                TabEdges.ownWindowEdgeAt scale edges rect (pt.x, pt.y) currentEdge)
-                            |> Option.filter (realStrip >> Option.isSome)
+                                TabEdges.groupWindowBandEdgeAt edges rect point currentEdge bands)
+                            |> Option.filter (fun edge ->
+                                if front.IsSome then this.dragBandUncovered(edge, pt)
+                                else
+                                    bands |> List.tryFind (fun (e,_,_) -> e = edge) |> Option.exists (fun (_, (x,y,w,h), _) ->
+                                        let probe = Pt(max x (min (x+w-1) pt.x), max y (min (y+h-1) pt.y))
+                                        let hit = os.windowAtPt(probe).hwnd
+                                        let root = WinUserApi.GetAncestor(hit, GetAncestorConstants.GA_ROOT)
+                                        uncovered (if root = IntPtr.Zero then hit else root)))
+                        let bodyEdge =
+                            bandEdge (pt.x, pt.y) |> Option.filter (realStrip >> Option.isSome)
                         match this.ts.edgeOfHwnd visible with
                         | Some edge when List.contains edge (TabEdges.edgesOf this.ts.allowedEdges) -> realStrip edge
                         | _ ->
@@ -5254,20 +5287,12 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                 match front with
                                 | Some _ -> group.windows.contains visible || this.ts.ownsHwnd visible
                                 | None -> bodyEdge.IsSome && uncovered visible
-                            let nearCurrent() =
-                                current |> Option.filter (fun hwnd ->
-                                    let r = os.windowFromHwnd(hwnd).bounds
-                                    TabEdges.ownWindowStripContains false
-                                        (currentEdge |> Option.exists TabEdges.runsHorizontally) (Dpi.px (Dpi.scaleForRect r) 20)
-                                        (r.x, r.y, r.width, r.height) (pt.x, pt.y))
                             if ownGuard then
                                 let px = max bounds.x (min (bounds.right - 1) pt.x)
                                 let py = max bounds.y (min (bounds.bottom - 1) pt.y)
-                                allowed |> Option.bind (fun edges ->
-                                    TabEdges.ownWindowEdgeAt scale edges rect (px, py) currentEdge)
-                                |> Option.bind realStrip
-                            elif visibleBody && bounds.containsPoint pt then
-                                nearCurrent() |> Option.orElseWith (fun () -> bodyEdge |> Option.bind realStrip)
+                                bandEdge (if currentEdge.IsNone then (pt.x, pt.y) else (px, py)) |> Option.bind realStrip
+                            elif visibleBody && (bounds.containsPoint pt || front.IsNone) then
+                                bodyEdge |> Option.bind realStrip
                             elif (visible = IntPtr.Zero ||
                                   List.contains (os.windowFromHwnd(visible).className) ["Progman"; "WorkerW"] ||
                                   (Mon.fromPoint(pt) |> Option.exists (fun mon -> not (mon.workRect.containsPoint pt)))) then
@@ -5608,6 +5633,18 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                             let frameMargins =
                                 (hwnd :: selectedSnapshot)
                                 |> List.map (fun h -> h, group.capturePlacementMargin(h)) |> Map.ofList
+                            let sourceGeometry =
+                                (hwnd :: selectedSnapshot) |> List.map (fun h ->
+                                    let window = os.windowFromHwnd(h)
+                                    let bounds = window.bounds
+                                    let restored = FramePlacement.restoredBounds window
+                                    let geometry : TabEdges.DragWindowGeometry = {
+                                        size = bounds.width, bounds.height
+                                        restoreSize = restored.width, restored.height
+                                        scale = Dpi.scaleForRect bounds
+                                        maximized = window.isMaximized
+                                        minimized = window.isMinimized }
+                                    h, geometry) |> Map.ofList
                             let parking = DragWindowParking()
                             let dragInfo =
                                 box({ tab = tab
@@ -5624,6 +5661,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                       transferOrder =
                                           if TabEdges.isTopOnly this.ts.allowedEdges then []
                                           else this.ts.visualOrder.list |> List.filter (fun (Tab h) -> h = hwnd || List.contains h selectedSnapshot)
+                                      sourceWindowGeometry = sourceGeometry
                                       sourceRestoreSize =
                                           let window = os.windowFromHwnd(hwnd)
                                           let restored = FramePlacement.restoredBounds window

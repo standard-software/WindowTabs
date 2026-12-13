@@ -562,8 +562,18 @@ type DragAction(info:DragActionInfo, dragId:int) as this =
                     let hwnd = foreign.Value
                     info.targets.find(hwnd).dragMove(os.windowFromHwnd(hwnd).ptToClient(pt))
                 | TabEdges.ContinueDrag ->
+                    // A body's shared band decision is authoritative, including
+                    // the reduced margin and protected center of small windows.
+                    let rejectedBody =
+                        activeTarget |> Option.bind info.targets.tryFind |> Option.exists (fun target ->
+                            match target with
+                            | :? IGroupDragTarget as strip ->
+                                match strip.group with
+                                | :? IDragHoverGroup as hover -> hover.ownsHoverWindow visible
+                                | _ -> false
+                            | _ -> false)
                     match activeTarget with
-                    | Some hwnd when visible <> hwnd && not (this.stripKeeps(hwnd, visible, pt)) ->
+                    | Some hwnd when rejectedBody || (visible <> hwnd && not (this.stripKeeps(hwnd, visible, pt))) ->
                         this.exitTarget(hwnd)
                         this.dragFloat()
                     | _ -> dragStateCell.value.Value.mouseMove(pt)

@@ -32,7 +32,8 @@ let allowed = allowedOf priority |> Option.get
 for edge in priority do
     let point = match edge with Edge.Top -> 50,0 | Edge.Left -> 0,50 | Edge.Right -> 99,50 | Edge.Bottom -> 50,99
     for scale in [1.;1.5;2.] do
-        let hit = ownWindowEdgeAt scale allowed (0,0,100,100) point None
+        let rect = match edge with Edge.Top -> 0,0,100,8 | Edge.Left -> 0,0,8,100 | Edge.Right -> 92,0,8,100 | Edge.Bottom -> 0,92,100,8
+        let hit = groupWindowBandEdgeAt allowed (0,0,100,100) point None [(edge,rect,scale)]
         equal "body chooses real edge receiver" (Some edge) hit
         let target = hit |> Option.map rank
         let mutable sourceRead = false
@@ -46,8 +47,6 @@ for edge in priority do
             (exitBeforeStripChange (fun _ _ -> true) (Some 9) (rank edge))
         equal "different destination exits old receiver" true
             (exitBeforeStripChange (fun _ _ -> false) (Some 9) (rank edge))
-equal "outside destination body is not accepted" None
-    (ownWindowEdgeAt 1. allowed (0,0,100,100) (100,50) None)
 equal "source route stays unchanged" (MoveOwn 9)
     (ownWindowPointerRoute (Some 9) true None (fun () -> Some 9))
 // Commit remains activation then selection, after capture is released.
