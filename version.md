@@ -2,6 +2,16 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.11_next9
+
+- Dragging a tab: it leaves the window when dragged toward the center
+  - A tab attaches only near a tab edge that is enabled and visible
+  - The same rule applies to its own group and to other groups
+  - A group with a single tab can be dragged the same way
+- A tab dropped on its own keeps the size it had when the drag began
+  - Passing over another group on the way no longer changes the size
+- Settings tool button: closes the settings dialog when it is open
+
 ## version ss_2026.12.11_next8
 
 - Tool buttons: settings button, snap left button and snap right button
