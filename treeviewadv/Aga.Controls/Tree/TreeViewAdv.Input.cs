@@ -101,7 +101,7 @@ namespace Aga.Controls.Tree
 		private TreeNodeAdvMouseEventArgs CreateMouseArgs(MouseEventArgs e)
 		{
 			TreeNodeAdvMouseEventArgs args = new TreeNodeAdvMouseEventArgs(e);
-			args.ViewLocation = new Point(e.X + OffsetX,
+			args.ViewLocation = new Point(ViewToContentX(e.X),
 				e.Y + _rowLayout.GetRowBounds(FirstVisibleRow).Y - ColumnHeaderHeight);
 			args.ModifierKeys = ModifierKeys;
 			args.Node = GetNodeAt(e.Location);
@@ -268,14 +268,14 @@ namespace Aga.Controls.Tree
 			if (p.Y > ColumnHeaderHeight)
 				return null;
 
-			int x = -OffsetX;
+			int x = 0;
 			foreach (TreeColumn col in Columns)
 			{
 				if (col.IsVisible)
 				{
-					Rectangle rect = new Rectangle(x, 0, col.Width, ColumnHeaderHeight);
+					Rectangle rect = new Rectangle(x - ColumnOffset(col), 0, col.Width, ColumnHeaderHeight);
 					x += col.Width;
-					if (rect.Contains(p))
+					if (rect.Contains(p) && (IsFrozen(col) || p.X >= FrozenWidth))
 						return col;
 				}
 			}
@@ -284,22 +284,39 @@ namespace Aga.Controls.Tree
 
 		internal int GetColumnX(TreeColumn column)
 		{
-			int x = -OffsetX;
+			int x = 0;
 			foreach (TreeColumn col in Columns)
 			{
 				if (col.IsVisible)
 				{
 					if (column == col)
-						return x;
+						return x - ColumnOffset(col);
 					else
 						x += col.Width;
 				}
 			}
-			return x;
+			return x - OffsetX;
 		}
 
 		internal TreeColumn GetColumnDividerAt(Point p)
 		{
+            if (FrozenWidth > 0)
+            {
+                if (p.Y < 0 || p.Y >= ColumnHeaderHeight)
+                    return null;
+                foreach (TreeColumn column in Columns)
+                {
+                    if (!column.IsVisible || (!IsFrozen(column) && p.X < FrozenWidth))
+                        continue;
+                    int edge = GetColumnX(column) + column.Width;
+                    if ((!IsFrozen(column) && edge <= FrozenWidth) || edge > DisplayRectangle.Width)
+                        continue;
+                    if (p.X >= edge - DividerWidth / 2 && p.X < edge + DividerWidth / 2)
+                        return column;
+                }
+                return null;
+            }
+
 			if (p.Y > ColumnHeaderHeight)
 				return null;
 
@@ -388,7 +405,7 @@ namespace Aga.Controls.Tree
 			{
 				Size ms = btc.GetActualSize(args.Node, _measureContext);
 				if (ms.Width > args.ControlBounds.Size.Width || ms.Height > args.ControlBounds.Size.Height
-					|| args.ControlBounds.Right - OffsetX > DisplayRectangle.Width)
+					|| args.ControlBounds.Right - ColumnOffset(args.Control.ParentColumn) > DisplayRectangle.Width)
 					msg = btc.GetLabel(args.Node);
 			}
 

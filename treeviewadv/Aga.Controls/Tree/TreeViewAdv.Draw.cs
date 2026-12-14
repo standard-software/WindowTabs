@@ -86,13 +86,17 @@ namespace Aga.Controls.Tree
             y -= firstRowY;
 
             e.Graphics.ResetTransform();
+            GraphicsState bodyState = e.Graphics.Save();
+            if (FrozenColumnCount > 0)
+                e.Graphics.SetClip(new Rectangle(0, ColumnHeaderHeight, DisplayRectangle.Width,
+                    Math.Max(0, DisplayRectangle.Bottom - ColumnHeaderHeight)), CombineMode.Intersect);
             e.Graphics.TranslateTransform(-OffsetX, y);
             Rectangle displayRect = DisplayRectangle;
             for (int row = FirstVisibleRow; row < RowCount; row++)
             {
                 Rectangle rowRect = _rowLayout.GetRowBounds(row);
                 gridHeight += rowRect.Height;
-                if (rowRect.Y + y > displayRect.Bottom)
+                if (rowRect.Y + y > displayRect.Bottom || (FrozenColumnCount > 0 && rowRect.Y + y == displayRect.Bottom))
                     break;
                 else
                     DrawRow(e, ref context, row, rowRect);
@@ -104,6 +108,7 @@ namespace Aga.Controls.Tree
 			if (_dropPosition.Node != null && DragMode && HighlightDropPosition)
                 DrawDropMark(e.Graphics);
 
+            e.Graphics.Restore(bodyState);
             e.Graphics.ResetTransform();
             DrawScrollBarsBox(e.Graphics);
 
@@ -157,8 +162,13 @@ namespace Aga.Controls.Tree
             if ((GridLineStyle & GridLineStyle.Horizontal) == GridLineStyle.Horizontal)
 				e.Graphics.DrawLine(SystemPens.InactiveBorder, 0, rowRect.Bottom, e.Graphics.ClipBounds.Right, rowRect.Bottom);
 
-			if (ShowLines)
-				DrawLines(e.Graphics, node, rowRect);
+            if (ShowLines)
+            {
+                GraphicsState state = e.Graphics.Save();
+                ApplyColumnClip(e.Graphics, UseColumns && Columns.Count > 0 ? Columns[0] : null, rowRect.Y, rowRect.Height);
+                DrawLines(e.Graphics, node, rowRect);
+                e.Graphics.Restore(state);
+            }
 
 			DrawNode(node, context);
 		}
@@ -171,12 +181,16 @@ namespace Aga.Controls.Tree
 				if (c.IsVisible)
 				{
 					x += c.Width;
-					gr.DrawLine(SystemPens.InactiveBorder, x - 1, y, x - 1, gr.ClipBounds.Bottom);
+					GraphicsState state = gr.Save();
+                    int bottom = (int)gr.ClipBounds.Bottom;
+                    ApplyColumnClip(gr, c, y, Math.Max(0, bottom - y));
+                    gr.DrawLine(SystemPens.InactiveBorder, x - 1, y, x - 1, bottom);
+                    gr.Restore(state);
 				}
 			}
 		}
 
-		private void DrawColumnHeaders(Graphics gr)
+		private void DrawColumnHeadersLegacy(Graphics gr)
 		{
 			PerformanceAnalyzer.Start("DrawColumnHeaders");
 			ReorderColumnState reorder = Input as ReorderColumnState;
@@ -211,16 +225,63 @@ namespace Aga.Controls.Tree
 			PerformanceAnalyzer.Finish("DrawColumnHeaders");
 		}
 
+
+		private void DrawColumnHeaders(Graphics gr)
+		{
+            if (FrozenColumnCount == 0)
+            {
+                DrawColumnHeadersLegacy(gr);
+                return;
+            }
+			PerformanceAnalyzer.Start("DrawColumnHeaders");
+			ReorderColumnState reorder = Input as ReorderColumnState;
+			int x = 0;
+			TreeColumn.DrawBackground(gr, new Rectangle(0, 0, ClientRectangle.Width + 2, ColumnHeaderHeight - 1), false, false);
+			gr.ResetTransform();
+			foreach (TreeColumn c in Columns)
+			{
+				if (c.IsVisible)
+				{
+					if (x + c.Width > ColumnOffset(c) && x - ColumnOffset(c) < DisplayRectangle.Width)
+					{
+						Rectangle rect = new Rectangle(x - ColumnOffset(c), 0, c.Width, ColumnHeaderHeight - 1);
+						GraphicsState state = gr.Save();
+                        int left = IsFrozen(c) ? 0 : FrozenWidth;
+                        int right = IsFrozen(c) ? Math.Min(FrozenWidth, DisplayRectangle.Width) : DisplayRectangle.Width;
+                        gr.SetClip(new Rectangle(left, 0, Math.Max(0, right - left), ColumnHeaderHeight), CombineMode.Intersect);
+                        gr.SetClip(rect, CombineMode.Intersect);
+						bool pressed = ((Input is ClickColumnState || reorder != null) && ((Input as ColumnState).Column == c));
+						c.Draw(gr, rect, Font, pressed, _hotColumn == c, true);
+						gr.Restore(state);
+
+						if (reorder != null && reorder.DropColumn == c)
+							TreeColumn.DrawDropMark(gr, rect);
+					}
+					x += c.Width;
+				}
+			}
+
+			if (reorder != null)
+			{
+				if (reorder.DropColumn == null)
+					TreeColumn.DrawDropMark(gr, new Rectangle(x - OffsetX, 0, 0, ColumnHeaderHeight));
+				gr.DrawImage(reorder.GhostImage, new Point(reorder.Location.X - OffsetX + reorder.DragOffset, reorder.Location.Y));
+			}
+			PerformanceAnalyzer.Finish("DrawColumnHeaders");
+		}
+
 		public void DrawNode(TreeNodeAdv node, DrawContext context)
 		{
 			foreach (NodeControlInfo item in GetNodeControls(node))
 			{
-				if (item.Bounds.Right >= OffsetX && item.Bounds.X - OffsetX < this.Bounds.Width)// skip invisible nodes
+				if (item.Bounds.Right >= ColumnOffset(item.Control.ParentColumn) && item.Bounds.X - ColumnOffset(item.Control.ParentColumn) < DisplayRectangle.Width)
 				{
 					context.Bounds = item.Bounds;
-					context.Graphics.SetClip(context.Bounds);
+					GraphicsState state = context.Graphics.Save();
+                    ApplyColumnClip(context.Graphics, item.Control.ParentColumn, item.Bounds.Y, item.Bounds.Height);
+                    context.Graphics.SetClip(context.Bounds, CombineMode.Intersect);
 					item.Control.Draw(node, context);
-					context.Graphics.ResetClip();
+					context.Graphics.Restore(state);
 				}
 			}
 		}
@@ -229,6 +290,9 @@ namespace Aga.Controls.Tree
 		{
 			Rectangle r1 = DisplayRectangle;
 			Rectangle r2 = ClientRectangle;
+            if (FrozenWidth > 0 && r2.Bottom > r1.Bottom)
+                using (Brush brush = new SolidBrush(BackColor))
+                    gr.FillRectangle(brush, new Rectangle(0, r1.Bottom, FrozenWidth, r2.Bottom - r1.Bottom));
 			gr.FillRectangle(SystemBrushes.Control,
 				new Rectangle(r1.Right, r1.Bottom, r2.Width - r1.Width, r2.Height - r1.Height));
 		}
@@ -249,7 +313,7 @@ namespace Aga.Controls.Tree
 		private void DrawLines(Graphics gr, TreeNodeAdv node, Rectangle rowRect)
 		{
 			if (UseColumns && Columns.Count > 0)
-				gr.SetClip(new Rectangle(0, rowRect.Y, Columns[0].Width, rowRect.Bottom));
+				gr.SetClip(new Rectangle(0, rowRect.Y, Columns[0].Width, rowRect.Height), CombineMode.Intersect);
 
 			TreeNodeAdv curNode = node;
 			while (curNode != _root && curNode != null)

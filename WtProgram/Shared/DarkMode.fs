@@ -1027,7 +1027,7 @@ module DarkMode =
                         g.DrawLine(border, 0, columnHeaderHeight - 1, cr.Width, columnHeaderHeight - 1)
                         // Column titles + per-column divider lines on the right
                         // edge of each column header.
-                        let mutable x = -tva.OffsetX
+                        let mutable contentX = 0
                         let headerPad = SettingsDpi.px 5
                         use textBrush = new SolidBrush(darkText)
                         use dividerPen = new Pen(Color.FromArgb(80, 80, 80))
@@ -1037,6 +1037,13 @@ module DarkMode =
                         format.FormatFlags <- StringFormatFlags.NoWrap
                         for col in tva.Columns do
                             if col.IsVisible then
+                                let frozen = tva.FrozenWidth > 0 && col.Index < tva.FrozenColumnCount
+                                let x = contentX - (if frozen then 0 else tva.OffsetX)
+                                let state = g.Save()
+                                if tva.FrozenWidth > 0 then
+                                    let left = if frozen then 0 else tva.FrozenWidth
+                                    let right = if frozen then min tva.FrozenWidth dr.Width else dr.Width
+                                    g.SetClip(Rectangle(left, 0, max 0 (right - left), columnHeaderHeight), Drawing2D.CombineMode.Intersect)
                                 let r = RectangleF(float32 (x + headerPad), 0.0f, float32 (col.Width - headerPad * 2), float32 (columnHeaderHeight - 1))
                                 format.Alignment <-
                                     match col.TextAlign with
@@ -1048,7 +1055,8 @@ module DarkMode =
                                 // Right divider — drawn in a slightly lighter
                                 // tone so it's visible against darkPanel.
                                 g.DrawLine(dividerPen, x + col.Width - 1, 2, x + col.Width - 1, columnHeaderHeight - 3)
-                                x <- x + col.Width
+                                g.Restore(state)
+                                contentX <- contentX + col.Width
                 with _ -> ()
 
     // Long-lived brush for the inactive-selection background so we don't

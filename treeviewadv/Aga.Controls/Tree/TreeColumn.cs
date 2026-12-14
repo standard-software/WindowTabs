@@ -243,11 +243,16 @@ namespace Aga.Controls.Tree
 
 		internal void Draw(Graphics gr, Rectangle bounds, Font font, bool pressed, bool hot)
 		{
-			DrawBackground(gr, bounds, pressed, hot);
-			DrawContent(gr, bounds, font);
+            Draw(gr, bounds, font, pressed, hot, false);
 		}
 
-        private void DrawContent(Graphics gr, Rectangle bounds, Font font)
+        internal void Draw(Graphics gr, Rectangle bounds, Font font, bool pressed, bool hot, bool clipText)
+        {
+            DrawBackground(gr, bounds, pressed, hot);
+            DrawContent(gr, bounds, font, clipText);
+        }
+
+        private void DrawContent(Graphics gr, Rectangle bounds, Font font, bool clipText = false)
         {
             Rectangle innerBounds = new Rectangle(bounds.X + HeaderLeftMargin, bounds.Y,
                                    bounds.Width - HeaderLeftMargin - HeaderRightMargin,
@@ -273,10 +278,11 @@ namespace Aga.Controls.Tree
                 DrawSortMark(gr, bounds, x);
 			}
 
+			TextFormatFlags clipping = clipText ? TextFormatFlags.PreserveGraphicsClipping : 0;
 			if (textSize.Width < maxTextSize.Width)
-				TextRenderer.DrawText(gr, Header, font, innerBounds, SystemColors.ControlText, _baseHeaderFlags | TextFormatFlags.Left);
+				TextRenderer.DrawText(gr, Header, font, innerBounds, SystemColors.ControlText, _baseHeaderFlags | TextFormatFlags.Left | clipping);
             else
-				TextRenderer.DrawText(gr, Header, font, innerBounds, SystemColors.ControlText, _headerFlags);
+				TextRenderer.DrawText(gr, Header, font, innerBounds, SystemColors.ControlText, _headerFlags | clipping);
         }
 
 		private void DrawSortMark(Graphics gr, Rectangle bounds, int x)

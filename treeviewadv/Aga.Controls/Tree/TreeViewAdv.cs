@@ -314,7 +314,7 @@ namespace Aga.Controls.Tree
 
 		public NodeControlInfo GetNodeControlInfoAt(Point point)
 		{
-			if (point.X < 0 || point.Y < 0)
+			if (point.X < 0 || point.Y < 0 || (FrozenColumnCount > 0 && !DisplayRectangle.Contains(point)))
 				return NodeControlInfo.Empty;
 
 			int row = _rowLayout.GetRowAt(point);
@@ -326,9 +326,11 @@ namespace Aga.Controls.Tree
 
 		private NodeControlInfo GetNodeControlInfoAt(TreeNodeAdv node, Point point)
 		{
+            if (FrozenColumnCount > 0 && !DisplayRectangle.Contains(point))
+                return NodeControlInfo.Empty;
 			Rectangle rect = _rowLayout.GetRowBounds(FirstVisibleRow);
 			point.Y += (rect.Y - ColumnHeaderHeight);
-			point.X += OffsetX;
+			point.X = ViewToContentX(point.X);
 			foreach (NodeControlInfo info in GetNodeControls(node))
 				if (info.Bounds.Contains(point))
 					return info;
@@ -475,17 +477,19 @@ namespace Aga.Controls.Tree
 			UpdateHScrollBar();
 			UpdateVScrollBar();
 			UpdateHScrollBar();
-			_hScrollBar.Width = DisplayRectangle.Width;
+			_hScrollBar.Left = Math.Min(FrozenWidth, DisplayRectangle.Width);
+			_hScrollBar.Width = Math.Max(0, DisplayRectangle.Width - FrozenWidth);
 			_vScrollBar.Height = DisplayRectangle.Height;
 		}
 
 		private void UpdateHScrollBar()
 		{
-			_hScrollBar.Maximum = ContentWidth;
-			_hScrollBar.LargeChange = Math.Max(DisplayRectangle.Width, 0);
+			_hScrollBar.Maximum = Math.Max(0, ContentWidth - FrozenWidth);
+			_hScrollBar.LargeChange = Math.Max(DisplayRectangle.Width - FrozenWidth, 0);
 			_hScrollBar.SmallChange = 5;
 			_hScrollBar.Visible = _hScrollBar.LargeChange < _hScrollBar.Maximum;
-			_hScrollBar.Value = Math.Min(_hScrollBar.Value, _hScrollBar.Maximum - _hScrollBar.LargeChange + 1);
+			_hScrollBar.Value = _hScrollBar.Visible
+                ? Math.Max(0, Math.Min(_hScrollBar.Value, _hScrollBar.Maximum - _hScrollBar.LargeChange + 1)) : 0;
 		}
 
 		private void UpdateVScrollBar()
@@ -955,6 +959,15 @@ namespace Aga.Controls.Tree
 				FullUpdate();
 				OnColumnWidthChanged(column);
 			}
+            else if (FrozenColumnCount > 0)
+            {
+                // Resizing suppresses FullUpdate; keep the live scroll range and pane aligned.
+                _contentWidth = 0;
+                foreach (TreeColumn col in Columns)
+                    if (col.IsVisible)
+                        _contentWidth += col.Width;
+                SafeUpdateScrollBars();
+            }
 		}
 
 		public TreeNodeAdv FindNode(TreePath path)

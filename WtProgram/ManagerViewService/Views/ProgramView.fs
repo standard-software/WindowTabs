@@ -270,6 +270,7 @@ type ProgramView() as this=
         let model = TreeModel()
         let nameColumn = TreeColumn(Localization.getString("ProcessName"), 200)
         tree.UseColumns <- true
+        tree.FrozenColumnCount <- 4
         tree.Columns.Add(nameColumn)
         tree.RowHeight <- 24
         let addCheckBoxColumn displayName propName colWidth visibilityCheck =

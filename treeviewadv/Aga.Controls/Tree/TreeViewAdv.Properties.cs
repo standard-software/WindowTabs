@@ -176,6 +176,65 @@ namespace Aga.Controls.Tree
 			}
 		}
 
+
+        private int _frozenColumnCount;
+        // Column reordering, asynchronous expansion icons and drag/drop marks are not supported.
+        [DefaultValue(0)]
+        public int FrozenColumnCount
+        {
+            get { return _frozenColumnCount; }
+            set
+            {
+                if (value < 0)
+                    throw new ArgumentOutOfRangeException("value");
+                _frozenColumnCount = value;
+                FullUpdate();
+            }
+        }
+
+        // Effective frozen width: use full horizontal scrolling when the fixed pane cannot fit.
+        [Browsable(false)]
+        public int FrozenWidth
+        {
+            get
+            {
+                int width = 0;
+                if (UseColumns)
+                    for (int i = 0; i < Math.Min(FrozenColumnCount, Columns.Count); i++)
+                        if (Columns[i].IsVisible)
+                            width += Columns[i].Width;
+                return width < DisplayRectangle.Width ? width : 0;
+            }
+        }
+
+        private bool IsFrozen(TreeColumn column)
+        {
+            return FrozenWidth > 0 &&
+                (column == null || (column.Index >= 0 && column.Index < FrozenColumnCount));
+        }
+
+        private int ColumnOffset(TreeColumn column)
+        {
+            return IsFrozen(column) ? 0 : OffsetX;
+        }
+
+        private int ViewToContentX(int x)
+        {
+            return x < FrozenWidth ? x : x + OffsetX;
+        }
+
+        // The caller's graphics already carry the ordinary horizontal scroll transform.
+        private void ApplyColumnClip(Graphics graphics, TreeColumn column, int top, int height)
+        {
+            bool frozen = IsFrozen(column);
+            if (frozen)
+                graphics.TranslateTransform(OffsetX, 0);
+            int left = frozen ? 0 : FrozenWidth + OffsetX;
+            int right = frozen ? Math.Min(FrozenWidth, DisplayRectangle.Width) : DisplayRectangle.Width + OffsetX;
+            graphics.SetClip(new Rectangle(left, top, Math.Max(0, right - left), height),
+                System.Drawing.Drawing2D.CombineMode.Intersect);
+        }
+
 		private int _offsetX;
 		public int OffsetX
 		{

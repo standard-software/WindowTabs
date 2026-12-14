@@ -111,13 +111,13 @@ namespace Aga.Controls.Tree
 				{
 					Point p = info.Bounds.Location;
 					p.X += info.Control.LeftMargin;
-					p.X -= OffsetX;
+					p.X -= ColumnOffset(info.Control.ParentColumn);
 					p.Y -= (_rowLayout.GetRowBounds(FirstVisibleRow).Y - ColumnHeaderHeight);
 					int width = DisplayRectangle.Width - p.X;
 					if (UseColumns && info.Control.ParentColumn != null && Columns.Contains(info.Control.ParentColumn))
 					{
 						Rectangle rect = GetColumnBounds(info.Control.ParentColumn.Index);
-						width = rect.Right - OffsetX - p.X;
+						width = rect.Right - ColumnOffset(info.Control.ParentColumn) - p.X;
 					}
 					context.Bounds = new Rectangle(p.X, p.Y, width, info.Bounds.Height);
 					((EditableControl)info.Control).SetEditorBounds(context);
