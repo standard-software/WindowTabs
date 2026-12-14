@@ -73,7 +73,7 @@ If you have any feedback, I'd love to hear it on GitHub Issues.
 ## Download
 
 Supported: Windows 10 / Windows 11  
-Latest version: ss_2026.12.11_next11 · [Release notes version.md](version.md)
+Latest version: ss_2026.12.15 · [Release notes version.md](version.md)
 
 <a href="https://github.com/standard-software/WindowTabs/releases">![GitHub Downloads (all assets, all releases)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstandard-software%2FWindowTabs%2Fbadge-data%2Fdownloads.json)</a>
 
@@ -99,6 +99,7 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 - Reorder several selected tabs at once.
 - Detach or join several selected tabs at once.
 - Change the left/right or top/bottom alignment of selected tabs, or move them to another edge.
+- With several tabs selected, the add-tab button [+] launches the program of each selected tab.
 
 ### Snap windows into position
 
@@ -110,6 +111,8 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 - Snap to an edge while keeping the window size, or snap to a percentage of the display.
 - Move windows to any edge or corner.
 - Resize windows to a chosen size.
+- Snap a tab group to the left or right of the display with the left and right snap buttons, or with the Step snap left / Step snap right shortcut keys (Ctrl+Shift+Win+← / → by default).
+  - Press again to move to the next display; from the last display it wraps around to the other end.
 
 ### Move to a chosen tab group
 
@@ -149,7 +152,7 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 ![Right-click menu of the close-all-tabs button](README_Image/ShotCloseAllMenu.png)
 
 - Show a close-all-tabs button [x] after the last tab.
-- Left-click: close all tabs after a confirmation.
+- Left-click: close all tabs after a confirmation. With several tabs selected, only the selected tabs are checked in the confirmation dialog.
 - Right-click: close all tabs, the selected tabs, or the unselected tabs, for the whole group or for one edge, without a confirmation.
 
 ![Menu of the group menu button](README_Image/ShotGroupMenu.png)
@@ -157,11 +160,15 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 - Show a group menu button [≡] before the first tab.
 - Click: open a menu for the whole group, such as moving the tab group, joining it with another group, and its behavior settings.
 
-- [≡] and [x] are tool buttons, shown together on one edge of the group.
+- Settings button: open the settings.
+- Left and right snap buttons: snap the tab group to the left or right of the display. After a press, the mouse cursor follows the button (can be turned off in the settings).
+
+- These are tool buttons, shown together on one edge of the group.
 
 ### More tab commands
 
 - Every feature you would expect from a tab UI is there.
+- Drag a tab to the middle of a window to detach it from its tab group; drag it near an edge to join it to that edge.
 - Rename a tab by right-clicking it.
 - Add a tab by launching another instance of the app in the selected tab. You can also choose its position or tab group.
 - Close the tabs to the right or left of a tab, all tabs on an edge, or the whole group.
@@ -178,7 +185,7 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 ![Tray menu](README_Image/TaskTrayMenuImage.png)
 
 - Use the tray menu to change language, temporarily disable tabs, or check for updates. Language changes need no restart.
-- Updates are checked only when you click. Updating launches the MSI installer, or replaces the ZIP executable and restarts it.
+- While running, WindowTabs checks for a new version about once every 10 hours and notifies you when one is available (turn it off with [Automatically check for updates] on the [General] settings page). Updating launches the MSI installer, or replaces the ZIP executable and restarts it.
 - Supported languages
   - English, Japanese (including Kansai and Tohoku dialect files), Chinese (Simplified and Traditional), Korean, French, German, Italian, Spanish, Portuguese, Turkish, Polish, Vietnamese, Indonesian, Dutch, Swedish, Danish, Norwegian, Finnish, Czech, Slovak, Hungarian, Romanian, Greek, Bulgarian, Croatian, Serbian (Latin), Slovenian, Ukrainian, Estonian, Latvian, Lithuanian, and Thai.
 
@@ -205,7 +212,7 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 
 ![Buttons settings](README_Image/SettingsButtons.png)
 
-- Choose the edge for the tool buttons (the group menu button [≡] and the close-all-tabs button [x]) and which of them to show.
+- Choose the edge for the tool buttons (the group menu button [≡], the settings button, the left and right snap buttons, and the close-all-tabs button [x]) and which of them to show, from a checked list.
 - Choose what a click on the close-all-tabs button does, and how the close button on tabs and the pin button on pinned tabs are shown.
 
 ### Dark mode and color themes
