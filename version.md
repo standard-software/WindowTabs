@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.15_next2
+
+- Store apps (Sticky Notes, Calculator, ...) can be set up one by one
+  in the Programs tab, instead of all together as ApplicationFrameHost.exe (#42)
+
 ## version ss_2026.12.15_next1
 
 ## version ss_2026.12.15

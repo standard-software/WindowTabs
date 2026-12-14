@@ -2,6 +2,11 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.12.15_next2
+
+- ストアアプリ（付箋、電卓など）を、プログラムタブでアプリごとに設定できるように
+  - これまでは ApplicationFrameHost.exe として、まとめてしか設定できなかった (#42)
+
 ## version ss_2026.12.15_next1
 
 ## version ss_2026.12.15
