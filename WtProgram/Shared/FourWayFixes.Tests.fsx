@@ -57,7 +57,13 @@ equal "snap detection choices" ["SnapDetectionWindowTabs"; "SnapDetectionAll"] (
 let retiredSnapKeys = ["SnapTabMarginNone"; "SnapTabMarginWindowTabs"; "SnapTabMarginAll"; "SnapTabHeightMargin"; "SnapTabMarginTop"]
 let languageDir = System.IO.Path.Combine(__SOURCE_DIRECTORY__, "../Settings/Language")
 let files = System.IO.Directory.GetFiles(languageDir, "*.json") |> Array.filter(fun p -> System.IO.Path.GetFileName(p) <> "FileList.json")
-equal "language count" 16 files.Length
+let listedFiles =
+    JArray.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(languageDir, "FileList.json")))
+    |> Seq.map (fun entry -> string entry.["fileName"])
+    |> Seq.toArray
+equal "language list is not empty" true (listedFiles.Length > 0)
+equal "language count" listedFiles.Length files.Length
+equal "language files match list" (listedFiles |> Array.sort) (files |> Array.map System.IO.Path.GetFileName |> Array.sort)
 for file in files do
     let text = System.IO.File.ReadAllText file
     let json = JObject.Parse text
