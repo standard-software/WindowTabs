@@ -2684,6 +2684,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             Services.program.resumeTabMonitoringAfter(200)
 
     member this.moveTabGroupToPosition(hwnd: IntPtr, position: Option<string>) =
+        group.beginUserPlacement()
         // Move the entire tab group to the specified position
         // Always use the active window (topWindow) as the reference point
         let activeHwnd = group.topWindow
@@ -2714,6 +2715,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         position |> Option.iter this.applyGroupSnapRealign
 
     member this.moveTabGroupToScreen(hwnd: IntPtr, targetScreen: MonitorScreen, position: Option<string>) =
+        group.beginUserPlacement()
         let active = os.windowFromHwnd(group.topWindow)
         let source = this.getCurrentScreenForWindow(active.hwnd)
         if position.IsNone && active.isMaximized && not active.isMinimized && not (source.Equals(targetScreen)) then
@@ -2928,6 +2930,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 else None
 
     member private this.resizeTabGroup(targetScreen: MonitorScreen, width: int, height: int) =
+        group.beginUserPlacement()
         let activeHwnd = group.topWindow
         let window = os.windowFromHwnd(activeHwnd)
         let margin = group.capturePlacementMargin(activeHwnd)
@@ -2957,6 +2960,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 group.recordMarginApplied(activeHwnd, finalBounds.width, finalBounds.height)
 
     member private this.writeGroupSnap(window: Window, bounds: Rect) =
+        group.beginUserPlacement()
         let written =
             if group.hasWindowMargin(window.hwnd) then
                 let wanted = group.applyWindowMarginForWrite(window.hwnd, bounds)
@@ -2967,6 +2971,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         written
 
     member this.moveTabGroupToSnap(hwnd: IntPtr, snapDirection: string) =
+        group.beginUserPlacement()
         // Move the entire tab group to snap position (resize and position)
         let activeHwnd = group.topWindow
         let window = os.windowFromHwnd(activeHwnd)
@@ -3020,6 +3025,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         this.applyGroupSnapRealign(snapDirection)
 
     member this.moveTabGroupToScreenSnap(hwnd: IntPtr, targetScreen: MonitorScreen, snapDirection: string, ?useDestinationScale: bool) =
+        group.beginUserPlacement()
         // Move the entire tab group to snap position on target screen (resize and position)
         let activeHwnd = group.topWindow
         let window = os.windowFromHwnd(activeHwnd)
@@ -3103,6 +3109,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         this.applyGroupSnapRealign(snapDirection)
 
     member this.moveTabGroupToSnapWithPercent(hwnd: IntPtr, snapDirection: string, percent: int) =
+        group.beginUserPlacement()
         // Move the entire tab group to snap position with percentage
         let activeHwnd = group.topWindow
         let window = os.windowFromHwnd(activeHwnd)
@@ -3132,6 +3139,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         this.applyGroupSnapRealign(snapDirection)
 
     member this.moveTabGroupToScreenSnapWithPercent(hwnd: IntPtr, targetScreen: MonitorScreen, snapDirection: string, percent: int) =
+        group.beginUserPlacement()
         // Move the entire tab group to snap position on target screen with percentage
         let activeHwnd = group.topWindow
         let window = os.windowFromHwnd(activeHwnd)

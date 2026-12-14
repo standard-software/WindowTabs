@@ -222,6 +222,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     // Each group remembers what it applied even when another group sampled first.
     let appliedMargins = Dictionary<IntPtr, WindowFrameMargin.Sticky>()
     let mutable placementSource = IntPtr.Zero
+    let joinClock = Stopwatch.StartNew()
+    let joinPlacements = Dictionary<IntPtr, JoinSelfMove.State>()
 #if DEBUG
     let mutable lastSnapGeometry : string option = None
 #endif
@@ -469,7 +471,11 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 #if DEBUG
             Bemo.Win32.GroupCallTrace.Beat()
 #endif
-            this.invokeAsync (fun () -> this.refreshStripState("maintenance")))
+            this.invokeAsync (fun () ->
+                if desktopShown then
+                    for hwnd in joinPlacements.Keys |> Seq.toArray do
+                        this.observeJoinPosition(hwnd) |> ignore
+                this.refreshStripState("maintenance")))
         stripMaintenanceTimer.Start()
         // Every window of every application raises this, child windows
         // included; only a top-level window can come between the strip and
@@ -800,8 +806,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             let liveBounds = topWindow.bounds
             let backgroundBounds =
                 if topWindow.isMaximized || liveBounds.width <= 0 || liveBounds.height <= 0 then None
-                elif this.hasWindowMargin(topWindow.hwnd) then Some(this.removeWindowMarginForRead(topWindow.hwnd, liveBounds))
-                else Some liveBounds
+                elif this.hasWindowMargin(topWindow.hwnd) then Some(this.joinBaseBounds(topWindow.hwnd, this.removeWindowMarginForRead(topWindow.hwnd, liveBounds)))
+                else Some(this.joinBaseBounds(topWindow.hwnd, liveBounds))
             let queuedAsync = System.Collections.Generic.HashSet<IntPtr>()
             zorderCell.value.tail.iter(fun hwnd ->
                 if this.adjustWindowPlacementCore(hwnd, backgroundBounds) then queuedAsync.Add(hwnd) |> ignore)
@@ -822,6 +828,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                     if this.hasWindowMargin(topHwnd) && not topMaximized then
                         this.removeWindowMarginForRead(topHwnd, topBounds)
                     else topBounds
+                let groupBounds = this.joinBaseBounds(topHwnd, groupBounds)
 
                 // Move all background windows again with the correct size
                 zorderCell.value.tail.iter(fun hwnd ->
@@ -835,7 +842,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                     // the group as being on no screen - a tab and its window
                     // gone together. Its move is already queued with the right
                     // size: leave it alone.
-                    if BackgroundPlacementPolicy.needsSecondPass
+                    if this.allowJoinFollower(hwnd, groupBounds, topWindow.placement.showCmd) && BackgroundPlacementPolicy.needsSecondPass
                         (queuedAsync.Contains hwnd) (minimizedAtEntry.contains((=) hwnd)) window.isMinimized then
                         // Apply detected frame margin for this background window
                         let targetBounds =
@@ -2242,6 +2249,95 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 
     member private this.isTop(hwnd) = zorderCell.value.where(isMinimized >> not).tryHead = Some(hwnd)
 
+    member private this.joinBounds(bounds: Rect) : JoinSelfMove.Bounds =
+        { x = bounds.x; y = bounds.y; width = bounds.width; height = bounds.height }
+
+    // Protect only base adoption. Never swallow a location event or a group move.
+    member private this.observeJoinPosition(hwnd: IntPtr) =
+        match joinPlacements.TryGetValue hwnd with
+        | false, _ -> false
+        | true, state ->
+            let window = this.os.windowFromHwnd(hwnd)
+            let normal = not window.isMinimized && not window.isMaximized
+            let next, action =
+                JoinSelfMove.observe joinClock.ElapsedMilliseconds window.isInMoveSize normal
+                    window.placement.showCmd (Win32Helper.WindowArrangedState(hwnd))
+                    (followerPlacements.HasPending(hwnd) || pendingBackgroundMoves.ContainsKey(hwnd))
+                    (this.os.isOnScreen(Rect(Pt(state.target.x, state.target.y), Sz(state.target.width, state.target.height))))
+                    (this.joinBounds(window.bounds)) state
+            if not window.isWindow || action = JoinSelfMove.Release then
+                joinPlacements.Remove(hwnd) |> ignore
+                false
+            else
+                joinPlacements.[hwnd] <- next
+#if DEBUG
+                let trace reason =
+                    WindowFrameMargin.trace (sprintf "%s hwnd=%X bounds=%A target=%A ms=%d"
+                        reason (int64 hwnd) window.bounds state.target (joinClock.ElapsedMilliseconds - state.started))
+                match action with
+                | JoinSelfMove.Reapply n ->
+                    if state.retries = 0 then trace "self-move"
+                    trace (sprintf "reapply %d" n)
+                | JoinSelfMove.GiveUp -> trace "give-up"
+                | _ -> ()
+#endif
+                match action with
+                | JoinSelfMove.Reapply _ when not window.isMinimized && not window.isMaximized ->
+                    pendingBackgroundMoves.Remove(hwnd) |> ignore
+                    // Preserve accepted size, including minimum-size and grid constraints.
+                    sharedPlacementWrites.Remove(hwnd) |> ignore
+                    followerPlacements.Synchronous(hwnd, fun () -> window.setPositionOnly state.target.x state.target.y)
+                    this.recordJoinArrangement(hwnd)
+                    this.recordInternalSnapGeometry(hwnd)
+                | _ -> ()
+                action <> JoinSelfMove.Accept
+
+    member private this.joinBaseBounds(hwnd, bounds: Rect) =
+        let blocked = this.observeJoinPosition(hwnd)
+        match placement.value with
+        | Some(approved, _) when blocked ->
+            let result = JoinSelfMove.baseBounds true (this.joinBounds approved) (this.joinBounds bounds)
+            Rect(Pt(result.x, result.y), Sz(result.width, result.height))
+        | _ -> bounds
+
+    member private this.allowJoinFollower(hwnd, bounds: Rect, showCmd: int) =
+        match joinPlacements.TryGetValue hwnd with
+        | false, _ -> true
+        | true, state ->
+            let target =
+                if showCmd = ShowWindowCommands.SW_SHOWMAXIMIZED then bounds
+                else this.applyWindowMarginForWrite(hwnd, bounds)
+            // Both follower passes share the approved group key, even when the
+            // maximized native frame differs from its work-area rectangle.
+            let groupBounds, groupShow =
+                match placement.value with
+                | Some(approved, wp) -> approved, wp.showCmd
+                | None -> bounds, showCmd
+            let groupKey = this.joinBounds groupBounds, int groupShow
+            // Observe a rejected unchanged target before ordinary follower code
+            // can turn a notification into an uncounted placement attempt.
+            let blocked = state.group = groupKey && this.observeJoinPosition(hwnd)
+            let apply =
+                match joinPlacements.TryGetValue hwnd with
+                | false, _ -> true
+                | true, current ->
+                    let next, apply = JoinSelfMove.follow (this.joinBounds target) groupKey current
+                    if not blocked then joinPlacements.[hwnd] <- next
+                    not blocked && apply
+            // A current async lane gets its existing one-shot synchronous fallback.
+            apply || synchronousFollowers.Contains(hwnd)
+
+    member private this.recordJoinArrangement(hwnd) =
+        match joinPlacements.TryGetValue hwnd with
+        | true, state ->
+            joinPlacements.[hwnd] <- JoinSelfMove.placed (Win32Helper.WindowArrangedState(hwnd)) state
+        | _ -> ()
+
+    member private this.recordJoinTarget(hwnd, bounds: Rect) =
+        match joinPlacements.TryGetValue hwnd with
+        | true, state -> joinPlacements.[hwnd] <- JoinSelfMove.marginTarget (this.joinBounds bounds) state
+        | _ -> ()
+
     member private this.saveTopWindowPlacement() = PerfTrace.time "group.saveTopPlacement" <| fun () ->
         let window = this.os.windowFromHwnd(zorderCell.value.head)
         sharedPlacementWrites.Remove(window.hwnd) |> ignore
@@ -2270,6 +2366,14 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 if this.hasWindowMargin(window.hwnd) && not window.isMaximized then
                     this.removeWindowMarginForRead(window.hwnd, bounds)
                 else bounds
+            let observedBounds = adjustedBounds
+            let adjustedBounds = this.joinBaseBounds(window.hwnd, observedBounds)
+            let wp = window.placement
+            let wp =
+                match placement.value with
+                | Some(_, previous) when adjustedBounds.location <> observedBounds.location ->
+                    { wp with rcNormalPosition = Rect(previous.rcNormalPosition.location, wp.rcNormalPosition.size) }
+                | _ -> wp
             maximizedFrameBounds <- if window.isMaximized then Some liveBounds else None
             placementSource <- window.hwnd
 #if DEBUG
@@ -2277,7 +2381,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 sprintf "base reason=top group=%X source=%X bounds=%A margin=%A"
                     (int64 this.hwnd) (int64 placementSource) adjustedBounds (frameMargins.Get(window.hwnd, 96)))
 #endif
-            placement.set(Some(adjustedBounds, window.placement))
+            placement.set(Some(adjustedBounds, wp))
             this.publishMarginBase()
            
     member private this.waitForDpiChange(hwnd: IntPtr, initialDpi: uint32, maxWaitMs: int) = PerfTrace.time "group.follower.waitDpi" <| fun () ->
@@ -2295,6 +2399,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     // Keep the target across queued LOCATIONCHANGEs, including repeated echoes.
     // A different observed rectangle or show state invalidates it on adoption.
     member private this.writeSharedFollowerBounds(hwnd: IntPtr, bounds: Rect, write: unit -> unit) =
+        this.recordJoinTarget(hwnd, bounds)
         let window = this.os.windowFromHwnd(hwnd)
         // Non-shared callers also pass here, even when no native write is needed.
         let shared = (VirtualDesktopGroups.Live.shared()).Contains hwnd
@@ -2306,7 +2411,9 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             | VirtualDesktopGroups.RememberWrite -> sharedPlacementWrites.[hwnd] <- (bounds, showCmd)
             | VirtualDesktopGroups.ForgetWrite -> sharedPlacementWrites.Remove(hwnd) |> ignore
             | VirtualDesktopGroups.KeepWrite -> ()
-            try write()
+            try
+                write()
+                this.recordJoinArrangement(hwnd)
             with _ ->
                 sharedPlacementWrites.Remove(hwnd) |> ignore
                 reraise()
@@ -2314,6 +2421,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     // Common method to apply window bounds with DPI-aware logic
     member private this.applyWindowBoundsWithDpiHandling(hwnd:IntPtr, bounds:Rect,
             ?preserveSharedWrite: bool, ?destinationDpi: uint32) = PerfTrace.time "group.follower.dpiBounds" <| fun () ->
+        this.recordJoinTarget(hwnd, bounds)
         snapRoomPendingWrites.Remove(hwnd) |> ignore
         if not (defaultArg preserveSharedWrite false) then sharedPlacementWrites.Remove(hwnd) |> ignore
         let window = this.os.windowFromHwnd(hwnd)
@@ -2359,6 +2467,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             PerfTrace.time "group.follower.move" <| fun () -> window.move(bounds)
 
         snapRoomBounds.[hwnd] <- window.bounds
+        this.recordJoinArrangement(hwnd)
 
     // The position-first DPI protocol is retained, but its wait is a timer,
     // not a sleep on the group thread. Tickets prevent an old correction from
@@ -2509,6 +2618,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         read, cached.IsSome
 
     member this.moveMaximizedToScreen(sourceArea: Rect, targetArea: Rect, targetDisplay: Rect) = this.invokeSync <| fun () ->
+        this.beginUserPlacement()
         let front = this.topWindow
         let window = this.os.windowFromHwnd(front)
         if window.isMaximized && not window.isMinimized then
@@ -2761,6 +2871,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             let wanted = this.applyWindowMarginForWrite(hwnd, bounds)
             pendingBackgroundMoves.Remove(hwnd) |> ignore
             this.traceMarginPlacement("replace-member", hwnd)
+            this.recordJoinTarget(hwnd, wanted)
             followerPlacements.Synchronous(hwnd, fun () -> this.applyWindowBoundsWithDpiHandling(hwnd, wanted))
 #if DEBUG
             WindowFrameMargin.trace (
@@ -2813,12 +2924,19 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         this.adjustWindowPlacementCore(hwnd, None) |> ignore
 
     member private this.adjustWindowPlacementCore(hwnd, backgroundBounds: Rect option) = PerfTrace.time "group.adjustOne" <| fun () ->
-        pendingBackgroundMoves.Remove(hwnd) |> ignore
-        sharedPlacementWrites.Remove(hwnd) |> ignore
-        snapRoomPendingWrites.Remove(hwnd) |> ignore
-        let mutable queuedAsync = false
+        let canPlace = not maximizedScreenMove && placement.value.IsSome
+        // Observe pending work before cleanup; a rejected duplicate leaves its
+        // approved DPI wait and final size correction alive.
+        let allowed = canPlace &&
+                      this.allowJoinFollower(hwnd, defaultArg backgroundBounds (fst placement.value.Value), (snd placement.value.Value).showCmd)
+        let keepPending = JoinSelfMove.keepPending canPlace allowed (pendingBackgroundMoves.ContainsKey(hwnd))
+        if not keepPending then
+            pendingBackgroundMoves.Remove(hwnd) |> ignore
+            sharedPlacementWrites.Remove(hwnd) |> ignore
+            snapRoomPendingWrites.Remove(hwnd) |> ignore
+        let mutable queuedAsync = keepPending
         let window = this.os.windowFromHwnd(hwnd)
-        if not maximizedScreenMove && placement.value.IsSome then
+        if allowed then
             let bounds,wp = placement.value.Value
             this.traceMarginPlacement("follower-adjust", hwnd)
 #if DEBUG
@@ -3189,8 +3307,11 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 
     /// Publish accepted tool-button placement before measuring the moved button.
     member this.refreshToolSnapPlacement() = this.withUpdate <| fun () ->
+        this.beginUserPlacement()
         this.saveTopWindowPlacement()
         this.queueChildPlacement()
+
+    member this.beginUserPlacement() = joinPlacements.Remove(this.topWindow) |> ignore
 
     member this.recordInternalSnapGeometry(hwnd) =
         snapRoomPendingWrites.Remove(hwnd) |> ignore
@@ -3225,7 +3346,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             | true, value -> Some(box value)
             | _ -> None
         snapRoomBounds.[hwnd] <- bounds
-        TabEdgeLayout.externalSnapGeometryChanged previous (box bounds)
+        not (this.observeJoinPosition(hwnd)) && TabEdgeLayout.externalSnapGeometryChanged previous (box bounds)
 
     member this.snapRoomChanged = snapRoomEvent.Publish
     member this.snapRoomStateChanged = snapRoomStateEvent.Publish
@@ -3253,6 +3374,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         released
 
     member this.onEnterMoveSize() =
+        this.beginUserPlacement()
         snapRoomEvent.Trigger(true)
         inMoveSizeSnapshot <- true
         inMoveSize.set(true)
@@ -3320,7 +3442,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     member private this.followSharedWindow(hwnd) =
         this.refreshWindowMargin(hwnd) |> ignore
         let window = this.os.windowFromHwnd(hwnd)
-        if not maximizedScreenMove && window.isWindow && not window.isMinimized && not window.isInMoveSize && this.isSameWindow(hwnd) then
+        if not maximizedScreenMove && window.isWindow && not window.isMinimized && not window.isInMoveSize &&
+           this.isSameWindow(hwnd) then
             let live = window.bounds
             if live.width > 0 && live.height > 0 && this.os.isOnScreen(live) then
                 let bounds =
@@ -3332,7 +3455,14 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 let adjusted =
                     if this.hasWindowMargin(hwnd) && not window.isMaximized then this.removeWindowMarginForRead(hwnd, bounds)
                     else bounds
+                let observedBounds = adjusted
+                let adjusted = this.joinBaseBounds(hwnd, observedBounds)
                 let wp = window.placement
+                let wp =
+                    match placement.value with
+                    | Some(_, previous) when adjusted.location <> observedBounds.location ->
+                        { wp with rcNormalPosition = Rect(previous.rcNormalPosition.location, wp.rcNormalPosition.size) }
+                    | _ -> wp
                 let expected =
                     match sharedPlacementWrites.TryGetValue hwnd with
                     | true, value -> Some value
@@ -3436,6 +3566,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 #endif
         this.checkTabActivationRetry()
         if evt = WinEvent.EVENT_SYSTEM_MOVESIZESTART then
+            joinPlacements.Remove(hwnd) |> ignore
             snapRoomPendingWrites.Remove(hwnd) |> ignore
         elif evt = WinEvent.EVENT_OBJECT_LOCATIONCHANGE then
             this.refreshInternalSnapGeometry(hwnd)
@@ -3447,6 +3578,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         // Explicit interaction and show-state transitions end an old move echo.
         if evt = WinEvent.EVENT_SYSTEM_MOVESIZESTART ||
            evt = WinEvent.EVENT_SYSTEM_MINIMIZESTART || evt = WinEvent.EVENT_SYSTEM_MINIMIZEEND then
+            joinPlacements.Remove(hwnd) |> ignore
             sharedPlacementWrites.Remove(hwnd) |> ignore
         if evt = WinEvent.EVENT_SYSTEM_MINIMIZEEND && this.windows.contains(hwnd) then
             stripGroupMinimized <- false
@@ -3832,6 +3964,12 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 synchronousFollowers.Add(hwnd) |> ignore
                 try this.adjustWindowPlacement(hwnd)
                 finally synchronousFollowers.Remove(hwnd) |> ignore
+                if not window.isMinimized && not window.isMaximized then
+                    let wanted = this.applyWindowMarginForWrite(hwnd, fst placement.value.Value)
+                    let bounds, wp = placement.value.Value
+                    joinPlacements.[hwnd] <- JoinSelfMove.start joinClock.ElapsedMilliseconds
+                                                (this.joinBounds wanted) (this.joinBounds bounds, int wp.showCmd)
+                                                (Win32Helper.WindowArrangedState(hwnd))
             // The group's active tab as it is before this window is counted
             // in: setWindows puts the newcomer into the z-order, at its head
             // when it is in front, and read after that the group would look
@@ -3982,6 +4120,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             this.adjustChildWindows()
 
     member this.removeWindow(hwnd, ?activate: bool) = this.withUpdate <| fun() ->
+        joinPlacements.Remove(hwnd) |> ignore
         addTabArrivals <- Map.remove hwnd addTabArrivals
         snapRoomBounds.Remove(hwnd) |> ignore
         snapRoomPendingWrites.Remove(hwnd) |> ignore
