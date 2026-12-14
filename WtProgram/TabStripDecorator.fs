@@ -3473,30 +3473,29 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 flags = List2()
             })
 
-        // Inner items for a "Position Move" submenu, flat (the old "Snap Other"
-        // submenu is expanded in place): Snap Left / Right / Top / Bottom, the
-        // percent-variant snap submenus, Snap Display (and Snap Desktop on
-        // multi-monitor when includeSnapDesktop), then the Move edge submenu,
-        // each block separated by a divider.
+        // Inner items for a "Position Move" submenu: Snap Left / Right / Top /
+        // Bottom / Maximize, divider, percent-variant snap submenus, then
+        // optionally a divider and Snap Desktop on multi-monitor when
+        // includeSnapDesktop, followed by a divider and the Move edge submenu.
         // Display submenus are appended separately by the caller when needed.
         let buildPositionMoveInnerItems preview (includeSnapDesktop: bool) (moveFn: string option -> unit) (snapFn: string -> unit) (snapPercentFn: string -> int -> unit) =
             let desktopSnap =
                 if includeSnapDesktop && Mon.all.length > 1 then
-                    [(CmiRegular({ text = Localization.getString("SnapMaximizeDesktop"); image = None; click = (fun() -> snapPercentFn "snapmaximizedesktop" 100); flags = List2() }) |> withPlacementPreview (preview None (Some "snapmaximizedesktop") (Some 100)))]
+                    [
+                        CmiSeparator
+                        (CmiRegular({ text = Localization.getString("SnapMaximizeDesktop"); image = None; click = (fun() -> snapPercentFn "snapmaximizedesktop" 100); flags = List2() }) |> withPlacementPreview (preview None (Some "snapmaximizedesktop") (Some 100)))]
                 else []
             [
                 (CmiRegular({ text = Localization.getString("SnapLeft");   image = None; click = (fun() -> snapFn("snapleft"));   flags = List2() }) |> withPlacementPreview (preview None (Some "snapleft") None))
                 (CmiRegular({ text = Localization.getString("SnapRight");  image = None; click = (fun() -> snapFn("snapright"));  flags = List2() }) |> withPlacementPreview (preview None (Some "snapright") None))
-                CmiSeparator
                 (CmiRegular({ text = Localization.getString("SnapTop");    image = None; click = (fun() -> snapFn("snaptop"));    flags = List2() }) |> withPlacementPreview (preview None (Some "snaptop") None))
                 (CmiRegular({ text = Localization.getString("SnapBottom"); image = None; click = (fun() -> snapFn("snapbottom")); flags = List2() }) |> withPlacementPreview (preview None (Some "snapbottom") None))
+                (CmiRegular({ text = Localization.getString("SnapMaximizeDisplay"); image = None; click = (fun() -> snapPercentFn "snapmaximizedisplay" 100); flags = List2() }) |> withPlacementPreview (preview None (Some "snapmaximizedisplay") (Some 100)))
                 CmiSeparator
                 buildSnapPercentSubMenu preview snapPercentFn 90
                 buildSnapPercentSubMenu preview snapPercentFn 70
                 buildSnapPercentSubMenu preview snapPercentFn 50
                 buildSnapPercentSubMenu preview snapPercentFn 30
-                CmiSeparator
-                (CmiRegular({ text = Localization.getString("SnapMaximizeDisplay"); image = None; click = (fun() -> snapPercentFn "snapmaximizedisplay" 100); flags = List2() }) |> withPlacementPreview (preview None (Some "snapmaximizedisplay") (Some 100)))
             ]
             @ desktopSnap
             @ [

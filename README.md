@@ -296,14 +296,13 @@ New tab : execute (exe name)
   Link to another tab group
 ---
 Position Move
-  Snap Left / Snap Right / Snap Top / Snap Bottom
+  Snap Left / Snap Right / Snap Top / Snap Bottom / Snap Maximize
   ---
   Snap 90% / 70% / 50% / 30% (each)
     Left / Right / Top / Bottom
     Top Left / Top Right / Bottom Left / Bottom Right
     Center / Center Horizontally / Center Vertically
   ---
-  Snap Display
   Snap Desktop (multi-monitor only)
   ---
   Move

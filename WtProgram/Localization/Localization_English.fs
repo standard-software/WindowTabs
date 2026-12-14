@@ -274,7 +274,7 @@ module Localization_English =
         ("SnapCenter", "Center")
         ("SnapCenterHorizontal", "Center Horizontally")
         ("SnapCenterVertical", "Center Vertically")
-        ("SnapMaximizeDisplay", "Snap Display")
+        ("SnapMaximizeDisplay", "Snap Maximize")
         ("SnapMaximizeDesktop", "Snap Desktop")
         ("MovePositionOther", "Position Other")
         ("PositionMoveMenu", "Position Move")
