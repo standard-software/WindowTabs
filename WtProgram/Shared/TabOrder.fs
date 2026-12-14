@@ -49,6 +49,12 @@ module TabOrder =
             let before, rest = List.splitAt (tabs |> List.takeWhile (fun t -> zoneOfTab t <= zone) |> List.length) tabs
             before @ [tab] @ rest
 
+    // Drag snapshots can outlive membership. Choose the carried block before
+    // filtering so a departed selection cannot fall back to a departed pivot.
+    let dropMembers isMember pivot dragGroup =
+        (if List.isEmpty dragGroup then [pivot] else dragGroup)
+        |> List.filter isMember
+
     // Resolve the clicked edge's end from display order at launch time.
     let edgeEndAnchor fallback edgeOf tabs =
         let edge = edgeOf fallback

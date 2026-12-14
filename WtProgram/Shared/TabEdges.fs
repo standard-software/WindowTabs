@@ -659,6 +659,12 @@ module TabEdges =
     let dropPositionAt lengths strip dragGroup pivot at =
         dropPositionWithAlignment None lengths strip dragGroup pivot at
 
+    // Persist the committed alignment even if the drag pivot has departed.
+    let alignmentAfterDrop pivot moving (tabs: Placed<'id> list) =
+        pivot :: moving
+        |> List.tryPick (fun id ->
+            tabs |> List.tryFind (fun p -> p.id = id) |> Option.map (fun p -> p.align))
+
     /// Put `moving` (in that order) into the strip of `edge` at `index` of
     /// that strip without them, with `align` if given: TabStrip.moveTabs
     /// (622-702), one strip of the group instead of the whole of it. The

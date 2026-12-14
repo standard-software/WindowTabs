@@ -2872,6 +2872,12 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 #endif
         Cell.endUpdate()
 
+    // Reconcile at a settled membership boundary, never during tab arrival.
+    member this.retainMemberTabs(isMember: Tab -> bool) =
+        let stale = visualOrderCell.value.list |> List.filter (isMember >> not)
+        if not stale.IsEmpty then
+            this.batch (fun () -> stale |> List.iter this.removeTab)
+
     member this.tabs : Set2<Tab> = Set2(visualOrderCell.value)
 
     member this.visualOrder
@@ -2887,8 +2893,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         | Some(tab, _) when this.hasOtherEdges -> (this.tsOn (this.edgeOf tab)).movedTab
         | _ -> this.ts.movedTab
 
-    /// The edge of the strip the dragged tab is being slid along.
-    member this.slideEdge = this.slide |> Option.map (fun (tab, _) -> this.edgeOf tab)
+    /// Keep the last edge when the dragged tab leaves before the drop.
+    member this.slideEdge = this.slide |> Option.map (fun (tab, _) -> this.edgeOfThreadSafe tab)
 
     /// Keep the transferred tabs in their source order before computing the
     /// destination drop. The pivot need not have been the first selected tab.
@@ -2931,7 +2937,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     /// edge.
     member this.dropOnEdge(edge: TabEdges.Edge) : (Tab list * TabAlign) option =
         match this.slide with
-        | Some(pivot, slideAt) when edge <> TabEdges.Edge.Top && this.edgeOf pivot = edge ->
+        | Some(pivot, slideAt) when edge <> TabEdges.Edge.Top && this.slideEdge = Some edge ->
             // A strip written across judges the drop by its rows, all one
             // length, along the rows' own coordinates (acrossOf).
             let lengths, at =
@@ -2955,13 +2961,13 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                        unpinnedLength = unpinnedLength } : TabEdges.StripLengths),
                     slideAt
             let dragGroup = dragGroupCell.value |> List.filter (fun t -> this.edgeOf t = edge)
-            let moving = if List.isEmpty dragGroup then [ pivot ] else dragGroup
+            let moving = TabOrder.dropMembers this.tabs.contains pivot dragGroup
             let before = this.placedTabs
             let index, targetAlign = TabEdges.dropPositionWithCentered (this.isEdgeCentered edge) lengths (TabEdges.stripTabsOf edge before) dragGroup pivot at
             let after = TabEdges.moveIntoStripWithCentered centeredEdgesCell.value edge moving index (Some targetAlign) before
             let align =
-                match after |> List.tryFind (fun p -> p.id = pivot) with
-                | Some(p) when p.align = TabEdges.AlignStart -> TopLeft
+                match TabEdges.alignmentAfterDrop pivot moving after with
+                | Some(TabEdges.AlignStart) -> TopLeft
                 | _ -> TopRight
             Cell.beginUpdate()
             for p in after do
@@ -2999,6 +3005,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // left neighbor decides instead. If the group has no neighbor at all
     // in its alignment, the existing pin state is preserved.
     member this.moveTabs(tabs: Tab list, targetIndex: int, ?newAlignment: TabAlign) =
+        // Reordering cannot add a tab that left while its drag was in flight.
+        let tabs = tabs |> List.filter this.tabs.contains
         if List.isEmpty tabs then ()
         elif tabs |> List.forall (fun t -> this.edgeOf t = this.edgeOf tabs.Head && this.isEdgeCentered (this.edgeOf t)) then
             let edge = this.edgeOf tabs.Head

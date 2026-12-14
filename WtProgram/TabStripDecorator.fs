@@ -5012,7 +5012,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             | Some(moved, newAlignment) ->
                 for (Tab h) in moved do
                     Services.program.setWindowAlignment(h, Some(newAlignment))
-                Some(true)
+                Some(not moved.IsEmpty)
             | None -> Some(false)
         | _ -> None
 
@@ -5852,6 +5852,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 this.resumeExternalSnapRoom()
                 group.repairStripZorder("drag-end")
                 this.ts.transparent <- true
+                let isMember (Tab hwnd) = group.windows.contains hwnd
+                this.ts.retainMemberTabs(isMember)
                 let didMove =
                     match this.dropOnSideStrip() with
                     | Some(moved) -> moved
@@ -5860,17 +5862,11 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                         | Some(tab, index, newAlignment) ->
                             // Multi-select drag-reorder: ts.dragGroup holds the
                             // contiguous range; splice-move the whole group.
-                            let grp = this.ts.dragGroup
-                            if grp.Length > 1 then
-                                this.ts.moveTabs(grp, index, newAlignment)
-                                for movedTab in grp do
-                                    let (Tab h) = movedTab
-                                    Services.program.setWindowAlignment(h, Some(newAlignment))
-                            else
-                                this.ts.moveTab(tab, index, newAlignment)
-                                let (Tab hwnd) = tab
+                            let moving = TabOrder.dropMembers isMember tab this.ts.dragGroup
+                            this.ts.moveTabs(moving, index, newAlignment)
+                            for (Tab hwnd) in moving do
                                 Services.program.setWindowAlignment(hwnd, Some(newAlignment))
-                            true
+                            not moving.IsEmpty
                         | None -> false
                 this.ts.dragGroup <- []
                 mouseDownTab := None
