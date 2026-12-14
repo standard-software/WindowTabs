@@ -2,6 +2,8 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.12.15_next1
+
 ## version ss_2026.12.15
 
 - ツールボタンに、設定ボタン、左スナップボタン、右スナップボタンを追加

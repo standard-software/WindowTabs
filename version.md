@@ -2,6 +2,8 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.15_next1
+
 ## version ss_2026.12.15
 
 - Tool buttons: settings button, snap left button and snap right button
