@@ -150,6 +150,7 @@ module AppPath =
     // happened to use.
     let normalize (path: string) =
         if String.IsNullOrEmpty(path) then ""
+        elif path.StartsWith("aumid:", StringComparison.Ordinal) then path
         else
             // Keep the original culture-sensitive searches. Exact input and
             // culture names distinguish results without changing those rules.
@@ -168,7 +169,8 @@ module AppPath =
 
     // True when the path carries a version that its next update will move.
     let isVersioned (path: string) =
-        if String.IsNullOrEmpty(path) then false else normalize path <> path.ToLowerInvariant()
+        if String.IsNullOrEmpty(path) || path.StartsWith("aumid:", StringComparison.Ordinal) then false
+        else normalize path <> path.ToLowerInvariant()
 
     // ----- collections of paths -----
     //

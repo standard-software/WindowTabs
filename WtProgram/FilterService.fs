@@ -17,7 +17,8 @@ type FilterService() as this =
            
     member this.isTabbingEnabledForAllProcessesByDefault 
         with get() = Services.settings.getValue("enableTabbingByDefault").cast<bool>()
-        and set(value) = 
+        and set(value) =
+            StoreAppIdentity.releaseHostTabs None
             let apps = windowExclusions |> Map.toList |> List.map (fun (_, (_, app)) -> app) |> List.distinct
             let before = apps |> List.map (fun app -> app, this.getIsTabbingEnabledForProcess(app))
             Services.settings.setValue("enableTabbingByDefault", box(value))
@@ -98,7 +99,9 @@ type FilterService() as this =
         let window = os.windowFromHwnd(hwnd)
         window.isWindow &&
         not (this.isTabbingExcludedForWindow(hwnd)) &&
-        this.getIsTabbingEnabledForProcess(window.pid.processPath)
+        (let app = window.appPath
+         this.getIsTabbingEnabledForProcess(app) ||
+         ((StoreAppPolicy.tryId app).IsSome && StoreAppIdentity.keepHostTab hwnd))
 
     member this.isTabbableWindow(window:Window) = 
         // The window's own tests first: they turn most windows away without
@@ -137,12 +140,15 @@ type FilterService() as this =
             hwnds.iter <| fun hwnd ->
                 let window = os.windowFromHwnd(hwnd)
                 if window.isWindow then
-                    let app = AppPath.normalize window.pid.processPath
+                    let app = AppPath.normalize window.appPath
+                    let appEnabled = this.getIsTabbingEnabledForProcess(app) || StoreAppIdentity.keepHostTab hwnd
+                    if not enabled then StoreAppIdentity.releaseHostTab hwnd
                     windowExclusions <- WindowTabPolicy.setEnabled hwnd window.pid.pid app
-                                            (this.getIsTabbingEnabledForProcess(app)) enabled windowExclusions
+                                            appEnabled enabled windowExclusions
             Services.program.refresh().ignore
 
         member x.setIsTabbingEnabledForProcess processPath enabled =
+            StoreAppIdentity.releaseHostTabs (Some processPath)
             let wasEnabled = this.getIsTabbingEnabledForProcess(processPath)
             // add/remove work on the application, so setting a Store app
             // replaces the entry left by its previous version instead of

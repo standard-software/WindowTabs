@@ -45,11 +45,17 @@ type private DpiIcon(icon: Icon) =
             image
 
 
-type ExeNode(procPath) =
-    inherit Node(Path.GetFileName(procPath))
+type ExeNode(procPath) as this =
+    inherit Node(StoreAppPolicy.tryId procPath |> Option.defaultWith (fun () -> Path.GetFileName(procPath)))
+    let presentation = StoreAppPolicy.tryId procPath |> Option.bind StoreAppIdentity.presentation
     let icon =
-        let procIcon = Win32Helper.GetFileIcon(procPath)
-        DpiIcon(Ico.fromHandle(procIcon).def(System.Drawing.SystemIcons.Application))
+        match presentation with
+        | Some(_, icon) -> DpiIcon(icon)
+        | None when StoreAppPolicy.tryId procPath |> Option.isSome -> DpiIcon(SystemIcons.Application)
+        | None ->
+            let procIcon = Win32Helper.GetFileIcon(procPath)
+            DpiIcon(Ico.fromHandle(procIcon).def(System.Drawing.SystemIcons.Application))
+    let tabsChanged = Event<bool>()
     let mutable _isRunning = true
     let mutable _enableTabs = Services.filter.getIsTabbingEnabledForProcess(procPath)
     let mutable _enableAutoGrouping = Services.program.getAutoGroupingEnabled(procPath)
@@ -64,16 +70,20 @@ type ExeNode(procPath) =
     let mutable _category8 = initialCategoryNumber = 8
     let mutable _category9 = initialCategoryNumber = 9
     let mutable _category10 = initialCategoryNumber = 10
+    do presentation |> Option.iter (fun (name, _) -> this.Text <- name)
     member this.Icon with get() = icon.image
     member this.processPath = procPath
+    member this.TabsChanged = tabsChanged.Publish
     member this.isRunning
         with get() = _isRunning
         and set(v) = _isRunning <- v
     member this.enableTabs
         with get() = _enableTabs
         and set(newValue) =
+            let changed = _enableTabs <> newValue
             _enableTabs <- newValue
             Services.filter.setIsTabbingEnabledForProcess procPath _enableTabs
+            if changed then tabsChanged.Trigger(_enableTabs)
             // When Tabs is disabled, also disable Auto Grouping
             if not _enableTabs then
                 _enableAutoGrouping <- false
@@ -152,16 +162,20 @@ type ExeNode(procPath) =
     interface INode with
         member x.showSettings = true
 
-type WindowNode(window:Window) =
+type WindowNode(window:Window, program: ExeNode, effectiveEnabled: bool) =
     inherit Node(window.text)
     let icon = DpiIcon(window.iconSmall)
+    let mutable enabled = effectiveEnabled
+    // Painting only reads this row snapshot and the parent row's current value.
+    do program.TabsChanged.Add(fun value -> enabled <- value)
     member this.Icon with get() = icon.image
-    member this.canEnableTabs = window.isWindow && Services.filter.getIsTabbingEnabledForProcess(window.pid.processPath)
+    member this.canEnableTabs = program.enableTabs || enabled
     member this.enableTabs
-        with get() = Services.filter.getIsTabbingEnabledForWindow(window.hwnd)
+        with get() = enabled
         and set(value) =
-            if this.canEnableTabs then
+            if this.canEnableTabs && window.isWindow then
                 Services.filter.setIsTabbingEnabledForWindows (List2([window.hwnd])) value
+                enabled <- Services.filter.getIsTabbingEnabledForWindow(window.hwnd)
     interface INode with
         member x.showSettings = false
 
@@ -386,14 +400,13 @@ type ProgramView() as this=
         let showAll = showAllSettings
         ThreadHelper.queueBackground <| fun() ->
             let os = OS()
-            let procs = Services.program.appWindows.fold (Map2()) <| fun procs hwnd ->
+            let procs = Services.program.appWindowRows.fold (Map2()) <| fun procs (hwnd, procPath, effectiveEnabled) ->
                 let window = os.windowFromHwnd(hwnd)
-                let procPath = window.pid.processPath
-                procs.add procPath (procs.tryFind(procPath).def(List2()).append(window))
+                procs.add procPath (procs.tryFind(procPath).def(List2()).append((window, effectiveEnabled)))
             let procNodes = procs.items.map <| fun (procPath, windows) ->
                 let procNode = ExeNode(procPath)
-                windows.iter <| fun window ->
-                    let windowNode = WindowNode(window)
+                windows.iter <| fun (window, effectiveEnabled) ->
+                    let windowNode = WindowNode(window, procNode, effectiveEnabled)
                     procNode.Nodes.Add(windowNode)
                 procNode
             // When showAllSettings is ON, also add configured programs that are not currently running

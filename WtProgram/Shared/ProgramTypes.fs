@@ -163,7 +163,7 @@ type IProgram =
     abstract member getWindowAlignmentEdge : IntPtr -> TabEdges.Edge option
     [<ServiceMethod(direct=true)>]
     abstract member setWindowAlignmentEdge : IntPtr * TabEdges.Edge -> unit
-    abstract member appWindows : List2<IntPtr>
+    abstract member appWindowRows : List2<IntPtr * string * bool>
     abstract member getAutoGroupingEnabled : string -> bool
     abstract member setAutoGroupingEnabled : string -> bool -> unit
     abstract member getCategoryEnabled : string * int -> bool

@@ -444,6 +444,9 @@ and
 
     member this.pid = Cell.cacheProp this <| fun() -> Pid(Win32Helper.GetWindowProcessId(hwnd))
 
+    // A settings/grouping identity; processPath remains an executable for launching.
+    member this.appPath = StoreAppIdentity.key hwnd this.pid.processPath
+
     member this.tid = Win32Helper.GetWindowThreadId(hwnd)
 
     member this.zorder = os.windowsInZorder.tryFindIndex(fun w -> w.hwnd = hwnd).def(9999)

@@ -269,6 +269,8 @@ type Program() as this =
     let delayTabExeNames = Set2(List2(["outlook.exe"]))
 
     let settingsManager = Settings(isStandAlone)
+    let mutable storeInheritanceAttempts = Set.empty<string>
+    let mutable restoreUpdateRequested = false
 
     // One-time migration: legacy dark-mode keys have been replaced by a
     // single "EnableDarkMode" key. Carry the old "EnableMenuDarkMode" value
@@ -576,6 +578,8 @@ type Program() as this =
     // (HSHELL_WINDOWACTIVATED / HSHELL_WINDOWCREATED etc.) in rapid bursts and each one would
     // otherwise trigger a full window-scan. Coalesce the bursts into a single update.
     let mutable pendingUpdateAppWindowsToken : IDisposable option = None
+    let mutable pendingUpdateAppWindowsDue : int64 option = None
+    let mutable deferredStoreRetryDue : int64 option = None
     let updateAppWindowsDebounceMs = 50
 
     // Periodic tab-group state save. Without this, a force-quit (Task Manager kill,
@@ -771,8 +775,8 @@ type Program() as this =
         this.syncHotKeys()
         Services.settings.setValue("runAtStartup", box (StartupRegistration.isEnabled startupExe))
         Services.settings.notifyValue "runAtStartup" this.updateRunAtStartup
-        Services.desktop.groupExited.Add <| fun _ -> invoker.asyncInvoke(fun() -> this.updateAppWindows())
-        Services.desktop.groupRemoved.Add <| fun _ -> invoker.asyncInvoke(fun() -> this.updateAppWindows())
+        Services.desktop.groupExited.Add <| fun _ -> invoker.asyncInvoke(fun() -> this.pruneHostTabs(); this.updateAppWindows())
+        Services.desktop.groupRemoved.Add <| fun _ -> invoker.asyncInvoke(fun() -> this.pruneHostTabs(); this.updateAppWindows())
         // Start the periodic state-save timer. First tick fires 10s after Start(),
         // by which time the desktop and groups are fully initialized.
         periodicSaveTimer.Tick.Add <| fun _ ->
@@ -897,6 +901,43 @@ type Program() as this =
                 if failed then raise StartupRegistration.ChangeFailed
             finally updatingStartup <- false
 
+    // Membership has been published before the queued removal notification runs.
+    member private this.pruneHostTabs() =
+        let members = this.desktop.groups.list |> List.collect (fun group -> group.windows.list) |> Set.ofList
+        StoreAppIdentity.retainHostTabs members
+
+    // Identification reads never save settings. One desktop scan makes one
+    // inheritance attempt for all newly discovered applications, even after failure.
+    member private this.scanStoreApps(windows: List2<Window>) =
+        StoreAppIdentity.prune()
+        let candidates =
+            windows.list |> List.choose (fun window ->
+                try
+                    if window.isWindow && window.isVisible &&
+                       window.className = "ApplicationFrameWindow" && this.isAppWindowStyle(window) then
+                        let host = window.pid.processPath
+                        if StoreAppPolicy.isHost host then
+                            let app = window.appPath
+                            if StoreAppPolicy.tryId app |> Option.isSome then Some(host, app) else None
+                        else None
+                    else None
+                with _ -> None)
+        let fresh = StoreAppPolicy.newInheritances storeInheritanceAttempts candidates
+        if not fresh.IsEmpty then
+            // Remember before reading/cloning too: failures there must not spin.
+            let previousAttempts = storeInheritanceAttempts
+            storeInheritanceAttempts <- fresh |> List.fold (fun seen (_, app) -> Set.add app seen) storeInheritanceAttempts
+            try
+                let json = settingsManager.settingsJsonReadOnly
+                let keys = StoreAppPolicy.marker :: StoreAppPolicy.settingKeys
+                let before = keys |> List.map (fun name -> name, (json.getStringArray name).def(List2()).list) |> Map.ofList
+                let _, after = StoreAppPolicy.inheritBatch previousAttempts fresh before
+                if after <> before then
+                    let writable = settingsManager.settingsJson
+                    for name in keys do writable.setStringArray(name, List2(after.[name]))
+                    settingsManager.settingsJson <- writable
+            with _ -> ()
+
     member this.isAppWindow(window:Window) =
         Services.filter.isAppWindow(window.hwnd)
 
@@ -1008,7 +1049,7 @@ type Program() as this =
         this.joinableGroups |> List.map (fun g ->
             let procPaths =
                 g.windows.list |> List.map (fun hwnd ->
-                    try os.windowFromHwnd(hwnd).pid.processPath with _ -> "")
+                    try os.windowFromHwnd(hwnd).appPath with _ -> "")
             { Regroup.GroupView.id = g
               Regroup.GroupView.procPaths = procPaths
               Regroup.GroupView.categories = procPaths |> List.map categoryOf
@@ -1022,7 +1063,7 @@ type Program() as this =
     // there is exactly one copy of it: "the same rule as a new window" is held
     // by the call, not by two pieces of code being kept in step by hand.
     member this.tryAutoGroup(window:Window) =
-        let procPath = window.pid.processPath
+        let procPath = window.appPath
         if (this :> IProgram).getAutoGroupingEnabled(procPath) then
             let categoryOf = this.categoryLookup()
             let views = this.groupViews(categoryOf)
@@ -1832,6 +1873,7 @@ type Program() as this =
             with _ -> ()
 
     member this.updateAppWindows() = PerfTrace.time "updateAppWindows" <| fun () ->
+        if isRestoringTabGroups.value then restoreUpdateRequested <- true else
         // A pass over every window on the desktop takes a few hundred
         // milliseconds when several hundred are open, and Office creates and
         // destroys windows of its own throughout a resize - each one asking
@@ -1853,7 +1895,7 @@ type Program() as this =
             if updateTraceCount <= 200 then
                 DragTrace.log (fun () -> sprintf "updateAppWindows #%d: isDragging=%b suspended=%b disabled=%b shutdown=%b restorePending=%b"
                                               updateTraceCount this.desktop.isDragging this.isTabMonitoringSuspended isDisabledCell.value inShutdown.value needsRestoreOnStartup.value)
-        if this.desktop.isDragging.not then
+        if this.desktop.isDragging.not && not isRestoringTabGroups.value then
             // If restoration is needed on startup, do it first before auto-grouping.
             // Not while disabled: the snapshot is kept for the moment the user
             // switches WindowTabs back on, and rebuilding the groups behind a
@@ -1864,6 +1906,9 @@ type Program() as this =
 
             if inShutdown.value.not && isDisabledCell.value.not then
                 let windows = PerfTrace.time "windowsInZorder" (fun () -> os.windowsInZorder)
+                this.scanStoreApps(windows)
+                // Only a pass that can process admissions consumes their deadline.
+                if this.isTabMonitoringSuspended.not then deferredStoreRetryDue <- None
                 PerfTrace.count (sprintf "windowsScanned.%d" (windows.count / 50 * 50))
                 this.forgetDeadParkedOrphans()
                 windows.iter <| fun window ->
@@ -1902,7 +1947,10 @@ type Program() as this =
                 windowFirstSeen.map(fun m -> m.add hwnd monotonic.ElapsedMilliseconds)
             let registerEvent evt =
                 window.setWinEventHook evt (fun() -> this.receive(WinEvent(hwnd, evt)))
-            let hooks = List2([WinEvent.EVENT_OBJECT_SHOW;WinEvent.EVENT_OBJECT_HIDE]).map(registerEvent)
+            let events =
+                [WinEvent.EVENT_OBJECT_SHOW; WinEvent.EVENT_OBJECT_HIDE] @
+                (if window.className = "ApplicationFrameWindow" then [WinEvent.EVENT_SYSTEM_MOVESIZESTART] else [])
+            let hooks = List2(events).map(registerEvent)
             let dispose = {
                 new IDisposable with
                     member this.Dispose() =
@@ -2080,7 +2128,7 @@ type Program() as this =
         // be grouped at all. Windows on another virtual desktop are therefore
         // left alone here exactly as they are left alone there.
         let isTarget (hwnd: IntPtr) (windowProcPath: string) =
-            windowProcPath = procPath &&
+            AppPath.sameApp windowProcPath procPath &&
             (try
                 let window = os.windowFromHwnd(hwnd)
                 this.isTabbableWindow(window) && this.isOnDesktopFromReader(hwnd)
@@ -2089,7 +2137,7 @@ type Program() as this =
         let views = ResizeArray<Regroup.WindowView>()
         let addView (hwnd: IntPtr) (group: int option) =
             if seen.Add(hwnd) then
-                let windowProcPath = try os.windowFromHwnd(hwnd).pid.processPath with _ -> ""
+                let windowProcPath = try os.windowFromHwnd(hwnd).appPath with _ -> ""
                 views.Add
                     { Regroup.WindowView.hwnd = hwnd
                       Regroup.WindowView.procPath = windowProcPath
@@ -2104,7 +2152,7 @@ type Program() as this =
         // instead of arriving after it has been settled.
         os.windowsInZorder.iter <| fun window ->
             if seen.Contains(window.hwnd).not &&
-               (try window.pid.processPath = procPath with _ -> false) then
+               (try AppPath.sameApp window.appPath procPath with _ -> false) then
                 addView window.hwnd None
 
         let moves = Regroup.plan (this.cast<IProgram>().tabLimit) (List.ofSeq views)
@@ -2218,7 +2266,7 @@ type Program() as this =
                     not excluded && untabbable &&
                     window.isWindow && window.isVisible && not window.isMinimized && not window.isCloaked &&
                     (let b = window.bounds in b.x <= -30000 || b.y <= -30000 || offEveryMonitor b) &&
-                    (try Services.filter.getIsTabbingEnabledForProcess window.pid.processPath with _ -> false)
+                    (try Services.filter.getIsTabbingEnabledForProcess window.appPath with _ -> false)
                 if stranded then
                     RestoreTrace.log (fun () -> sprintf "reseat hwnd=%X group=%X (live window left off screen at %A) title=%s"
                                                         (hwnd.ToInt64()) (try gi.hwnd.ToInt64() with _ -> 0L)
@@ -2316,17 +2364,73 @@ type Program() as this =
                     gi.removeWindow hwnd
 
     member this.findGroupForWindow(window:Window) =
-        let handlers = List2([
-            false, this.tryExplicitLaunch
-            false, this.tryDropped
-            false, this.tryRegroup
-            false, launcher.findGroup
-            true, this.tryClosedTabRestore
-            false, this.tryReturnToLastGroup
-            true, this.tryAutoGroup
-            ])
-        handlers.tryPick(fun (automatic, find) ->
-            find(window) |> Option.map (fun group -> group, automatic)).def((None, false))
+        // A moved deferred frame gets its own group, like an explicit fresh
+        // launch. Recheck after lookup in case COM delivered a move notification.
+        StoreAppPolicy.chooseAdmissionGroup
+            (fun () -> StoreAppIdentity.hasMovedAdmission window.hwnd)
+            (fun () ->
+                let handlers = List2([
+                    false, this.tryExplicitLaunch
+                    false, this.tryDropped
+                    false, this.tryRegroup
+                    false, launcher.findGroup
+                    true, this.tryClosedTabRestore
+                    false, this.tryReturnToLastGroup
+                    ])
+                // Resolve explicit destinations and restoration before considering a delay.
+                // In particular Some(None) from an explicit fresh launch is a decision.
+                match handlers.tryPick(fun (automatic, find) ->
+                    find(window) |> Option.map (fun group -> group, automatic)) with
+                | Some choice -> Some choice
+                | None ->
+                    if this.deferStoreAppAdmission(window) then None
+                    else Some(this.tryAutoGroup(window).map(fun group -> group, true).def((None, false))))
+
+    member private this.deferStoreAppAdmission(window: Window) =
+        let hwnd = window.hwnd
+        // key() validates lifetime before reading the admission state. Movement
+        // is considered even if this lookup has just resolved the application.
+        let app = window.appPath
+        let resolved = StoreAppPolicy.tryId app |> Option.isSome
+        let store = StoreAppPolicy.isHost app || resolved
+        let isFrame = store && (resolved || window.className = "ApplicationFrameWindow")
+        let grouped = store && this.isInGroup(hwnd)
+        // Hidden identity probes do not start this clock. Only reaching this
+        // entrance as an ungrouped frame records the first candidate time.
+        let admission = if isFrame then StoreAppIdentity.beginAdmissionState hwnd grouped else None
+        let age = admission |> Option.bind fst
+        let moveStarted = admission |> Option.exists snd
+        let moving = isFrame && not resolved && window.isInMoveSize
+        if moving then StoreAppIdentity.noteAdmissionMove hwnd |> ignore
+        let placementRequested =
+            store && (
+                isRestoringTabGroups.value || needsRestoreOnStartup.value ||
+                grouped ||
+                isDroppedAndAwaitingGrouping.value.contains(hwnd) ||
+                windowLastGroup.value.tryFind(hwnd).IsSome ||
+                pendingRegroups.value.tryFind(hwnd).IsSome ||
+                explicitWindows.value.tryFind(hwnd).IsSome ||
+                pendingNewTabInvokers.value.tryFind(hwnd).IsSome ||
+                pendingNewTabPlaces.value.tryFind(hwnd).IsSome ||
+                pendingStandalonePostActions.value.tryFind(hwnd).IsSome)
+        // Retain a FullState reservation even when no restore group was found.
+        // Each deferred pass retries that reservation before reaching this point;
+        // it does not consume another history entry or lose the saved position.
+        let reserved = store && pendingClosedTabRestores.value.tryFind(hwnd).IsSome
+        let delay, reason =
+            StoreAppPolicy.admissionDecision app isFrame age placementRequested (moveStarted || moving) reserved
+#if DEBUG
+        RestoreTrace.log (fun () ->
+            sprintf "store-admission hwnd=%X decision=%s reason=%s ageMs=%d resolved=%b reservation=%b"
+                (hwnd.ToInt64()) (if delay.IsSome then "defer" else "admit") reason
+                (defaultArg age -1L) resolved reserved)
+#endif
+        if store then StoreAppIdentity.setAdmissionDeferred hwnd delay.IsSome
+        match delay with
+        | None -> false
+        | Some milliseconds ->
+            this.scheduleUpdateAppWindows(delayMs = milliseconds)
+            true
 
     // A window the scan dropped alive (see windowLastGroup) that can be
     // tabbed again goes back to its own group while that group exists, not
@@ -2361,15 +2465,21 @@ type Program() as this =
         | _ -> None
 
     member this.addWindowToGroup(window:Window) =
+        match this.findGroupForWindow(window) with
+        | None -> ()
+        | Some choice -> this.addWindowToChosenGroup(window, choice)
+
+    member private this.addWindowToChosenGroup(window: Window, choice: IGroup option * bool) =
         let hwnd = window.hwnd
+        StoreAppIdentity.markHostTab hwnd
         // Snapshot exe path + title now; recordClosedTab needs them after the
         // window has been destroyed and can no longer be queried
         windowInfoCache.map(fun m ->
             m.add hwnd ((try window.pid.processPath with _ -> ""), (try window.text with _ -> "")))
-        // Read before the group is chosen: tryReturnToLastGroup wants it.
+        // Keep the return information until the chosen group has accepted it.
         let returning = windowLastGroup.value.tryFind(hwnd)
         let group,isNewGroup,automatic =
-            match this.findGroupForWindow(window) with
+            match choice with
             | Some(group), automatic -> (group, false, automatic)
             | None, _ -> (Services.desktop.createGroup(), true, false)
         // Back in a group, so the remembered place is used up either way. Where
@@ -2541,7 +2651,7 @@ type Program() as this =
         | _ -> group.addWindow(hwnd, withDelay)
         // For auto-grouping, position new tab next to same-exe tabs
         if newTabPlace.IsNone && invokerHwnd = IntPtr.Zero && returningState.IsNone && not isNewGroup && not isDropped && (ExplicitLaunch.active DateTime.Now (explicitWindows.value.tryFind(hwnd))).IsNone then
-            let procPath = window.pid.processPath
+            let procPath = window.appPath
             match group :> obj with
             | :? GroupInfo as gi ->
                 gi.invokeGroup <| fun() ->
@@ -2558,7 +2668,7 @@ type Program() as this =
                         if t <> newTab && wg.ts.edgeOf t = newEdge then
                             try
                                 let (Tab thwnd) = t
-                                let otherProcPath = os.windowFromHwnd(thwnd).pid.processPath
+                                let otherProcPath = os.windowFromHwnd(thwnd).appPath
                                 if otherProcPath = procPath then
                                     lastSameExeIdx <- i
                                     lastSameExeTab <- Some t
@@ -2648,17 +2758,41 @@ type Program() as this =
             invoker.asyncInvoke(fun () -> action hwnd)
         | None -> ()
 
-    member this.scheduleUpdateAppWindows() =
-        pendingUpdateAppWindowsToken |> Option.iter (fun t -> t.Dispose())
-        pendingUpdateAppWindowsToken <-
-            Some(ThreadHelper.cancelablePostBack updateAppWindowsDebounceMs (fun () ->
-                pendingUpdateAppWindowsToken <- None
-                this.updateAppWindows()))
+    member this.scheduleUpdateAppWindows(?delayMs: int) =
+        let now = monotonic.ElapsedMilliseconds
+        let deferred, due =
+            StoreAppPolicy.windowPassSchedule now (defaultArg delayMs updateAppWindowsDebounceMs)
+                delayMs.IsSome deferredStoreRetryDue pendingUpdateAppWindowsDue
+        deferredStoreRetryDue <- deferred
+        if pendingUpdateAppWindowsDue <> Some due || pendingUpdateAppWindowsToken.IsNone then
+            let previous = pendingUpdateAppWindowsToken
+            // Clear before disposal/creation: either can throw. Publish the new
+            // reservation only after creation succeeds, so later requests can retry.
+            pendingUpdateAppWindowsToken <- None
+            pendingUpdateAppWindowsDue <- None
+            previous |> Option.iter (fun t -> t.Dispose())
+            let token =
+                ThreadHelper.cancelablePostBack (StoreAppPolicy.windowPassTimerDelay now due) (fun () ->
+                    pendingUpdateAppWindowsToken <- None
+                    pendingUpdateAppWindowsDue <- None
+                    this.updateAppWindows()
+                    // A drag, restore or monitoring suspension must not consume
+                    // the only retry. Keep using this token, without a busy loop.
+                    if inShutdown.value || isDisabledCell.value then deferredStoreRetryDue <- None
+                    elif deferredStoreRetryDue.IsSome && pendingUpdateAppWindowsToken.IsNone then
+                        deferredStoreRetryDue <- None
+                        this.scheduleUpdateAppWindows(delayMs = int StoreAppPolicy.admissionPollMilliseconds))
+            pendingUpdateAppWindowsToken <- Some token
+            pendingUpdateAppWindowsDue <- Some due
 
     member this.receive message =
         let mutable skipFullUpdate = false
         match message with
-        | WinEvent(hwnd, evt) -> ()
+        | WinEvent(hwnd, evt) ->
+            if evt = WinEvent.EVENT_SYSTEM_MOVESIZESTART then
+                // Only record here. The shared earliest-deadline request below
+                // performs admission outside this event/identity-query stack.
+                StoreAppIdentity.noteAdmissionMove hwnd |> ignore
         | ShellEvent(hwnd, evt) ->
             match evt with
             | ShellEvent.HSHELL_WINDOWDESTROYED ->
@@ -2668,6 +2802,7 @@ type Program() as this =
                 else
                     hiddenAliveClosedTabs.map(Set.remove hwnd)
                     Services.filter.forgetWindowTabbing(hwnd)
+                    StoreAppIdentity.forget hwnd
                 isSubscribed.value.tryFind(hwnd).iter <| fun dispose -> dispose.Dispose()
                 // Direct removal + lightweight cleanup instead of expensive full window scan.
                 // EVENT_OBJECT_HIDE already handles tab removal via updateAppWindows(),
@@ -3392,7 +3527,7 @@ type Program() as this =
         let stillTabbed (info: ClosedTabInfo) =
             // A path that cannot be judged is kept: losing a record is worse
             // than keeping one a moment too long.
-            try Services.filter.getIsTabbingEnabledForProcess info.exePath with _ -> true
+            try StoreAppPolicy.isHost info.exePath || Services.filter.getIsTabbingEnabledForProcess info.exePath with _ -> true
         if closedTabCache.value |> List.exists (stillTabbed >> not) then
             let dropped = closedTabCache.value |> List.filter (stillTabbed >> not)
             RestoreTrace.log (fun () ->
@@ -3640,6 +3775,15 @@ type Program() as this =
     // Includes windows on other virtual desktops (cloaked windows) for full
     // restoration.
     member this.restoreTabGroupsFromSettings() =
+        // Dispose runs in a finally, including exceptions in the error handler.
+        // Coalesce all updates consumed by reentrant message dispatch into one pass.
+        use restoreExit =
+            { new IDisposable with
+                member _.Dispose() =
+                    isRestoringTabGroups.set(false)
+                    if restoreUpdateRequested then
+                        restoreUpdateRequested <- false
+                        this.scheduleUpdateAppWindows() }
 #if DEBUG
         let mutable reportRestore = fun () ->
             RestoreTrace.log (fun () -> "restore-summary groups=0 handle=0 title=0 held=0 dropped=0 stage=completed")
@@ -3663,7 +3807,9 @@ type Program() as this =
 
                 // Get all current windows including those on other virtual desktops (cloaked)
                 // We use isAppWindowStyle instead of isTabbableWindow to include cloaked windows
-                let currentWindows = os.windowsInZorder.where(fun w ->
+                let restoreWindows = os.windowsInZorder
+                this.scanStoreApps(restoreWindows)
+                let currentWindows = restoreWindows.where(fun w ->
                     w.pid.isCurrentProcess.not &&
                     w.isWindow &&
                     this.isAppWindowStyle(w) &&
@@ -3843,6 +3989,7 @@ type Program() as this =
                         g.tabPosition |> Option.iter (fun pos -> group.perGroupTabPositionValue <- pos)
                         matched |> List.iter (fun t ->
                             let hwnd = t.live.Value
+                            StoreAppIdentity.markHostTab hwnd
                             if this.isInGroup(hwnd) then
                                 VirtualDesktopTrace.log (fun () -> sprintf "second group: hwnd=%X reason=stable-shared-restore" (hwnd.ToInt64()))
                             claimedWindows.map(Set.add hwnd)
@@ -4022,13 +4169,11 @@ type Program() as this =
                             if not retained then
                                 lock completionGate (fun () -> rejected.[(gi,ti)] <- "seed-not-retained-duplicate-or-capacity")
 #endif
-                isRestoringTabGroups.set(false)
                 // Do NOT clear saved data here - keep it for watchdog restart scenarios
                 // Data will be overwritten on normal shutdown/restart
             | _ -> ()
         with
         | ex ->
-            isRestoringTabGroups.set(false)
             RestoreTrace.log (fun () -> sprintf "restore-error type=%s" (ex.GetType().Name))
 #if DEBUG
         completePlacement ignore
@@ -4104,6 +4249,9 @@ type Program() as this =
                 attempt "pending update cancel" (fun () ->
                     pendingUpdateAppWindowsToken |> Option.iter (fun token -> token.Dispose()))
                 pendingUpdateAppWindowsToken <- None
+                pendingUpdateAppWindowsDue <- None
+                deferredStoreRetryDue <- None
+                attempt "store identity cleanup" StoreAppIdentity.clear
                 attempt "WinEvent disable" (fun () -> WinEventHooks.setEnabled false)
                 attempt "foreground hook dispose" (fun () -> foregroundHotKeyHook |> Option.iter (fun hook -> hook.Dispose()))
                 attempt "cloak hook dispose" (fun () -> cloakHook |> Option.iter (fun hook -> hook.Dispose()))
@@ -4192,8 +4340,9 @@ type Program() as this =
         member x.setWindowAlignmentEdge(hwnd, edge) =
             windowAlignmentEdges.[hwnd] <- edge
 
-        member x.appWindows =
-            os.windowsInZorder.where(this.isAppWindow).map(fun w -> w.hwnd)
+        member x.appWindowRows =
+            os.windowsInZorder.where(this.isAppWindow).map(fun w ->
+                w.hwnd, w.appPath, Services.filter.getIsTabbingEnabledForWindow(w.hwnd))
 
         member x.getAutoGroupingEnabled procPath =
             AppPath.containsApp settingsManager.settings.autoGroupingPaths.items.list procPath
@@ -4325,6 +4474,9 @@ type Program() as this =
             if inSessionEnd.value.not then
                 this.saveTabGroupsToSettings()
         member x.setDisabled(value) =
+            // Repeated enable notifications must not replay disk restoration after
+            // the memory snapshot has already been consumed and cleared.
+            if value = isDisabledCell.value then () else
             // Save disabled state to settings
             try
                 let json = settingsManager.settingsJson
@@ -4334,6 +4486,7 @@ type Program() as this =
             | ex -> ()  // Ignore errors when saving settings
 
             if value then
+                StoreAppIdentity.releaseHostTabs None
                 // When disabling, save current tab group configuration first (with per-group tab position)
                 // As the save writes them (savedMembers): a window moved and
                 // followed comes back in the group of the desktop it went to
@@ -4423,6 +4576,7 @@ type Program() as this =
                         | :? GroupInfo as gi ->
                             // Reserve every member before any asynchronous insertion.
                             // Restore in place: cloaked members must not switch desktops.
+                            valid |> List.iter (fun (_, t) -> StoreAppIdentity.markHostTab t.hwnd)
                             gi.reserveWorkspaceWindows(valid |> List.map (fun (_, t) -> t.hwnd))
                             gi.invokeGroup <| fun () ->
                                 let wg = gi.group
@@ -4499,6 +4653,7 @@ type Program() as this =
             settings.autoGroupingPaths.items.iter(fun p -> paths.Add(p) |> ignore)
             // Collect from Category1Paths through Category10Paths
             let settingsJson = settingsManager.settingsJsonReadOnly
+            (settingsJson.getStringArray StoreAppPolicy.marker).def(List2()).iter(fun p -> paths.Add(p) |> ignore)
             for i in 1..10 do
                 let categoryKey = sprintf "Category%dPaths" i
                 let categoryPaths = settingsJson.getStringArray(categoryKey).def(List2())
@@ -4517,8 +4672,10 @@ type Program() as this =
                     includedPaths = Set2(List2(AppPath.removeApp s.includedPaths.items.list procPath))
                     excludedPaths = Set2(List2(AppPath.removeApp s.excludedPaths.items.list procPath))
                     autoGroupingPaths = Set2(List2(AppPath.removeApp s.autoGroupingPaths.items.list procPath)) }
-            // Remove from Category1-10Paths
+            // Remove from Category1-10Paths and the initialization marker.
             let settingsJson = settingsManager.settingsJson
+            let initialized = (settingsJson.getStringArray StoreAppPolicy.marker).def(List2()).list
+            settingsJson.setStringArray(StoreAppPolicy.marker, List2(AppPath.removeApp initialized procPath))
             for i in 1..10 do
                 let categoryKey = sprintf "Category%dPaths" i
                 let paths = settingsJson.getStringArray(categoryKey).def(List2())

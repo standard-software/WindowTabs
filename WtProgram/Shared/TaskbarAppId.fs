@@ -230,6 +230,18 @@ module TaskbarAppId =
                 (fun _ -> None)
         with _ -> None
 
+    let private applicationIds = Collections.Concurrent.ConcurrentDictionary<IntPtr, uint32 * int * string>()
+
+    /// Read-only access to the original identity while taskbar grouping owns it.
+    let tryReadApplicationId hwnd =
+        let current = readId hwnd |> Option.flatten
+        if not (isOurs current) then current
+        else
+            match applicationIds.TryGetValue hwnd with
+            | true, (pid, cookie, original) when processOf hwnd = pid && GetProp(hwnd, marker) = nativeint cookie ->
+                Some original
+            | _ -> None
+
     /// SetValue of PKEY_AppUserModel_ID; None writes VT_EMPTY (an empty string
     /// is refused).
     let private setId hwnd (id: string option) =
@@ -1434,6 +1446,10 @@ module TaskbarAppId =
         else
             for KeyValue(hwnd, (entry, _)) in fresh do
                 if entry.cookie |> Option.exists (fun c -> GetProp(hwnd, marker) = nativeint c) then RemoveProp(hwnd, marker) |> ignore
+        for pair in applicationIds do
+            let pid, cookie, _ = pair.Value
+            if processOf pair.Key <> pid || GetProp(pair.Key, marker) <> nativeint cookie then
+                applicationIds.TryRemove(pair.Key) |> ignore
         let mutable touched = Set.empty
         let write hwnd id (key: SlotKey) (entry: Written, original) =
             // Recheck live state immediately before replacing the ID, even on rotation.
@@ -1451,6 +1467,10 @@ module TaskbarAppId =
                 if held.ContainsKey hwnd then release' "app-pinned" hwnd
                 else giveBackTo "app-pinned" hwnd entry original (Some key.desktop)
             else
+                // Publish before the native write; readers validate the lifetime marker.
+                match entry.cookie, original with
+                | Some cookie, Some original -> applicationIds.[hwnd] <- (entry.pid, cookie, original)
+                | _ -> ()
                 let hr = setId hwnd (Some id)
                 lastWrite <- Environment.TickCount
                 // Read back from a fresh store: the value the shell sees.
