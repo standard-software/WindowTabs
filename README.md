@@ -196,6 +196,7 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 ![Programs](README_Image/SettingsPrograms.png)
 
 - Choose which programs get tabs. (When tabs are on for all programs by default, you choose which programs to exclude.)
+- Store apps (Sticky Notes, Calculator, and so on) can also be chosen one by one.
 - Remove settings that are no longer used.
 - Turn on auto grouping. Programs given the same category are joined together automatically.
 
