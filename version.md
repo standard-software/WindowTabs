@@ -29,6 +29,8 @@
 - "Group buttons" is now called "Group menu button"
 - Settings: tool buttons are chosen in one checked list
 - Fix: dragging a tab over LINE attached and detached it repeatedly
+- Fix: when an app recreated its window during a tab drag,
+  an invisible tab could stay in the tab strip
 
 ## version ss_2026.12.11
 
