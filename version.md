@@ -2,6 +2,12 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.15_next7
+
+- Update notice: shorter title and body (the toast is one line lower),
+  and a gear button that opens the "Automatically check for updates"
+  setting on the General page
+
 ## version ss_2026.12.15_next6
 
 - A window that moves itself back right after joining a group (WSL Chrome)
