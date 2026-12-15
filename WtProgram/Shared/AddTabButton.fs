@@ -76,11 +76,19 @@ module AddTabButton =
         | CloseAll of atStart: bool
 
 
+    // Cache the six-tooth directions; only size and position vary per draw.
+    let private settingsToothDirections =
+        [| for i in 0 .. 5 do
+            let angle = -90.0 + float i * 60.0
+            for offset, atRoot in [ -30.0, true; -23.0, true; -15.0, false; 15.0, false; 23.0, true ] do
+                let radians = (angle + offset) * System.Math.PI / 180.0
+                yield float32 (cos radians), float32 (sin radians), atRoot |]
+
     /// Shared transparent glyph for strip buttons and settings previews.
     let drawGlyph (g: System.Drawing.Graphics) (r: System.Drawing.Rectangle) (scale: float) (color: System.Drawing.Color) slot =
         let state = g.Save()
         try
-            // Glyphs occupy 55-60% of the button thickness, including strokes.
+            // Glyphs occupy 55-62% of the button thickness, including strokes.
             let thickness = float32 (min r.Width r.Height)
             use plus = new System.Drawing.Pen(color, max 1.0f (thickness * 0.065f))
             let cx = float32 r.X + float32 (r.Width - 1) / 2.0f
@@ -93,12 +101,27 @@ module AddTabButton =
                 for y in [cy - spacing; cy; cy + spacing] do
                     g.DrawLine(plus, cx - half, y, cx + half, y)
             elif slot = Settings then
-                // Eight teeth surround an open hub, readable at small sizes.
-                g.DrawEllipse(plus, cx - half * 0.6f, cy - half * 0.6f, half * 1.2f, half * 1.2f)
-                for i in 0 .. 7 do
-                    let angle = float i * System.Math.PI / 4.0
-                    let dx, dy = float32 (cos angle), float32 (sin angle)
-                    g.DrawLine(plus, cx + dx * half * 0.6f, cy + dy * half * 0.6f, cx + dx * half, cy + dy * half)
+                // Candidate C: six broad, rounded teeth and a large open hub.
+                let radius = thickness * 0.62f / 2.0f
+                let root = radius * 0.76f
+                let hole = thickness * 0.62f * 0.45f / 2.0f
+                let teeth = settingsToothDirections |> Array.map (fun (dx, dy, atRoot) ->
+                    let toothRadius = if atRoot then root else radius
+                    System.Drawing.PointF(cx + toothRadius * dx, cy + toothRadius * dy))
+                let mix (a: System.Drawing.PointF) (b: System.Drawing.PointF) t =
+                    System.Drawing.PointF(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t)
+                let count = teeth.Length
+                let incoming i = mix teeth.[i] teeth.[(i + count - 1) % count] 0.28f
+                let outgoing i = mix teeth.[i] teeth.[(i + 1) % count] 0.28f
+                use gear = new System.Drawing.Drawing2D.GraphicsPath(System.Drawing.Drawing2D.FillMode.Alternate)
+                for i in 0 .. count - 1 do
+                    let a, b, c = incoming i, teeth.[i], outgoing i
+                    gear.AddBezier(a, mix a b (2.0f / 3.0f), mix c b (2.0f / 3.0f), c)
+                    gear.AddLine(c, incoming ((i + 1) % count))
+                gear.CloseFigure()
+                gear.AddEllipse(cx - hole, cy - hole, hole * 2.0f, hole * 2.0f)
+                use fill = new System.Drawing.SolidBrush(color)
+                g.FillPath(fill, gear)
             elif slot = SnapLeft || slot = SnapRight then
                 // A bracket marks the screen edge, separate from the inward arrow.
                 let direction = if slot = SnapLeft then -1.0f else 1.0f
