@@ -5500,6 +5500,24 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                 | _ -> ())
 
     interface ITabStripMonitor with
+        member x.beforeToolButtonClick(slot) =
+            let target = group.tryTopWindow |> Option.defaultValue IntPtr.Zero
+#if DEBUG
+            let foregroundBefore = WinUserApi.GetForegroundWindow()
+#endif
+            // Front the current tab once, before dispatching any tool action.
+            // Hidden/minimized groups and failed activation still run the action.
+            try
+                let window = os.windowFromHwnd(target)
+                if target <> IntPtr.Zero && window.isWindow && window.isVisibleOnScreen && not window.isMinimized then
+                    group.tabActivate(Tab(target), false, userInitiated=true, mouseClick=true)
+            with _ -> ()
+#if DEBUG
+            MenuTrace.log (fun () -> sprintf "tool-button-activate kind=%A target=%X before=%X after=%X"
+                                        slot (target.ToInt64()) (foregroundBefore.ToInt64()) (WinUserApi.GetForegroundWindow().ToInt64()))
+#else
+            ignore slot
+#endif
         member x.toolButtonClick(edge, slot) =
             match slot with
             | AddTabButton.Settings -> Services.managerView.toggle()

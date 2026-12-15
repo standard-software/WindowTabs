@@ -308,6 +308,9 @@ type OS() as this=
         let className = Guid.NewGuid().ToString()
         let wndProcDelegate = 
             let wndProc hwnd msg wParam lParam =
+#if DEBUG
+                MenuTrace.ownerMessage hwnd msg wParam lParam
+#endif
                 let m = {hwnd=hwnd; msg=msg; wParam=wParam; lParam=lParam}
                 wndProc(m)
             WNDPROC(wndProc)

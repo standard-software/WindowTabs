@@ -29,6 +29,35 @@ type SnapPreview() =
     let rect (x, y, width, height) = Rect(Pt(x, y), Sz(width, height))
     let pending = Diagnostics.Stopwatch()
 
+#if DEBUG
+    member val TraceMenuOwner = IntPtr.Zero with get, set
+
+    member private this.TraceState(event: string) =
+        if this.TraceMenuOwner <> IntPtr.Zero then
+            MenuTrace.log (fun () ->
+                let bounds = this.Bounds
+                let mutable rect = RECT()
+                rect.Left <- bounds.Left
+                rect.Top <- bounds.Top
+                rect.Right <- bounds.Right
+                rect.Bottom <- bounds.Bottom
+                let monitor = WinUserApi.MonitorFromRect(&rect, MonitorFlags.MONITOR_DEFAULTTONEAREST)
+                let handle = if this.IsHandleCreated then this.Handle else IntPtr.Zero
+                sprintf "%s owner=%X window=%X monitor=%X x=%d y=%d width=%d height=%d visible=%b foreground=%X" event (this.TraceMenuOwner.ToInt64()) (handle.ToInt64()) (monitor.ToInt64()) bounds.X bounds.Y bounds.Width bounds.Height this.Visible (WinUserApi.GetForegroundWindow().ToInt64()))
+
+    override this.OnVisibleChanged(e) =
+        base.OnVisibleChanged(e)
+        this.TraceState("preview-visible")
+
+    override this.OnLocationChanged(e) =
+        base.OnLocationChanged(e)
+        this.TraceState("preview-move")
+
+    override this.OnSizeChanged(e) =
+        base.OnSizeChanged(e)
+        this.TraceState("preview-size")
+#endif
+
     member private this.ReleaseSurface() =
         let previous = surface
         surface <- None
@@ -145,6 +174,9 @@ type SnapPreview() =
                 if lowest = IntPtr.Zero then
                     this.HideImmediately()
                 elif WinUserApi.GetWindow(this.Handle, 3) <> lowest then // GW_HWNDPREV
+#if DEBUG
+                    this.TraceState("preview-reorder")
+#endif
                     WinUserApi.SetWindowPos(this.Handle, lowest, 0, 0, 0, 0,
                         SetWindowPosFlags.SWP_NOACTIVATE ||| SetWindowPosFlags.SWP_NOMOVE ||| SetWindowPosFlags.SWP_NOSIZE) |> ignore
         with _ -> this.HideImmediately()
@@ -236,6 +268,13 @@ type SnapPreview() =
             this.BackColor <- if dark then Color.FromArgb(85, 85, 85) else Color.FromArgb(243, 243, 243)
             if changedColor && this.IsHandleCreated then this.ApplyFrame()
             if bounds <> shownBounds then
+#if DEBUG
+                if this.TraceMenuOwner <> IntPtr.Zero then
+                    MenuTrace.log (fun () ->
+                        match bounds with
+                        | Some r -> sprintf "preview-target owner=%X x=%d y=%d width=%d height=%d" (this.TraceMenuOwner.ToInt64()) r.x r.y r.width r.height
+                        | None -> sprintf "preview-target-hide owner=%X" (this.TraceMenuOwner.ToInt64()))
+#endif
                 shownBounds <- bounds
                 let destination = bounds |> Option.bind (fun r ->
                     if r.width <= 0 || r.height <= 0 then None else

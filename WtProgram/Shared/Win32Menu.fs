@@ -72,6 +72,9 @@ module Win32Menu =
     // way. Sent rather than posted so the old menu is gone before the new one
     // appears; the timeout keeps a hung owner from holding the new menu up.
     let private closeMenuOwnedBy (owner: IntPtr) =
+#if DEBUG
+        MenuTrace.snapshot owner "closeMenuOwnedBy"
+#endif
         let mutable result = IntPtr.Zero
         WinUserApi.SendMessageTimeout(owner, WindowMessages.WM_CANCELMODE, IntPtr.Zero, IntPtr.Zero,
             SendMessageTimeoutFlags.SMTO_ABORTIFHUNG, 200, &result) |> ignore
@@ -98,6 +101,9 @@ module Win32Menu =
         let handlers = ref (Map2())
         let previews = ref (Map.empty<int, (unit -> Rect option) * (unit -> Rect option)>)
         use preview = new SnapPreview()
+#if DEBUG
+        preview.TraceMenuOwner <- hwnd
+#endif
         let mutable previewId = None
 
         let menus = ref (Set2())
@@ -188,6 +194,9 @@ module Win32Menu =
             r
         let centerX (r:RECT) = (r.Left + r.Right) / 2
         // Map our currently visible menus to their windows (class #32768)
+#if DEBUG
+        let mutable tracedWindows = Map.empty<IntPtr, IntPtr>
+#endif
         let visibleMenuWindows() =
             let rec collectMenuWindows (prev:IntPtr) acc =
                 let w = WinUserApi.FindWindowEx(IntPtr.Zero, prev, "#32768", IntPtr.Zero)
@@ -199,6 +208,17 @@ module Win32Menu =
                     if menus.Value.contains(hm) then Some(hm, w) else None
                 else None)
             |> Map.ofList
+#if DEBUG
+            |> fun current ->
+                let changes event (before: Map<IntPtr, IntPtr>) (after: Map<IntPtr, IntPtr>) =
+                    before |> Map.iter (fun menu window ->
+                        if Map.tryFind menu after <> Some window then
+                            MenuTrace.log (fun () -> sprintf "%s owner=%X menu=%X window=%X" event (hwnd.ToInt64()) (menu.ToInt64()) (window.ToInt64())))
+                changes "menu-window-hidden" tracedWindows current
+                changes "menu-window-visible" current tracedWindows
+                tracedWindows <- current
+                current
+#endif
         // If childMenu's parent submenu opened to the left of the grandparent
         // menu and childMenu (proposed at x, width wide) would open on the
         // right side of the parent, return the x that places it on the left.
@@ -252,19 +272,47 @@ module Win32Menu =
                         | _ -> ()
                         match leftCascadeX hm wp.x width with
                         | Some(newX) ->
+#if DEBUG
+                            MenuTrace.log (fun () -> sprintf "cascade-subclass owner=%X menu=%X window=%X x=%d y=%d newX=%d width=%d flags=%X" (hwnd.ToInt64()) (hm.ToInt64()) (hwndMenu.ToInt64()) wp.x wp.y newX width wp.flags)
+#endif
                             wp.x <- newX
                             Marshal.StructureToPtr(wp, lParam, false)
                         | None -> ()
                 with _ -> ()
+#if DEBUG
+            if msg = WindowMessages.WM_NCDESTROY then
+                MenuTrace.log (fun () -> sprintf "menu-window-destroy owner=%X window=%X" (hwnd.ToInt64()) (hwndMenu.ToInt64()))
+#endif
             if msg = WindowMessages.WM_NCDESTROY then removeSubclass hwndMenu
             if orig = IntPtr.Zero then 0
             else WinUserApi.CallWindowProc(orig, hwndMenu, msg, wParam, lParam))
         let cbtProc = HOOKPROC(fun nCode wParam lParam ->
+#if DEBUG
+            // HCBT_ACTIVATE and HCBT_SETFOCUS carry the affected HWND.
+            if nCode = 5 || nCode = 9 then
+                MenuTrace.log (fun () -> sprintf "cbt-focus owner=%X code=%d window=%X foreground=%X" (hwnd.ToInt64()) nCode (wParam.ToInt64()) (WinUserApi.GetForegroundWindow().ToInt64()))
+                if wParam = hwnd then
+                    // Capture synchronously on the callback thread, without symbols,
+                    // paths, signatures, arguments, or exception text. Native frames
+                    // and callers on other threads are not available here.
+                    MenuTrace.log (fun () ->
+                        let frames = Diagnostics.StackTrace(false).GetFrames()
+                        let names =
+                            if isNull frames then [||] else
+                            frames |> Array.truncate 64 |> Array.choose (fun frame ->
+                                let methodInfo = frame.GetMethod()
+                                if isNull methodInfo then None else Some methodInfo.Name)
+                        sprintf "cbt-owner-stack owner=%X code=%d methods=%s"
+                            (hwnd.ToInt64()) nCode (String.Join(" > ", names)))
+#endif
             if nCode = WindowHookCbtEvents.HCBT_CREATEWND then
                 try
                     if Win32Helper.GetClassName(wParam) = "#32768" then
                         let orig = WinUserApi.SetWindowLong(wParam, WindowLongFieldOffset.GWL_WNDPROC, menuWndProc)
                         subclassed := (!subclassed).Add(wParam, orig)
+#if DEBUG
+                        MenuTrace.log (fun () -> sprintf "menu-window-create owner=%X window=%X" (hwnd.ToInt64()) (wParam.ToInt64()))
+#endif
                 with _ -> ()
             WinUserApi.CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam))
         let menuWndProcHandle = GCHandle.Alloc(menuWndProc)
@@ -283,14 +331,17 @@ module Win32Menu =
                     let cr = windowRect cw
                     match leftCascadeX childMenu cr.Left (cr.Right - cr.Left) with
                     | Some(newX) ->
+#if DEBUG
+                        MenuTrace.log (fun () -> sprintf "cascade-fallback owner=%X menu=%X window=%X x=%d y=%d newX=%d" (hwnd.ToInt64()) (childMenu.ToInt64()) (cw.ToInt64()) cr.Left cr.Top newX)
+#endif
                         WinUserApi.SetWindowPos(cw, IntPtr.Zero, newX, cr.Top, 0, 0,
                             SetWindowPosFlags.SWP_NOSIZE ||| SetWindowPosFlags.SWP_NOZORDER ||| SetWindowPosFlags.SWP_NOACTIVATE).ignore
                         movedSubMenus := (!movedSubMenus).Add(childMenu)
                     | None -> ()
 
-        // The menu is shown without making its thread the foreground one (a
-        // right-click does not activate the group), and Windows only closes
-        // such a menu for clicks inside the application. So a mouse press
+        // When a foreground window already exists, the menu is shown without
+        // activating the group. Windows only closes such a menu for clicks
+        // inside the application. So a mouse press
         // anywhere outside the menu's windows, or another window becoming the
         // foreground, ends it here.
         let mouseButtons = [ 0x01; 0x02; 0x04 ] // VK_LBUTTON, VK_RBUTTON, VK_MBUTTON
@@ -299,7 +350,7 @@ module Win32Menu =
         let pressedSinceLastCheck () =
             mouseButtons |> List.fold (fun acc vk -> (WinUserApi.GetAsyncKeyState(vk) &&& 0x8001s) <> 0s || acc) false
         pressedSinceLastCheck () |> ignore
-        let foregroundAtOpen = WinUserApi.GetForegroundWindow()
+        let mutable foregroundAtOpen = WinUserApi.GetForegroundWindow()
         let foregroundSeenElsewhere = ref false
         // WindowFromPoint resolves overlap in screen z-order, including windows
         // outside this menu. Rectangle unions would count covered menus too.
@@ -308,6 +359,14 @@ module Win32Menu =
             visibleMenuWindows() |> tryFindMenuForWindow windowAtPoint
         let pointOverMenu (x: int) (y: int) =
             menuAtPoint x y |> Option.isSome
+#if DEBUG
+        let mutable tracedForeground = foregroundAtOpen
+        let traceSnapshot reason =
+            MenuTrace.log (fun () ->
+                let mutable cursor = POINT()
+                WinUserApi.GetCursorPos(&cursor) |> ignore
+                sprintf "close-request reason=%s owner=%X menu=%X foreground=%X openedForeground=%X x=%d y=%d pointOverMenu=%b" reason (hwnd.ToInt64()) (hMenu.ToInt64()) (WinUserApi.GetForegroundWindow().ToInt64()) (foregroundAtOpen.ToInt64()) cursor.X cursor.Y (pointOverMenu cursor.X cursor.Y))
+#endif
         let closeOnOutsideInput (cursor: POINT) =
             let pressed = pressedSinceLastCheck ()
             // Zero means "no window is in the foreground", which Windows
@@ -316,11 +375,22 @@ module Win32Menu =
             // to another window. A real switch also stays put, so it has to
             // hold for two reads before the menu is ended.
             let foregroundNow = WinUserApi.GetForegroundWindow()
+#if DEBUG
+            if foregroundNow <> tracedForeground then
+                MenuTrace.log (fun () -> sprintf "foreground-change owner=%X before=%X after=%X openedForeground=%X previousAway=%b pressed=%b x=%d y=%d" (hwnd.ToInt64()) (tracedForeground.ToInt64()) (foregroundNow.ToInt64()) (foregroundAtOpen.ToInt64()) foregroundSeenElsewhere.Value pressed cursor.X cursor.Y)
+                tracedForeground <- foregroundNow
+#endif
             let switchedAway =
                 foregroundNow <> IntPtr.Zero && foregroundNow <> foregroundAtOpen
             if switchedAway && foregroundSeenElsewhere.Value then
+#if DEBUG
+                traceSnapshot "foreground-switch"
+#endif
                 EndMenu() |> ignore
             elif pressed && not (pointOverMenu cursor.X cursor.Y) then
+#if DEBUG
+                traceSnapshot "outside-press"
+#endif
                 EndMenu() |> ignore
             foregroundSeenElsewhere := switchedAway
 
@@ -360,7 +430,11 @@ module Win32Menu =
                     // WM_RBUTTONDOWN, WM_RBUTTONUP, WM_RBUTTONDBLCLK
                     if msg = 0x0204 || msg = 0x0205 || msg = 0x0206 then
                         if pointOverMenu x y then swallow <- true
-                        elif msg = 0x0204 then EndMenu() |> ignore
+                        elif msg = 0x0204 then
+#if DEBUG
+                            traceSnapshot "hook-right"
+#endif
+                            EndMenu() |> ignore
                     // WM_LBUTTONDOWN, WM_LBUTTONUP, WM_LBUTTONDBLCLK
                     elif msg = 0x0201 || msg = 0x0202 || msg = 0x0203 then
                         if pointOverSubMenuParent x y then swallow <- true
@@ -369,11 +443,22 @@ module Win32Menu =
                             // would arm a new strip click after this modal loop ends.
                             // No marker or hook survives to consume a later click.
                             let consume = try consumeDismissPress (Pt(x, y)) with _ -> false
+#if DEBUG
+                            traceSnapshot "hook-left"
+#endif
                             let ended = EndMenu()
                             if consume && ended then swallow <- true
                     // WM_MBUTTONDOWN, WM_XBUTTONDOWN
                     elif msg = 0x0207 || msg = 0x020B then
-                        if not (pointOverMenu x y) then EndMenu() |> ignore
+                        if not (pointOverMenu x y) then
+#if DEBUG
+                            traceSnapshot (if msg = 0x0207 then "hook-middle" else "hook-x")
+#endif
+                            EndMenu() |> ignore
+#if DEBUG
+                    if msg >= 0x0201 && msg <= 0x020D then
+                        MenuTrace.log (fun () -> sprintf "mouse-hook owner=%X msg=%X x=%d y=%d flags=%X swallow=%b" (hwnd.ToInt64()) msg x y (Marshal.ReadInt32(lParam, 12)) swallow)
+#endif
                 with _ -> ()
             if swallow then 1
             else WinUserApi.CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam))
@@ -424,8 +509,6 @@ module Win32Menu =
         let id =
             try
                 mouseHook <- WinUserApi.SetWindowsHookEx(WindowHookTypes.WH_MOUSE_LL, mouseHookProc, WinBaseApi.GetModuleHandle(IntPtr.Zero), 0)
-                trackTimer.Start()
-
                 let previousOwner = lock openMenuGate (fun () ->
                     let previous = openMenuOwner
                     openMenuOwner <- hwnd
@@ -433,19 +516,55 @@ module Win32Menu =
                 if previousOwner <> IntPtr.Zero && previousOwner <> hwnd then
                     closeMenuOwnedBy previousOwner
 
-                match placement with
-                | None ->
-                    WinUserApi.TrackPopupMenuEx(hMenu, TrackPopupMenuFlags.TPM_RETURNCMD, pt.x, pt.y, hwnd, IntPtr.Zero)
-                | Some(target, work) ->
-                    let mutable parameters = TPMPARAMS()
-                    parameters.cbSize <- Marshal.SizeOf(typeof<TPMPARAMS>)
-                    parameters.rcExclude <- target.RECT
-                    // Keep the initial anchor on the target monitor at its edges.
-                    let x = max work.left (min target.left (work.right - 1))
-                    let y = max work.top (min target.bottom (work.bottom - 1))
-                    let flags = TrackPopupMenuFlags.TPM_RETURNCMD ||| TrackPopupMenuFlags.TPM_VERTICAL ||| 0x10000 // TPM_WORKAREA
-                    WinUserApi.TrackPopupMenuEx(hMenu, flags, x, y, hwnd, &parameters)
+                // With no foreground window, native submenu tracking can activate
+                // the owner mid-loop and dismiss the cascade. Establish it before
+                // tracking, but never activate a group over an existing foreground.
+                let foregroundBefore = WinUserApi.GetForegroundWindow()
+                if foregroundBefore = IntPtr.Zero then
+                    let activated = WinUserApi.SetForegroundWindow(hwnd)
+                    foregroundAtOpen <- WinUserApi.GetForegroundWindow()
+#if DEBUG
+                    MenuTrace.log (fun () -> sprintf "menu-foreground-prepare owner=%X before=%X after=%X success=%b"
+                                                (hwnd.ToInt64()) (foregroundBefore.ToInt64()) (foregroundAtOpen.ToInt64()) activated)
+#else
+                    ignore activated
+#endif
+                else foregroundAtOpen <- foregroundBefore
+                foregroundSeenElsewhere := false
+#if DEBUG
+                tracedForeground <- foregroundAtOpen
+#endif
+                // Activation can pump messages; start polling only after its
+                // resulting foreground has become the dismissal baseline.
+                trackTimer.Start()
+
+#if DEBUG
+                MenuTrace.register hwnd traceSnapshot
+                MenuTrace.log (fun () -> sprintf "menu-open owner=%X menu=%X openedForeground=%X x=%d y=%d mouseHook=%X cbtHook=%X" (hwnd.ToInt64()) (hMenu.ToInt64()) (foregroundAtOpen.ToInt64()) pt.x pt.y (mouseHook.ToInt64()) (cbtHook.ToInt64()))
+#endif
+                let selected =
+                    match placement with
+                    | None ->
+                        WinUserApi.TrackPopupMenuEx(hMenu, TrackPopupMenuFlags.TPM_RETURNCMD, pt.x, pt.y, hwnd, IntPtr.Zero)
+                    | Some(target, work) ->
+                        let mutable parameters = TPMPARAMS()
+                        parameters.cbSize <- Marshal.SizeOf(typeof<TPMPARAMS>)
+                        parameters.rcExclude <- target.RECT
+                        // Keep the initial anchor on the target monitor at its edges.
+                        let x = max work.left (min target.left (work.right - 1))
+                        let y = max work.top (min target.bottom (work.bottom - 1))
+                        let flags = TrackPopupMenuFlags.TPM_RETURNCMD ||| TrackPopupMenuFlags.TPM_VERTICAL ||| 0x10000 // TPM_WORKAREA
+                        WinUserApi.TrackPopupMenuEx(hMenu, flags, x, y, hwnd, &parameters)
+#if DEBUG
+                MenuTrace.log (fun () -> sprintf "track-return owner=%X menu=%X result=%d foreground=%X" (hwnd.ToInt64()) (hMenu.ToInt64()) selected (WinUserApi.GetForegroundWindow().ToInt64()))
+                visibleMenuWindows() |> ignore
+#endif
+                selected
             finally
+#if DEBUG
+                MenuTrace.log (fun () -> sprintf "menu-cleanup owner=%X menu=%X" (hwnd.ToInt64()) (hMenu.ToInt64()))
+                MenuTrace.unregister hwnd
+#endif
                 safely (fun () ->
                     lock openMenuGate (fun () ->
                         if openMenuOwner = hwnd then openMenuOwner <- IntPtr.Zero))

@@ -120,3 +120,39 @@ module RestoreTrace =
 #else
         ()
 #endif
+
+#if DEBUG
+// Only numeric observations and fixed event names belong in this trace.
+module MenuTrace =
+    let private gate = obj()
+    let private clock = Diagnostics.Stopwatch.StartNew()
+    let mutable private sequence = 0L
+    let private path = IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WindowTabs", "menu_trace.log")
+    let log build =
+        TraceWriter.write gate (fun () -> sprintf "ms=%d thread=%d %s" clock.ElapsedMilliseconds Threading.Thread.CurrentThread.ManagedThreadId (build())) (fun line ->
+            IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(path)) |> ignore
+            if IO.File.Exists(path) && IO.FileInfo(path).Length >= 4L * 1024L * 1024L then
+                let archive n = path + "." + string n
+                if IO.File.Exists(archive 4) then IO.File.Delete(archive 4)
+                for n in 3 .. -1 .. 1 do
+                    if IO.File.Exists(archive n) then IO.File.Move(archive n, archive (n + 1))
+                IO.File.Move(path, archive 1)
+            sequence <- sequence + 1L
+            IO.File.AppendAllText(path, sprintf "seq=%d %s\r\n" sequence line))
+
+    let private ownersGate = obj()
+    let private owners = Collections.Generic.Dictionary<IntPtr, string -> unit>()
+    let register owner snapshot = lock ownersGate (fun () -> owners.[owner] <- snapshot)
+    let unregister owner = lock ownersGate (fun () -> owners.Remove(owner) |> ignore)
+    let snapshot owner reason =
+        let callback = lock ownersGate (fun () ->
+            match owners.TryGetValue(owner) with true, f -> Some f | _ -> None)
+        match callback with
+        | Some f -> try f reason with _ -> ()
+        | None -> log (fun () -> sprintf "close-request reason=%s owner=%X snapshotAvailable=false" reason (owner.ToInt64()))
+    let ownerMessage (owner: IntPtr) msg (wParam: IntPtr) (lParam: IntPtr) =
+        if msg = 0x011F || msg = 0x0117 || msg = 0x0125 || msg = 0x0212 || msg = 0x001F || msg = 0x0211 then
+            let active = lock ownersGate (fun () -> owners.ContainsKey(owner))
+            if active then
+                log (fun () -> sprintf "owner-message owner=%X msg=%X wparam=%X lparam=%X" (owner.ToInt64()) msg (wParam.ToInt64()) (lParam.ToInt64()))
+#endif

@@ -23,6 +23,7 @@ type TabTooltipForm() =
         parameters
 
 type ITabStripMonitor =
+    abstract member beforeToolButtonClick : AddTabButton.Slot -> unit
     abstract member groupMenuClick : Pt -> unit
     abstract member toolButtonClick : TabEdges.Edge * AddTabButton.Slot -> unit
     // A click on the group's close-all button (AddTabButton.CloseAll).
@@ -1644,6 +1645,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // Use the same screen conversion as a tab menu, at the mouse position.
     // Both buttons use screen coordinates for the group's close menu.
     member private this.addTabClicked (edge: TabEdges.Edge, slot: AddTabButton.Slot, btn: MouseButton, pt: Pt) =
+        monitor.beforeToolButtonClick(slot)
         match slot with
         | AddTabButton.Settings | AddTabButton.SnapLeft | AddTabButton.SnapRight -> monitor.toolButtonClick(edge, slot)
         | AddTabButton.GroupMenu -> monitor.groupMenuClick(this.screenPointOn(edge, this.logicalPt edge pt))
@@ -2184,6 +2186,18 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let addHit = this.addButtonAt edge pt
             this.setAddTabHover (addHit |> Option.map (fun slot -> edge, slot))
             let addPressed = addTabPress
+#if DEBUG
+            let traceMenuPress phase =
+                let menuPress =
+                    addHit = Some AddTabButton.GroupMenu ||
+                    (addPressed |> Option.exists (fun (_, slot, _) -> slot = AddTabButton.GroupMenu))
+                if menuPress then
+                    MenuTrace.log (fun () ->
+                        sprintf "menu-button-input phase=%s strip=%X foreground=%X capture=%X x=%d y=%d down=%b up=%b left=%b right=%b"
+                            phase (window.hwnd.ToInt64()) (WinUserApi.GetForegroundWindow().ToInt64()) (WinUserApi.GetCapture().ToInt64())
+                            pt.x pt.y (action = MouseDown) (action = MouseUp) (btn = MouseLeft) (btn = MouseRight))
+            traceMenuPress "before-capture"
+#endif
             // The close-all button accepts left and right clicks, but
             // not by the second press of a double click: one double click
             // must not close the group's windows twice.
@@ -2195,9 +2209,16 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 AddTabButton.press isDown (action = MouseUp)
                     (addHit |> Option.map (fun slot -> edge, slot, btn)) addPressed
             addTabPress <- nextPress
-            if isDown && addHit.IsSome then window.setCapture()
+            if isDown && addHit.IsSome then
+                window.setCapture()
+#if DEBUG
+                traceMenuPress "captured"
+#endif
             elif releasesPress then
                 window.releaseCapture()
+#if DEBUG
+                traceMenuPress "released"
+#endif
                 clicked |> Option.iter (fun (e, slot, button) -> this.addTabClicked(e, slot, button, pt))
             let tabHit = if releasesPress then None else this.hitWithAddButton edge pt addHit
             if action = MouseUp && tabHit.IsNone then capturedCell.set(None)
@@ -2316,6 +2337,11 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             monitor.windowMsg(msg)
 
         match msg.msg with
+        // Strips are infrastructure, not independently closable windows.
+        // Our teardown calls DestroyWindow directly, bypassing these requests.
+        | WindowMessages.WM_SYSCOMMAND when
+            (msg.wParam.ToInt64() &&& 0xFFF0L) = int64 SystemMenuCommandValues.SC_CLOSE -> 0
+        | WindowMessages.WM_CLOSE -> 0
         | WindowMessages.WM_SETTINGCHANGE
         | WindowMessages.WM_SYSCOLORCHANGE
         | WindowMessages.WM_THEMECHANGED ->
@@ -2340,6 +2366,11 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             0
         | WindowMessages.WM_MOUSEWHEEL when this.nativeWheelSwitch(msg) -> 0
         | WindowMessages.WM_MOUSEACTIVATE ->
+#if DEBUG
+            MenuTrace.log (fun () ->
+                sprintf "strip-mouseactivate strip=%X foreground=%X wparam=%X lparam=%X result=%d"
+                    (msg.hwnd.ToInt64()) (WinUserApi.GetForegroundWindow().ToInt64()) (msg.wParam.ToInt64()) (msg.lParam.ToInt64()) MouseActivateReturnCodes.MA_NOACTIVATE)
+#endif
             MouseActivateReturnCodes.MA_NOACTIVATE
         | WindowMessages.WM_MOUSEMOVE ->
             this.processMouse(MouseMove(mousePt()))
@@ -2378,11 +2409,22 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         // a click on a button is not a click on a tab.
         let button() = if this.isAcross edge then this.acrossButtonAt edge (mousePt()) else None
         match msg.msg with
+        // Strips are infrastructure, not independently closable windows.
+        // Our teardown calls DestroyWindow directly, bypassing these requests.
+        | WindowMessages.WM_SYSCOMMAND when
+            (msg.wParam.ToInt64() &&& 0xFFF0L) = int64 SystemMenuCommandValues.SC_CLOSE -> 0
+        | WindowMessages.WM_CLOSE -> 0
         | WheelSwitchTargets.message ->
             this.wheelSwitch(int msg.lParam) |> ignore
             0
         | WindowMessages.WM_MOUSEWHEEL when this.nativeWheelSwitch(msg) -> 0
-        | WindowMessages.WM_MOUSEACTIVATE -> MouseActivateReturnCodes.MA_NOACTIVATE
+        | WindowMessages.WM_MOUSEACTIVATE ->
+#if DEBUG
+            MenuTrace.log (fun () ->
+                sprintf "strip-mouseactivate strip=%X foreground=%X wparam=%X lparam=%X result=%d"
+                    (msg.hwnd.ToInt64()) (WinUserApi.GetForegroundWindow().ToInt64()) (msg.wParam.ToInt64()) (msg.lParam.ToInt64()) MouseActivateReturnCodes.MA_NOACTIVATE)
+#endif
+            MouseActivateReturnCodes.MA_NOACTIVATE
         | 0x0047 -> // WM_WINDOWPOSCHANGED: the glass backdrop stays directly below
             TabGlassHost.follow msg.hwnd
             msg.def()
