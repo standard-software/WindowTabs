@@ -2,6 +2,13 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.15_next3
+
+- Tool buttons bring the group's current tab to the front before their action
+- Menus: opening another submenu no longer closes the whole menu
+  when no window was in the foreground
+- Tab strips are no longer closed by Alt+F4
+
 ## version ss_2026.12.15_next2
 
 - Store apps (Sticky Notes, Calculator, ...) can be set up one by one
