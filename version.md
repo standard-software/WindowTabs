@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.15_next5
+
+- Position Move menu: Snap Maximize (was Snap Display) right after Snap Bottom
+  - Snap Desktop moves into its own block
+
 ## version ss_2026.12.15_next4
 
 - Settings, Programs tab: the program name, delete, Tabs and auto-grouping
