@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.15_next6
+
+- A window that moves itself back right after joining a group (WSL Chrome)
+  is put back into the group instead of pulling the whole group after it
+
 ## version ss_2026.12.15_next5
 
 - Position Move menu: Snap Maximize (was Snap Display) right after Snap Bottom
