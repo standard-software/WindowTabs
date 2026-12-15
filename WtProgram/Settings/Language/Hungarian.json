@@ -424,8 +424,9 @@
   "CloseConfirm": "Bezárja a WindowTabs alkalmazást?",
 
   "AutoCheckForUpdates": "Frissítések automatikus keresése",
-  "AutoUpdateTitle": "WindowTabs frissítések keresése",
-  "AutoUpdateAvailableFormat": "Új verzió érhető el.\nÚj verzió: {0}\nJelenlegi verzió: {1}",
+  "OpenAutoUpdateSettingFormat": "A(z) „{0}” beállítás megnyitása",
+  "AutoUpdateTitle": "Frissítések keresése",
+  "AutoUpdateAvailableFormat": "Új verzió: {0}\nJelenlegi verzió: {1}",
   "UpdateNow": "Frissítés most",
   "UpdateTomorrow": "Ma nem",
   "CheckForUpdates": "Frissítések keresése",

@@ -43,6 +43,16 @@ type UpdateToastForm() =
         else base.WndProc(&message)
 
 module UpdateToast =
+    // Keep the entire menu on the toast's monitor instead of relying on monitor selection
+    // from an overflowing popup. Prefer matching the button's bottom-right corner.
+    let menuPlacement (workArea: Rectangle) (button: Rectangle) (menuSize: Size) =
+        let right = max (workArea.Left + menuSize.Width) (min workArea.Right button.Right)
+        if button.Bottom >= workArea.Top && button.Bottom + menuSize.Height <= workArea.Bottom then
+            Point(right, button.Bottom), ToolStripDropDownDirection.BelowLeft
+        else
+            let bottom = max (workArea.Top + menuSize.Height) (min workArea.Bottom button.Top)
+            Point(right, bottom), ToolStripDropDownDirection.AboveLeft
+
     let private roundedPath width height diameter =
         let path = new GraphicsPath()
         try
@@ -57,7 +67,7 @@ module UpdateToast =
 
     // Explicit resources keep construction independent of settings and localization I/O.
     let build scale dark (icon: Icon) (title: string) (message: string)
-              (updateText: string) (deferText: string) canUpdate onUpdate onDefer =
+              (updateText: string) (deferText: string) (settingsText: string) (settingsName: string) canOpenSettings onSettings canUpdate onUpdate onDefer =
         let form = new UpdateToastForm()
         try
             let attach (control: #Control) =
@@ -96,7 +106,7 @@ module UpdateToast =
             app.Text <- "WindowTabs"
             app.TextAlign <- ContentAlignment.MiddleLeft
             app.SetBounds(picture.Right + gap, margin, width - 2 * margin - px 64, px 28)
-            let button name text primary bounds action =
+            let button name text primary closeOnClick bounds action =
                 let b = attach (new Button())
                 b.Name <- name
                 b.Text <- text
@@ -121,11 +131,38 @@ module UpdateToast =
                     e.Graphics.DrawPath(pen, outline))
                 b.Click.Add(fun _ ->
                     if not primary || canUpdate() then
-                        form.Close()
+                        if closeOnClick then form.Close()
                         action())
                 b
-            let close = button "Close" "×" false (Rectangle(width - margin - px 28, margin, px 28, px 28)) ignore
+            let close = button "Close" "×" false true (Rectangle(width - margin - px 28, margin, px 28, px 28)) ignore
             close.AccessibleName <- "Close"
+            close.TabIndex <- 1
+            let menu = form.Own(new ContextMenuStrip())
+            menu.Font <- font
+            menu.ShowImageMargin <- false
+            let item = new ToolStripMenuItem(settingsText)
+            item.Name <- "OpenAutoUpdateSetting"
+            item.Click.Add(fun _ -> onSettings())
+            menu.Items.Add(item) |> ignore
+            menu.Opening.Add(fun _ -> item.Enabled <- canOpenSettings())
+            if dark then DarkMode.attachDarkContextMenuStripTheme menu
+            let settings = button "Settings" "" false false (Rectangle(close.Left - gap - px 28, margin, px 28, px 28)) ignore
+            settings.AccessibleName <- settingsName
+            settings.AccessibleRole <- AccessibleRole.ButtonMenu
+            settings.TabIndex <- 0
+            settings.Paint.Add(fun e ->
+                AddTabButton.drawGlyph e.Graphics settings.ClientRectangle scale settings.ForeColor AddTabButton.Settings)
+            settings.Click.Add(fun _ ->
+                let workArea = Screen.FromControl(form).WorkingArea
+                // ToolStrip constrains exceptionally large menus to the same work area.
+                menu.MaximumSize <- workArea.Size
+                let menuSize = menu.GetPreferredSize(Size.Empty)
+                let buttonBounds = settings.RectangleToScreen(settings.ClientRectangle)
+                let anchor, direction = menuPlacement workArea buttonBounds menuSize
+                // Foreground ownership lets outside clicks and Escape dismiss the menu.
+                WinUserApi.SetForegroundWindow(form.Handle) |> ignore
+                menu.Show(settings, settings.PointToClient(anchor), direction))
+            app.Width <- settings.Left - gap - app.Left
             let label name text labelFont top =
                 let control = attach (new Label())
                 control.Name <- name
@@ -138,8 +175,10 @@ module UpdateToast =
             let heading = label "Title" title bold (close.Bottom + px 12)
             let body = label "Message" message font (heading.Bottom + px 4)
             let top = body.Bottom + px 16
-            let update = button "Update" updateText true (Rectangle(margin, top, buttonWidth, px 34)) onUpdate
-            button "Defer" deferText false (Rectangle(update.Right + gap, top, buttonWidth, px 34)) onDefer |> ignore
+            let update = button "Update" updateText true true (Rectangle(margin, top, buttonWidth, px 34)) onUpdate
+            update.TabIndex <- 2
+            let defer = button "Defer" deferText false true (Rectangle(update.Right + gap, top, buttonWidth, px 34)) onDefer
+            defer.TabIndex <- 3
             form.ClientSize <- Size(width, update.Bottom + margin)
             let outline = form.Own(roundedPath form.Width form.Height (px 16))
             setRegion form outline

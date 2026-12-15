@@ -424,8 +424,9 @@
   "CloseConfirm": "Κλείσιμο WindowTabs;",
 
   "AutoCheckForUpdates": "Αυτόματος έλεγχος για ενημερώσεις",
-  "AutoUpdateTitle": "Έλεγχος ενημερώσεων WindowTabs",
-  "AutoUpdateAvailableFormat": "Υπάρχει διαθέσιμη νέα έκδοση.\nΝέα έκδοση: {0}\nΤρέχουσα έκδοση: {1}",
+  "OpenAutoUpdateSettingFormat": "Άνοιγμα της ρύθμισης «{0}»",
+  "AutoUpdateTitle": "Έλεγχος ενημερώσεων",
+  "AutoUpdateAvailableFormat": "Νέα έκδοση: {0}\nΤρέχουσα έκδοση: {1}",
   "UpdateNow": "Ενημέρωση τώρα",
   "UpdateTomorrow": "Όχι σήμερα",
   "CheckForUpdates": "Έλεγχος για ενημερώσεις",

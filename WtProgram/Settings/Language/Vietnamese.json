@@ -424,8 +424,9 @@
   "CloseConfirm": "Đóng WindowTabs?",
 
   "AutoCheckForUpdates": "Tự động kiểm tra bản cập nhật",
-  "AutoUpdateTitle": "Kiểm tra cập nhật WindowTabs",
-  "AutoUpdateAvailableFormat": "Đã có phiên bản mới.\nPhiên bản mới: {0}\nPhiên bản hiện tại: {1}",
+  "OpenAutoUpdateSettingFormat": "Mở cài đặt “{0}”",
+  "AutoUpdateTitle": "Kiểm tra cập nhật",
+  "AutoUpdateAvailableFormat": "Phiên bản mới: {0}\nPhiên bản hiện tại: {1}",
   "UpdateNow": "Cập nhật ngay",
   "UpdateTomorrow": "Hôm nay không",
   "CheckForUpdates": "Kiểm tra cập nhật",

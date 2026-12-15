@@ -424,8 +424,9 @@
   "CloseConfirm": "Užverti WindowTabs?",
 
   "AutoCheckForUpdates": "Automatiškai tikrinti ar yra naujinimų",
-  "AutoUpdateTitle": "WindowTabs naujinimų tikrinimas",
-  "AutoUpdateAvailableFormat": "Yra nauja versija.\nNauja versija: {0}\nDabartinė versija: {1}",
+  "OpenAutoUpdateSettingFormat": "Atidaryti nuostatą „{0}“",
+  "AutoUpdateTitle": "Naujinimų tikrinimas",
+  "AutoUpdateAvailableFormat": "Nauja versija: {0}\nDabartinė versija: {1}",
   "UpdateNow": "Naujinti dabar",
   "UpdateTomorrow": "Ne šiandien",
   "CheckForUpdates": "Tikrinti ar yra naujinimų",

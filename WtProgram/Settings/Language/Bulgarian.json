@@ -424,8 +424,9 @@
   "CloseConfirm": "Затваряне на WindowTabs?",
 
   "AutoCheckForUpdates": "Автоматична проверка за актуализации",
-  "AutoUpdateTitle": "Проверка за актуализации на WindowTabs",
-  "AutoUpdateAvailableFormat": "Налична е нова версия.\nНова версия: {0}\nТекуща версия: {1}",
+  "OpenAutoUpdateSettingFormat": "Отваряне на настройката „{0}“",
+  "AutoUpdateTitle": "Проверка за актуализации",
+  "AutoUpdateAvailableFormat": "Нова версия: {0}\nТекуща версия: {1}",
   "UpdateNow": "Актуализиране сега",
   "UpdateTomorrow": "Не днес",
   "CheckForUpdates": "Проверка за актуализации",

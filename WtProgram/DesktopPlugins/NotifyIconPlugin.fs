@@ -680,7 +680,10 @@ type NotifyIconPlugin() as this =
                                         let message = String.Format(Localization.getString("AutoUpdateAvailableFormat"), info.tag, current)
                                         use icon = Services.openIcon("Bemo.ico")
                                         let canUpdate () = AutoUpdate.canStartUpdate (DialogState.isBusy()) updating
-                                        let form = UpdateToast.build scale dark icon (Localization.getString("AutoUpdateTitle")) message (Localization.getString("UpdateNow")) (Localization.getString("UpdateTomorrow")) canUpdate update defer
+                                        let settingsText = String.Format(Localization.getString("OpenAutoUpdateSettingFormat"), Localization.getString("AutoCheckForUpdates"))
+                                        let canOpenSettings () = DialogState.canOpenSettings Services.program.isDisabled
+                                        let openSettings () = Services.managerView.show(SettingsViewType.GeneralSettings)
+                                        let form = UpdateToast.build scale dark icon (Localization.getString("AutoUpdateTitle")) message (Localization.getString("UpdateNow")) (Localization.getString("UpdateTomorrow")) settingsText (Localization.getString("Settings")) canOpenSettings openSettings canUpdate update defer
                                         updateToast <- Some form
                                         form.FormClosed.Add(fun _ -> updateToast <- None)
                                         try UpdateToast.show form screen.WorkingArea scale

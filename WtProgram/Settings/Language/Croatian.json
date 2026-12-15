@@ -424,8 +424,9 @@
   "CloseConfirm": "Zatvoriti WindowTabs?",
 
   "AutoCheckForUpdates": "Automatski provjeri ima li ažuriranja",
-  "AutoUpdateTitle": "Provjera ažuriranja za WindowTabs",
-  "AutoUpdateAvailableFormat": "Dostupna je nova verzija.\nNova verzija: {0}\nTrenutačna verzija: {1}",
+  "OpenAutoUpdateSettingFormat": "Otvori postavku „{0}”",
+  "AutoUpdateTitle": "Provjera ažuriranja",
+  "AutoUpdateAvailableFormat": "Nova verzija: {0}\nTrenutačna verzija: {1}",
   "UpdateNow": "Ažuriraj sada",
   "UpdateTomorrow": "Ne danas",
   "CheckForUpdates": "Provjeri ima li ažuriranja",

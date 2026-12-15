@@ -424,8 +424,9 @@
   "CloseConfirm": "要關閉 WindowTabs 嗎？",
 
   "AutoCheckForUpdates": "自動檢查最新版本",
-  "AutoUpdateTitle": "WindowTabs 檢查最新版本",
-  "AutoUpdateAvailableFormat": "有新版本可用。\n新版本：{0}\n目前版本：{1}",
+  "OpenAutoUpdateSettingFormat": "開啟「{0}」設定",
+  "AutoUpdateTitle": "檢查最新版本",
+  "AutoUpdateAvailableFormat": "新版本：{0}\n目前版本：{1}",
   "UpdateNow": "立即更新",
   "UpdateTomorrow": "今天不再通知",
   "CheckForUpdates": "檢查更新",

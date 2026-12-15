@@ -424,8 +424,9 @@
   "CloseConfirm": "Закрити WindowTabs?",
 
   "AutoCheckForUpdates": "Автоматично перевіряти наявність оновлень",
-  "AutoUpdateTitle": "Перевірка оновлень WindowTabs",
-  "AutoUpdateAvailableFormat": "Доступна нова версія.\nНова версія: {0}\nПоточна версія: {1}",
+  "OpenAutoUpdateSettingFormat": "Відкрити налаштування «{0}»",
+  "AutoUpdateTitle": "Перевірка оновлень",
+  "AutoUpdateAvailableFormat": "Нова версія: {0}\nПоточна версія: {1}",
   "UpdateNow": "Оновити зараз",
   "UpdateTomorrow": "Не сьогодні",
   "CheckForUpdates": "Перевірити наявність оновлень",

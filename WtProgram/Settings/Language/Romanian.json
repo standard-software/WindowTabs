@@ -424,8 +424,9 @@
   "CloseConfirm": "Închideți WindowTabs?",
 
   "AutoCheckForUpdates": "Caută automat actualizări",
-  "AutoUpdateTitle": "Căutare actualizări WindowTabs",
-  "AutoUpdateAvailableFormat": "Este disponibilă o versiune nouă.\nVersiune nouă: {0}\nVersiune curentă: {1}",
+  "OpenAutoUpdateSettingFormat": "Deschide setarea „{0}”",
+  "AutoUpdateTitle": "Căutare actualizări",
+  "AutoUpdateAvailableFormat": "Versiune nouă: {0}\nVersiune curentă: {1}",
   "UpdateNow": "Actualizează acum",
   "UpdateTomorrow": "Nu astăzi",
   "CheckForUpdates": "Caută actualizări",

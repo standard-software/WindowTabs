@@ -424,8 +424,9 @@
   "CloseConfirm": "Lukke WindowTabs?",
 
   "AutoCheckForUpdates": "Se etter oppdateringer automatisk",
-  "AutoUpdateTitle": "Oppdateringssøk for WindowTabs",
-  "AutoUpdateAvailableFormat": "En ny versjon er tilgjengelig.\nNy versjon: {0}\nGjeldende versjon: {1}",
+  "OpenAutoUpdateSettingFormat": "Åpne innstillingen «{0}»",
+  "AutoUpdateTitle": "Oppdateringssøk",
+  "AutoUpdateAvailableFormat": "Ny versjon: {0}\nGjeldende versjon: {1}",
   "UpdateNow": "Oppdater nå",
   "UpdateTomorrow": "Ikke i dag",
   "CheckForUpdates": "Se etter oppdateringer",

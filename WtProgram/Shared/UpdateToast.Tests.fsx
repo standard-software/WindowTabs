@@ -15,20 +15,56 @@ open System.Windows.Forms
 open Newtonsoft.Json.Linq
 open Bemo
 let check name value = if not value then failwith name
-let keys = ["AutoCheckForUpdates"; "AutoUpdateTitle"; "AutoUpdateAvailableFormat"; "UpdateNow"; "UpdateTomorrow"]
+// Synthetic monitor coordinates only; no screen enumeration or visible popup.
+let popupBounds anchor direction (size: Size) =
+    let point: Point = anchor
+    let top = if direction = ToolStripDropDownDirection.BelowLeft then point.Y else point.Y - size.Height
+    Rectangle(point.X - size.Width, top, size.Width, size.Height)
+for origin in [Point(0, 0); Point(-1600, -900); Point(1600, 200)] do
+    let work = Rectangle(origin, Size(1600, 900))
+    for size in [Size(300, 40); Size(900, 100); Size(1200, 300); work.Size] do
+        for offset in [Point(1500, 650); Point(1500, 870); Point(10, 10); Point(10, 870)] do
+            let button = Rectangle(origin.X + offset.X, origin.Y + offset.Y, 28, 28)
+            let anchor, direction = UpdateToast.menuPlacement work button size
+            check "popup remains on toast monitor" (work.Contains(popupBounds anchor direction size))
+let work = Rectangle(0, 0, 1600, 900)
+let belowButton = Rectangle(1500, 650, 28, 28)
+let anchor, direction = UpdateToast.menuPlacement work belowButton (Size(500, 40))
+check "bottom right anchors menu top right" (anchor = Point(belowButton.Right, belowButton.Bottom) && direction = ToolStripDropDownDirection.BelowLeft)
+let aboveButton = Rectangle(1500, 870, 28, 28)
+let anchorAbove, directionAbove = UpdateToast.menuPlacement work aboveButton (Size(500, 40))
+check "top right anchors menu bottom right" (anchorAbove = Point(aboveButton.Right, aboveButton.Top) && directionAbove = ToolStripDropDownDirection.AboveLeft)
+let keys = ["OpenAutoUpdateSettingFormat"; "AutoCheckForUpdates"; "AutoUpdateTitle"; "AutoUpdateAvailableFormat"; "UpdateNow"; "UpdateTomorrow"]
 let languages = Directory.GetFiles(Path.Combine(__SOURCE_DIRECTORY__, "../Settings/Language"), "*.json") |> Array.filter (fun p -> Path.GetFileNameWithoutExtension p <> "FileList")
-check "16 languages" (languages.Length = 16)
+check "35 languages" (languages.Length = 35)
 let flags = BindingFlags.Instance ||| BindingFlags.NonPublic ||| BindingFlags.Public
+// Inspect owned menus without showing them or activating a native window.
+let ownedMenu (form: UpdateToastForm) =
+    typeof<UpdateToastForm>.GetFields(flags)
+    |> Array.collect (fun field ->
+        match field.GetValue(form) with
+        | :? ResizeArray<IDisposable> as resources -> resources.ToArray()
+        | _ -> [||])
+    |> Array.pick (function :? ContextMenuStrip as menu -> Some menu | _ -> None)
+let opening (menu: ContextMenuStrip) =
+    typeof<ToolStripDropDown>.GetMethod("OnOpening", flags).Invoke(menu, [| box (new System.ComponentModel.CancelEventArgs()) |]) |> ignore
 let mutable forms = 0
 let icon = new Icon(Path.Combine(__SOURCE_DIRECTORY__, "../Resources/Bemo.ico"))
 for path in languages do
     let json = JObject.Parse(File.ReadAllText path)
     for key in keys do check ("translation: " + key) (not (isNull json.[key]) && not (String.IsNullOrWhiteSpace(string json.[key])))
-    for scale in [1.0; 2.0] do
+    for scale in [1.0; 1.25; 1.5; 2.0] do
         for dark in [false; true] do
             let previous = SettingsDpi.current()
             let message = String.Format(string json.["AutoUpdateAvailableFormat"], "ss_2000.01.02", "ss_2000.01.01")
-            use form = UpdateToast.build scale dark icon (string json.["AutoUpdateTitle"]) message (string json.["UpdateNow"]) (string json.["UpdateTomorrow"]) (fun () -> false) (fun () -> failwith "unexpected update") (fun () -> failwith "unexpected defer")
+            let settingsText = String.Format(string json.["OpenAutoUpdateSettingFormat"], string json.["AutoCheckForUpdates"])
+            let mutable settingsOpened = 0
+            let mutable disabled = false
+            let canOpenSettings () = DialogState.canOpenSettings disabled
+            check "setting name embedded" (settingsText.Contains(string json.["AutoCheckForUpdates"]))
+            check "title omits product" (not ((string json.["AutoUpdateTitle"]).Contains("WindowTabs")))
+            check "two version lines" (message.Split('\n').Length = 2)
+            use form = UpdateToast.build scale dark icon (string json.["AutoUpdateTitle"]) message (string json.["UpdateNow"]) (string json.["UpdateTomorrow"]) settingsText (string json.["Settings"]) canOpenSettings (fun () -> settingsOpened <- settingsOpened + 1) (fun () -> false) (fun () -> failwith "unexpected update") (fun () -> failwith "unexpected defer")
             check "hidden construction" (not form.Visible && not form.IsHandleCreated)
             check "no title bar" (form.FormBorderStyle = FormBorderStyle.None && not form.ControlBox)
             check "no taskbar" (not form.ShowInTaskbar)
@@ -36,14 +72,47 @@ for path in languages do
             check "nonactivating tool window on top" (cp.ExStyle &&& 0x08000088 = 0x08000088)
             check "show without activation" (unbox<bool>(typeof<UpdateToastForm>.GetProperty("ShowWithoutActivation", flags).GetValue(form, null)))
             let buttons = form.Controls |> Seq.cast<Control> |> Seq.choose (function :? Button as b -> Some b | _ -> None) |> Seq.toArray
-            check "two actions and close" (buttons.Length = 3)
+            check "two actions, settings and close" (buttons.Length = 4)
             let close = form.Controls.["Close"] :?> Button
+            let settings = form.Controls.["Settings"] :?> Button
+            check "gear left of close" (settings.Right + Dpi.px scale 8 = close.Left && settings.Top = close.Top && settings.Size = close.Size)
+            check "app name clear of gear" (form.Controls.["AppName"].Right < settings.Left)
+            check "settings accessible name" (settings.AccessibleName = string json.["Settings"])
+            check "settings menu role" (settings.AccessibleRole = AccessibleRole.ButtonMenu)
+            check "no right click menu" (isNull settings.ContextMenuStrip)
+            let menu = ownedMenu form
+            menu.MaximumSize <- Size(200, 100)
+            let constrainedSize = menu.GetPreferredSize(Size.Empty)
+            check "menu measurement respects work area limit" (constrainedSize.Width <= 200 && constrainedSize.Height <= 100)
+            menu.MaximumSize <- Size.Empty
+            check "single settings item" (menu.Items.Count = 1 && menu.Items.[0].Text = settingsText)
+            check "menu matches font" (menu.Font = form.Font)
+            if dark then check "dark menu" (menu.BackColor = DarkMode.darkPanel && menu.Items.[0].ForeColor = DarkMode.darkText)
+            disabled <- true
+            opening menu
+            check "disabled program blocks settings" (not menu.Items.[0].Enabled)
+            disabled <- false
+            let session = DialogState.tryAcquire() |> Option.get
+            try
+                opening menu
+                check "busy dialog blocks settings" (not menu.Items.[0].Enabled)
+            finally session.Dispose()
+            opening menu
+            check "released dialog enables settings" menu.Items.[0].Enabled
+            check "opening stays hidden" (not menu.Visible && not form.Visible && not form.IsHandleCreated)
+            menu.Items.[0].PerformClick()
+            check "settings keeps toast" (settingsOpened = 1 && not form.IsDisposed)
             let update = form.Controls.["Update"] :?> Button
             let defer = form.Controls.["Defer"] :?> Button
+            check "tab order" ([settings.TabIndex; close.TabIndex; update.TabIndex; defer.TabIndex] = [0; 1; 2; 3])
             check "close glyph" (close.Text = "×")
             check "equal width side by side" (update.Width = defer.Width && update.Top = defer.Top && update.Right < defer.Left)
             let heading = form.Controls.["Title"]
             let body = form.Controls.["Message"]
+            use taller = UpdateToast.build scale dark icon (string json.["AutoUpdateTitle"]) ("Introduction.\n" + message) (string json.["UpdateNow"]) (string json.["UpdateTomorrow"]) settingsText (string json.["Settings"]) canOpenSettings ignore (fun () -> false) ignore ignore
+            let measure text = TextRenderer.MeasureText(text, body.Font, Size(body.Width, Int32.MaxValue), TextFormatFlags.WordBreak ||| TextFormatFlags.NoPrefix).Height
+            let removedHeight = measure ("Introduction.\n" + message) - measure message
+            check "height follows scaled removed line" (removedHeight > 0 && taller.Height - form.Height = removedHeight)
             check "bold title" (heading.Font.Bold && heading.Text = string json.["AutoUpdateTitle"])
             check "vertical order" (close.Bottom < heading.Top && heading.Bottom < body.Top && body.Bottom < update.Top)
             check "app identity" (form.Controls.["AppName"].Text = "WindowTabs" && not (isNull ((form.Controls.["AppIcon"] :?> PictureBox).Image)))
@@ -78,12 +147,13 @@ for path in languages do
             // Invoke the hidden close control without making a visible window.
             typeof<Control>.GetMethod("OnClick", flags).Invoke(close, [| box EventArgs.Empty |]) |> ignore
             check "close disposes without update or defer" form.IsDisposed
+            check "owned menu disposed" menu.IsDisposed
             forms <- forms + 1
 check "existing newer comparison" (UpdateChecker.isNewer "ss_2000.01.01" "ss_2000.01.02")
 check "existing equal comparison" (not (UpdateChecker.isNewer "ss_2000.01.01" "ss_2000.01.01"))
 check "existing invalid comparison" (not (UpdateChecker.isNewer "invalid" "ss_2000.01.02"))
 let mutable updates = 0
-let guarded = UpdateToast.build 1.0 false icon "title-1" "message-1" "update" "defer"
+let guarded = UpdateToast.build 1.0 false icon "title-1" "message-1" "update" "defer" "settings" "settings-name" (fun () -> true) ignore
                   (fun () -> AutoUpdate.canStartUpdate (DialogState.isBusy()) false)
                   (fun () -> updates <- updates + 1) (fun () -> failwith "unexpected defer")
 try
@@ -114,7 +184,7 @@ let regionDisposed =
 check "owned region disposed" regionDisposed
 let mutable constructionFailed = false
 try
-    use unexpected = UpdateToast.build 1.0 false null "title-1" "message-1" "update" "defer" (fun () -> true) ignore ignore
+    use unexpected = UpdateToast.build 1.0 false null "title-1" "message-1" "update" "defer" "settings" "settings-name" (fun () -> true) ignore (fun () -> true) ignore ignore
     ()
 with :? NullReferenceException -> constructionFailed <- true
 check "construction failure propagated" constructionFailed

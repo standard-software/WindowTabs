@@ -424,8 +424,9 @@
   "CloseConfirm": "Suljetaanko WindowTabs?",
 
   "AutoCheckForUpdates": "Tarkista päivitykset automaattisesti",
-  "AutoUpdateTitle": "WindowTabs päivitysten tarkistus",
-  "AutoUpdateAvailableFormat": "Uusi versio on saatavilla.\nUusi versio: {0}\nNykyinen versio: {1}",
+  "OpenAutoUpdateSettingFormat": "Avaa asetus ”{0}”",
+  "AutoUpdateTitle": "Päivitysten tarkistus",
+  "AutoUpdateAvailableFormat": "Uusi versio: {0}\nNykyinen versio: {1}",
   "UpdateNow": "Päivitä nyt",
   "UpdateTomorrow": "Ei tänään",
   "CheckForUpdates": "Tarkista päivitykset",

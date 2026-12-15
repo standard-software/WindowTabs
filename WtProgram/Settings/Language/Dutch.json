@@ -424,8 +424,9 @@
   "CloseConfirm": "WindowTabs sluiten?",
 
   "AutoCheckForUpdates": "Automatisch controleren op updates",
-  "AutoUpdateTitle": "WindowTabs controleren op updates",
-  "AutoUpdateAvailableFormat": "Er is een nieuwe versie beschikbaar.\nNieuwe versie: {0}\nHuidige versie: {1}",
+  "OpenAutoUpdateSettingFormat": "Open de instelling ‘{0}’",
+  "AutoUpdateTitle": "Controleren op updates",
+  "AutoUpdateAvailableFormat": "Nieuwe versie: {0}\nHuidige versie: {1}",
   "UpdateNow": "Nu bijwerken",
   "UpdateTomorrow": "Niet vandaag",
   "CheckForUpdates": "Controleren op updates",

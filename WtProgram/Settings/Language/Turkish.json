@@ -424,8 +424,9 @@
   "CloseConfirm": "WindowTabs kapatılsın mı?",
 
   "AutoCheckForUpdates": "Güncellemeleri otomatik denetle",
-  "AutoUpdateTitle": "WindowTabs güncelleme denetimi",
-  "AutoUpdateAvailableFormat": "Yeni bir sürüm mevcut.\nYeni sürüm: {0}\nGeçerli sürüm: {1}",
+  "OpenAutoUpdateSettingFormat": "“{0}” ayarını aç",
+  "AutoUpdateTitle": "Güncelleme denetimi",
+  "AutoUpdateAvailableFormat": "Yeni sürüm: {0}\nGeçerli sürüm: {1}",
   "UpdateNow": "Şimdi güncelle",
   "UpdateTomorrow": "Bugün değil",
   "CheckForUpdates": "Güncelleştirmeleri Denetle",

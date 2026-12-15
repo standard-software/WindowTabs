@@ -424,9 +424,10 @@
   "CloseConfirm": "WindowTabs を終了しますか？",
 
   "AutoCheckForUpdates": "最新バージョンを自動で確認する",
-  "AutoUpdateTitle": "WindowTabs 最新バージョンの確認",
-  "AutoUpdateAvailableFormat": "新しいバージョンがあります。\n新しい版: {0}\n現在の版: {1}",
-  "UpdateNow": "今すぐ更新",
+  "OpenAutoUpdateSettingFormat": "設定ダイアログ「{0}」の項目を開く",
+  "AutoUpdateTitle": "最新バージョンの確認",
+  "AutoUpdateAvailableFormat": "新しい版: {0}\n現在の版: {1}",
+  "UpdateNow": "すぐに更新",
   "UpdateTomorrow": "今日は通知しない",
   "CheckForUpdates": "最新バージョンの確認",
   "UpdateUpToDateFormat": "このバージョンが最新版です。(version {0})",

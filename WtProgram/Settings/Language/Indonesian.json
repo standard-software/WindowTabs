@@ -424,8 +424,9 @@
   "CloseConfirm": "Tutup WindowTabs?",
 
   "AutoCheckForUpdates": "Periksa pembaruan secara otomatis",
-  "AutoUpdateTitle": "Pemeriksaan pembaruan WindowTabs",
-  "AutoUpdateAvailableFormat": "Versi baru tersedia.\nVersi baru: {0}\nVersi saat ini: {1}",
+  "OpenAutoUpdateSettingFormat": "Buka pengaturan “{0}”",
+  "AutoUpdateTitle": "Pemeriksaan pembaruan",
+  "AutoUpdateAvailableFormat": "Versi baru: {0}\nVersi saat ini: {1}",
   "UpdateNow": "Perbarui sekarang",
   "UpdateTomorrow": "Tidak hari ini",
   "CheckForUpdates": "Periksa Pembaruan",

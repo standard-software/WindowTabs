@@ -424,8 +424,9 @@
   "CloseConfirm": "WindowTabs를 종료할까요?",
 
   "AutoCheckForUpdates": "최신 버전 자동 확인",
-  "AutoUpdateTitle": "WindowTabs 최신 버전 확인",
-  "AutoUpdateAvailableFormat": "새 버전이 있습니다.\n새 버전: {0}\n현재 버전: {1}",
+  "OpenAutoUpdateSettingFormat": "“{0}” 설정 열기",
+  "AutoUpdateTitle": "최신 버전 확인",
+  "AutoUpdateAvailableFormat": "새 버전: {0}\n현재 버전: {1}",
   "UpdateNow": "지금 업데이트",
   "UpdateTomorrow": "오늘은 알리지 않기",
   "CheckForUpdates": "업데이트 확인",

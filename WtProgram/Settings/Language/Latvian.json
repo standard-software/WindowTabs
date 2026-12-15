@@ -424,8 +424,9 @@
   "CloseConfirm": "Vai aizvērt WindowTabs?",
 
   "AutoCheckForUpdates": "Automātiski pārbaudīt atjauninājumus",
-  "AutoUpdateTitle": "WindowTabs atjauninājumu pārbaude",
-  "AutoUpdateAvailableFormat": "Ir pieejama jauna versija.\nJaunā versija: {0}\nPašreizējā versija: {1}",
+  "OpenAutoUpdateSettingFormat": "Atvērt iestatījumu “{0}”",
+  "AutoUpdateTitle": "Atjauninājumu pārbaude",
+  "AutoUpdateAvailableFormat": "Jaunā versija: {0}\nPašreizējā versija: {1}",
   "UpdateNow": "Atjaunināt tūlīt",
   "UpdateTomorrow": "Ne šodien",
   "CheckForUpdates": "Pārbaudīt atjauninājumus",

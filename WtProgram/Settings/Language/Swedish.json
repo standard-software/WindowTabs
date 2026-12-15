@@ -424,8 +424,9 @@
   "CloseConfirm": "Stänga WindowTabs?",
 
   "AutoCheckForUpdates": "Sök automatiskt efter uppdateringar",
-  "AutoUpdateTitle": "Uppdateringskontroll för WindowTabs",
-  "AutoUpdateAvailableFormat": "En ny version är tillgänglig.\nNy version: {0}\nAktuell version: {1}",
+  "OpenAutoUpdateSettingFormat": "Öppna inställningen ”{0}”",
+  "AutoUpdateTitle": "Uppdateringskontroll",
+  "AutoUpdateAvailableFormat": "Ny version: {0}\nAktuell version: {1}",
   "UpdateNow": "Uppdatera nu",
   "UpdateTomorrow": "Inte i dag",
   "CheckForUpdates": "Sök efter uppdateringar",

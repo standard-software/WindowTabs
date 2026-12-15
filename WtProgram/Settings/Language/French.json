@@ -424,8 +424,9 @@
   "CloseConfirm": "Fermer WindowTabs ?",
 
   "AutoCheckForUpdates": "Rechercher automatiquement les mises à jour",
-  "AutoUpdateTitle": "Recherche de mises à jour de WindowTabs",
-  "AutoUpdateAvailableFormat": "Une nouvelle version est disponible.\nNouvelle version : {0}\nVersion actuelle : {1}",
+  "OpenAutoUpdateSettingFormat": "Ouvrir le paramètre « {0} »",
+  "AutoUpdateTitle": "Recherche de mises à jour",
+  "AutoUpdateAvailableFormat": "Nouvelle version : {0}\nVersion actuelle : {1}",
   "UpdateNow": "Mettre à jour maintenant",
   "UpdateTomorrow": "Pas aujourd’hui",
   "CheckForUpdates": "Rechercher des mises à jour",

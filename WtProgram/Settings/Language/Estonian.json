@@ -424,8 +424,9 @@
   "CloseConfirm": "Kas sulgeda WindowTabs?",
 
   "AutoCheckForUpdates": "Otsi värskendusi automaatselt",
-  "AutoUpdateTitle": "WindowTabs värskenduste otsimine",
-  "AutoUpdateAvailableFormat": "Saadaval on uus versioon.\nUus versioon: {0}\nPraegune versioon: {1}",
+  "OpenAutoUpdateSettingFormat": "Ava säte „{0}”",
+  "AutoUpdateTitle": "Värskenduste otsimine",
+  "AutoUpdateAvailableFormat": "Uus versioon: {0}\nPraegune versioon: {1}",
   "UpdateNow": "Värskenda kohe",
   "UpdateTomorrow": "Mitte täna",
   "CheckForUpdates": "Otsi värskendusi",

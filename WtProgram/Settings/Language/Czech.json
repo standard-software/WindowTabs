@@ -424,8 +424,9 @@
   "CloseConfirm": "Ukončit WindowTabs?",
 
   "AutoCheckForUpdates": "Automaticky vyhledávat aktualizace",
-  "AutoUpdateTitle": "Kontrola aktualizací WindowTabs",
-  "AutoUpdateAvailableFormat": "Je dostupná nová verze.\nNová verze: {0}\nAktuální verze: {1}",
+  "OpenAutoUpdateSettingFormat": "Otevřít nastavení „{0}“",
+  "AutoUpdateTitle": "Kontrola aktualizací",
+  "AutoUpdateAvailableFormat": "Nová verze: {0}\nAktuální verze: {1}",
   "UpdateNow": "Aktualizovat nyní",
   "UpdateTomorrow": "Dnes ne",
   "CheckForUpdates": "Vyhledat aktualizace",
