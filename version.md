@@ -2,6 +2,10 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.15_next8
+
+- Settings tool button: a six-tooth gear icon
+
 ## version ss_2026.12.15_next7
 
 - Update notice: shorter title and body (the toast is one line lower),
