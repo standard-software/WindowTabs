@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.15_next4
+
+- Settings, Programs tab: the program name, delete, Tabs and auto-grouping
+  columns stay in place while the category columns scroll sideways
+
 ## version ss_2026.12.15_next3
 
 - Tool buttons bring the group's current tab to the front before their action
