@@ -44,7 +44,7 @@ module TaskbarOrderPolicy =
     let loadMode mode legacy =
         match mode with
         | Some value -> normalizeMode value
-        | None -> if legacy = Some true then "active" else "none"
+        | None -> if legacy = Some true then "active" else "position"
 
     /// Explicit strip notifications compare values, never CellScope versions.
     let orderChanged before after = before <> after
@@ -53,16 +53,18 @@ module TaskbarOrderPolicy =
     let tabOrder tabs =
         tabs |> List.sortBy (fun (_, edgeRank) -> edgeRank) |> List.map fst
 
-    /// Specification only: shell ordering between groups is not established.
+    /// Virtual-screen centers, with a stable group identity tie break.
     let groupOrder groups =
-        groups |> List.sortBy (fun (_, x, y, width, height) -> 2L * x + width, 2L * y + height)
+        groups |> List.sortBy (fun (id, x, y, width, height) -> 2L * x + width, 2L * y + height, id)
                |> List.map (fun (id, _, _, _, _) -> id)
 
-    let decidePosition settleMs changedAt now ordered previous =
-        if List.length ordered < 2 || previous = Some ordered then Ignore
-        else
-            let remaining = int64 settleMs - (now - changedAt)
-            if remaining > 0L then Wait (int remaining) else Execute
+    /// Snapshots are collected on their owning UI threads. Duplicate pinned
+    /// members belong to the first visible group in stable spatial order.
+    let positionOrder groups =
+        groups
+        |> List.sortBy (fun (id, x, y, width, height, _) -> 2L * x + width, 2L * y + height, id)
+        |> List.collect (fun (_, _, _, _, _, tabs) -> tabs)
+        |> List.distinct
 
     /// Five retries cover transient startup readiness without endless button churn.
     /// Backoff is capped at four seconds to keep recovery responsive.
@@ -72,12 +74,10 @@ module TaskbarOrderPolicy =
         if completed || canceled || retries >= positionRetryLimit then None
         else Some (min 4000 (1000 * (1 <<< max 0 retries)))
 
-    /// A force request can resume unfinished work, but cannot restart a completed
-    /// order, duplicate pending work, or refill an exhausted retry budget.
-    let positionRequest force ordered observed completed busy retries =
-        if observed <> Some ordered then true
-        elif completed = Some ordered || busy || retries >= positionRetryLimit then false
-        else force || completed <> Some ordered
+    /// Each button has an initial attempt and five retries. Notifications can
+    /// permit one more attempt without replenishing an exhausted budget.
+    let positionButtonCanAttempt notification failures =
+        notification || failures <= positionRetryLimit
 
     type PositionPeer = Eligible | Excluded | Pending
 
@@ -92,38 +92,54 @@ module TaskbarOrderPolicy =
         if peers |> List.exists (fun (_, state) -> state = Pending) then None
         else Some (peers |> List.choose (fun (memberId, state) -> if state = Eligible then Some memberId else None))
 
-    let positionRetryCount ordered observed retries =
-        if observed = Some ordered then retries else 0
-
-    /// A desktop return may try an exhausted order once, without refilling its budget.
-    let positionReturnRequest ordered observed completed busy retries =
-        observed = Some ordered && completed <> Some ordered && not busy && retries >= positionRetryLimit
-
-    /// Reapplying even the same ID can change shell order: discard its old proof.
-    let positionProgressAfterNotification source progress =
-        if source = "id-applied" then None else Some progress
-
-    /// External notifications permit one attempt after exhaustion, not a new budget.
-    let positionNotificationRequest source ordered observed completed busy retries =
-        (source = "desktop" || source = "id-applied") &&
-        positionReturnRequest ordered observed completed busy retries
-
     type PositionButton<'a> = { members: 'a list; certain: bool }
 
-    /// Preserve first occurrence between buttons and tab order within each button.
-    /// Unknown cross-button relations must not silently turn members into singletons.
+    /// Isolate unknown windows before checking the known button partition.
     let positionButtons relation ordered =
+        let unknown memberId =
+            relation memberId memberId = None ||
+            ((ordered |> List.exists (fun other -> other <> memberId && relation memberId other = None)) &&
+             not (ordered |> List.exists (fun other -> other <> memberId && relation memberId other = Some true)))
+        let uncertain, known = ordered |> List.partition unknown
         let rec split remaining =
             match remaining with
             | [] -> []
             | first :: rest ->
                 let same, other = rest |> List.partition (fun memberId -> relation first memberId = Some true)
                 (first :: same) :: split other
-        split ordered |> List.map (fun members ->
-            let outside = ordered |> List.filter (fun memberId -> not (List.contains memberId members))
+        let buttons = split known |> List.map (fun members ->
+            let outside = known |> List.filter (fun memberId -> not (List.contains memberId members))
             let certain = members |> List.forall (fun memberId ->
                 outside |> List.forall (fun other -> relation memberId other = Some false))
             { members = members; certain = certain })
+        (buttons @ (uncertain |> List.map (fun h -> { members = [h]; certain = false })))
+        |> List.sortBy (fun b -> ordered |> List.findIndex ((=) b.members.Head))
+
+    /// Revalidate the entire partition, including buttons not started yet.
+    let positionPlanUnchanged identities before after = identities && before = after
+
+    let positionInterrupted moving before after = moving || before <> after
+
+    /// A merge or split must not replenish a failed button's retry budget.
+    let positionInheritedAttempts previous members =
+        previous |> List.fold (fun count (old, spent) ->
+            if old |> List.exists (fun h -> List.contains h members) then max count spent else count) 0
+
+    let positionCountFailure canceled interrupted succeeded = not canceled && not interrupted && not succeeded
+
+    let positionCollectionCurrent enabled collectedGeneration generation remaining =
+        enabled && collectedGeneration = generation && remaining = 0
+
+    let positionMovingRetry checks = checks < positionRetryLimit
+
+    let positionResolvedAttempts wasUncertain certain attempts =
+        if wasUncertain && certain then 0 else attempts
+
+    let positionButtonNotified desktop changed members =
+        desktop || (members |> List.exists (fun h -> Set.contains h changed))
+
+    let positionButtonUnchanged relation latest members =
+        positionButtons relation latest |> List.exists (fun b -> b.certain && b.members = members)
 
     let pendingPositionButtons completed buttons =
         buttons |> List.filter (fun button -> button.certain && button.members.Length > 1 && not (List.contains button.members completed))

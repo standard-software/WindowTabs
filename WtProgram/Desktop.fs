@@ -189,17 +189,145 @@ type Desktop(notify:IDesktopNotification) as this =
     let mutable previewFailed = false
     let exitedEvent = Event<_>()
     let removedEvent = Event<_>()
+    let mutable positionGeneration = 0L
+    let mutable positionTimer: IDisposable option = None
+    let mutable positionWork: CancellationTokenSource list = []
+    let mutable positionStopped = false
+    let positionClock = System.Diagnostics.Stopwatch.StartNew()
+    let mutable positionChangedAt = 0L
+    let mutable positionProgress = TaskbarAppId.PositionProgress()
+    let mutable positionNotification = false
+    let mutable positionMovingTimer = false
+    let mutable positionMovingChecks = 0
+
     let _dd = DragDropController(this :> IDragDropParent) :> IDragDrop
     
     do 
         Services.register(_dd, false)
         Services.register(this.cast<IDesktop>())
+        Services.settings.notifyValue "taskbarOrderMode" (fun _ ->
+            invoker.asyncInvoke (fun () ->
+                this.cancelPositionOrder()
+                positionProgress <- TaskbarAppId.PositionProgress()
+                this.requestPositionOrder("mode")))
+        TaskbarAppId.groupIdApplied.Add(fun hwnd ->
+            invoker.asyncInvoke (fun () ->
+                this.groups.list |> List.tryFind (fun g -> not g.isExited && g.hwnd = hwnd)
+                |> Option.iter (fun group ->
+                    group.invokeGroup (fun () ->
+                        let members = group.group.taskbarPositionMembers()
+                        invoker.asyncInvoke (fun () ->
+                            if this.positionEnabled then
+                                positionProgress.Invalidate(members)
+                                this.requestPositionOrder("id-applied"))))))
+
+    member private this.positionEnabled =
+        not positionStopped && unbox<string>(Services.settings.getValue "taskbarOrderMode") = "position"
+
+    member private this.cancelPositionOrder() =
+        positionGeneration <- positionGeneration + 1L
+        positionTimer |> Option.iter (fun timer -> timer.Dispose())
+        positionTimer <- None
+        positionMovingTimer <- false
+        positionMovingChecks <- 0
+        positionWork |> List.iter (fun work -> work.Cancel(); work.Dispose())
+        positionWork <- []
+        positionNotification <- false
+
+    member private this.setPositionOrderEnabled(enabled) =
+        positionStopped <- not enabled
+        this.cancelPositionOrder()
+        positionProgress <- TaskbarAppId.PositionProgress()
+        if enabled then this.requestPositionOrder("enabled")
+
+    member private this.requestPositionOrder(source: string) =
+        if this.positionEnabled then
+            if source = "desktop" then this.cancelPositionOrder()
+            if positionMovingTimer then
+                positionTimer |> Option.iter (fun timer -> timer.Dispose())
+                positionTimer <- None
+                positionMovingTimer <- false
+            positionMovingChecks <- 0
+            positionGeneration <- positionGeneration + 1L
+            positionChangedAt <- positionClock.ElapsedMilliseconds
+            positionNotification <- positionNotification || source = "desktop"
+#if DEBUG
+            TaskbarOrderTrace.write IntPtr.Zero "desktop-request"
+                (sprintf "source=%s generation=%d" source positionGeneration)
+#endif
+            if positionTimer.IsNone then
+                let delay = Services.settings.getValue "taskbarOrderDelayMilliseconds" |> unbox<int> |> max 100 |> min 10000
+                this.schedulePositionOrder(delay)
+
+    member private this.schedulePositionOrder(delay: int) =
+        if this.positionEnabled && positionTimer.IsNone then
+            positionTimer <- Some(ThreadHelper.cancelablePostBack delay (fun () ->
+                positionTimer <- None
+                if this.positionEnabled then
+                    let settle = Services.settings.getValue "taskbarOrderDelayMilliseconds" |> unbox<int> |> max 100 |> min 10000
+                    let remaining = int64 settle - (positionClock.ElapsedMilliseconds - positionChangedAt)
+                    if remaining > 0L then this.schedulePositionOrder(int remaining)
+                    else this.collectPositionOrder()))
+
+    member private this.collectPositionOrder() =
+        let generation = positionGeneration
+        let groups = this.groups.list |> List.filter (fun g -> not g.isExited)
+        let moving () = groups |> List.exists (fun g -> g.group.isInMoveSizeThreadSafe)
+        let deferMoving () =
+#if DEBUG
+            TaskbarOrderTrace.write IntPtr.Zero "desktop-moving" (sprintf "generation=%d count=%d" generation groups.Length)
+#endif
+            if TaskbarOrderPolicy.positionMovingRetry positionMovingChecks then
+                positionMovingChecks <- positionMovingChecks + 1
+                positionMovingTimer <- true
+                this.schedulePositionOrder(4000)
+        if groups.IsEmpty then
+            this.cancelPositionOrder()
+        elif moving () then deferMoving ()
+        else
+            let mutable remaining = groups.Length
+            let mutable snapshots = []
+            let finish () =
+                if TaskbarOrderPolicy.positionCollectionCurrent this.positionEnabled generation positionGeneration remaining then
+                    if moving () then deferMoving ()
+                    else
+                        let ordered = TaskbarOrderPolicy.positionOrder snapshots
+                        let work = new CancellationTokenSource()
+                        let token = work.Token
+                        positionWork <- work :: positionWork
+                        let progress = positionProgress
+                        let notification = positionNotification
+                        positionNotification <- false
+#if DEBUG
+                        TaskbarOrderTrace.write IntPtr.Zero "desktop-submit"
+                            (sprintf "generation=%d groups=%d collected=%d count=%d request=%d order=%s"
+                                generation groups.Length snapshots.Length ordered.Length (token.GetHashCode()) (TaskbarOrderTrace.handles ordered))
+#endif
+                        TaskbarAppId.orderDesktopPosition progress notification token ordered (fun delay ->
+                            invoker.asyncInvoke (fun () ->
+                                positionWork <- positionWork |> List.filter (fun item -> not (obj.ReferenceEquals(item, work)))
+                                work.Dispose()
+                                if this.positionEnabled && generation = positionGeneration && not token.IsCancellationRequested then
+                                    delay |> Option.iter this.schedulePositionOrder))
+            for group in groups do
+                group.invokeGroup (fun () ->
+                    let snapshot = try group.group.taskbarPositionSnapshot() with _ -> None
+                    invoker.asyncInvoke (fun () ->
+                        if generation = positionGeneration && this.positionEnabled then
+                            snapshot |> Option.iter (fun value -> snapshots <- value :: snapshots)
+                            remaining <- remaining - 1
+                            finish ()))
 
     member private this.groups : List2<GroupInfo> = groupCell.value.items
     member private this.isEmpty = this.groups.all(fun g -> g.isExited)
     member private this.isDragging = isDraggingCell.value || pendingSnapDrops > 0
     member private this.createGroup() =
         let group = GroupInfo()
+        group.group.taskbarPositionChanged.Add(fun source -> invoker.asyncInvoke (fun () -> this.requestPositionOrder(source)))
+        group.exited.Add(fun _ ->
+            TaskbarAppId.setPositionMoving group.hwnd [] false
+            invoker.asyncInvoke (fun () -> this.requestPositionOrder("group-removed")))
+        this.requestPositionOrder("group-added")
         let seededCentered = TabEdgeSettings.initialCenteredEdges Services.settings.root
         groupCell.map(fun g -> g.add(group))
         group.invokeGroup <| fun() -> 
@@ -333,6 +461,7 @@ type Desktop(notify:IDesktopNotification) as this =
 
 
     interface IDesktop with
+        member x.setPositionOrderEnabled(enabled) = this.setPositionOrderEnabled(enabled)
         member x.isDragging = this.isDragging
         member x.isEmpty = this.isEmpty
         member x.createGroup() = this.createGroup()

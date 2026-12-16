@@ -287,6 +287,7 @@ type IGroup =
     abstract member setTabEdge: IntPtr * TabEdges.Edge -> unit
 
 type IDesktop =
+    abstract member setPositionOrderEnabled : bool -> unit
     abstract member isDragging : bool
     abstract member isEmpty : bool
     abstract member createGroup: unit -> IGroup

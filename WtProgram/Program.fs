@@ -4230,6 +4230,7 @@ type Program() as this =
                 invoker.asyncInvoke(fun () -> (this :> IProgram).shutdown())
             elif not shutdownRequested then
                 shutdownRequested <- true
+                this.desktop.setPositionOrderEnabled(false)
                 let attempt = ShutdownDeadline.attempt
                 attempt "shutdown trace begin" ShutdownTrace.beginShutdown
                 attempt "watchdog stop" Watchdog.stop
@@ -4486,6 +4487,7 @@ type Program() as this =
             | ex -> ()  // Ignore errors when saving settings
 
             if value then
+                this.desktop.setPositionOrderEnabled(false)
                 StoreAppIdentity.releaseHostTabs None
                 // When disabling, save current tab group configuration first (with per-group tab position)
                 // As the save writes them (savedMembers): a window moved and
@@ -4532,6 +4534,7 @@ type Program() as this =
             else
                 // When enabling, restore saved tab group configuration
                 isDisabledCell.set(false)
+                this.desktop.setPositionOrderEnabled(true)
                 WinEventHooks.setEnabled true
 
                 // Suspend tab monitoring to prevent auto-grouping during restore

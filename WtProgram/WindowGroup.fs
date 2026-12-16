@@ -373,11 +373,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     let mutable lastReorderRefresh = -1000L
     let mutable taskbarOrderMode = unbox<string>(Services.settings.getValue "taskbarOrderMode")
     let mutable taskbarOrderEnabled = taskbarOrderMode <> "none"
-    let mutable taskbarPositionObserved : IntPtr list option = None
-    let mutable taskbarPositionCompleted : IntPtr list option = None
-    let mutable taskbarPositionRetries = 0
-    let mutable taskbarPositionProgress = TaskbarAppId.PositionProgress()
-    let mutable taskbarIdAppliedHook: IDisposable option = None
+    let taskbarPositionChangedEvent = Event<string>()
     let mutable taskbarOrderTimer : IDisposable option = None
     let mutable taskbarOrderWork : System.Threading.CancellationTokenSource option = None
     let mutable taskbarOrderChangedAt = 0L
@@ -456,21 +452,6 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 #if DEBUG
         Bemo.Win32.GroupCallTrace.Register(stripHwnd)
 #endif
-        taskbarIdAppliedHook <- Some(TaskbarAppId.groupIdApplied.Subscribe(fun group ->
-            if group = stripHwnd then
-                this.invokeAsync (fun () ->
-                    if taskbarOrderMode = "position" && not isDestroyed.value then
-                        taskbarOrderTimer |> Option.iter (fun timer -> timer.Dispose())
-                        taskbarOrderTimer <- None
-                        this.cancelTaskbarOrderWork()
-                        taskbarOrderCompleted <- None
-                        taskbarPositionCompleted <- None
-                        // Replace the group proof without touching worker-owned state.
-                        taskbarPositionProgress <-
-                            TaskbarOrderPolicy.positionProgressAfterNotification "id-applied" taskbarPositionProgress
-                            |> Option.defaultWith (fun () -> TaskbarAppId.PositionProgress())
-                        this.taskbarTabOrder() |> List.tryHead |> Option.iter (fun front ->
-                            this.requestTaskbarOrder(front, true, "id-applied")))))
         TopEdgeGuardPlacement.registerStripOwner stripHwnd
             VirtualDesktopGroups.stripOwnerRequest
 #if DEBUG
@@ -629,14 +610,20 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         // TabStrip owns a separate CellScope. Subscribe to explicit changes and
         // read the settled order on this group's thread after the strip batch.
         this.ts.orderChanged.Add(fun source ->
-            if taskbarOrderMode = "position" then
-                this.invokeAsync (fun () ->
-                    if taskbarOrderMode = "position" && not isDestroyed.value then
-                        let order: IntPtr list = this.taskbarTabOrder()
-#if DEBUG
-                        TaskbarOrderTrace.write this.hwnd "order-notice" (sprintf "source=%s count=%d order=%s" source order.Length (TaskbarOrderTrace.handles order))
-#endif
-                        order |> List.tryHead |> Option.iter (fun front -> this.requestTaskbarOrder(front, false, source))))
+            if taskbarOrderMode = "position" then taskbarPositionChangedEvent.Trigger(source))
+        let mutable positionGeometry = None
+        Cell.listen <| fun () ->
+            let bounds = placement.value |> Option.map (fun (rect, _) -> rect.x, rect.y, rect.width, rect.height)
+            let moving = inMoveSize.value
+            let members = this.windows.items.list
+            let observed = Some(bounds, moving, members)
+            // Cells also publish equal values; only actual changes restart settling.
+            if positionGeometry <> observed then
+                let wasMoving = positionGeometry |> Option.exists (fun (_, value, _) -> value)
+                positionGeometry <- observed
+                TaskbarAppId.setPositionMoving this.hwnd members moving
+                if taskbarOrderMode = "position" then
+                    taskbarPositionChangedEvent.Trigger(if moving && not wasMoving then "move-start" elif wasMoving && not moving then "move-end" else "geometry-membership")
 
         Cell.listen updateTabVisibility
 
@@ -1312,12 +1299,18 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         this.cancelTaskbarOrderWork()
         taskbarOrderObserved <- None
         taskbarOrderCompleted <- None
-        // Hiding or switching desktops cancels work, not the budget for this order.
-        if reason <> "desktop-transition" && reason <> "desktop-hidden" then
-            taskbarPositionObserved <- None
-            taskbarPositionCompleted <- None
-            taskbarPositionRetries <- 0
-            taskbarPositionProgress <- TaskbarAppId.PositionProgress()
+
+    member this.taskbarPositionChanged = taskbarPositionChangedEvent.Publish
+
+    // Read only on the group UI thread; shell eligibility remains worker-owned.
+    member this.taskbarPositionSnapshot() =
+        if isDestroyed.value || not desktopShown || not (this.windows.items.list |> List.forall this.isSameWindow) then None
+        else
+            placement.value |> Option.map (fun (rect, _) ->
+                this.hwnd, int64 rect.x, int64 rect.y, int64 rect.width, int64 rect.height,
+                this.taskbarTabOrder())
+
+    member this.taskbarPositionMembers() = this.taskbarTabOrder()
 
     member private this.taskbarTabOrder() =
         match !_ts with
@@ -1328,119 +1321,45 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             |> TaskbarOrderPolicy.tabOrder
 
     member private this.requestTaskbarOrder(front, force, source: string) =
-        if taskbarOrderEnabled && not isDestroyed.value then
-            let ordered = if taskbarOrderMode = "position" then this.taskbarTabOrder() else []
-            let front = if taskbarOrderMode = "position" then ordered |> List.tryHead |> Option.defaultValue front else front
+        if taskbarOrderMode = "position" then taskbarPositionChangedEvent.Trigger(source)
+        elif taskbarOrderEnabled && not isDestroyed.value then
             let members = Set.ofList this.windows.items.list
-            // Preserve the pre-minimize selection even while another desktop is shown.
             if members.Contains front then taskbarOrderFront <- Some front
             if not desktopShown || members.Count < 2 || not (members.Contains front) then
                 this.cancelTaskbarOrder(if not desktopShown then "desktop-hidden" elif members.Count < 2 then "too-few-members" else "front-missing")
             else
                 let observed = Some(front, members)
-                let changed =
-                    if taskbarOrderMode = "position" then
-                        let busy = taskbarOrderTimer.IsSome || taskbarOrderWork.IsSome
-                        TaskbarOrderPolicy.positionRequest force ordered taskbarPositionObserved taskbarPositionCompleted busy taskbarPositionRetries ||
-                        TaskbarOrderPolicy.positionNotificationRequest source ordered taskbarPositionObserved taskbarPositionCompleted busy taskbarPositionRetries
-                    else force || taskbarOrderObserved <> observed
-#if DEBUG
-                TaskbarOrderTrace.write this.hwnd "request" (sprintf "mode=%s count=%d changed=%b force=%b decision=%s reason=%s completed=%b order=%s accepted=%b source=%s"
-                    taskbarOrderMode members.Count (if taskbarOrderMode = "position" then taskbarPositionObserved <> Some ordered else taskbarOrderObserved <> observed) force (if changed then "Wait" else "Ignore")
-                    (if changed then "changed-or-unfinished" else "pending-completed-or-exhausted") (taskbarPositionCompleted = Some ordered) (TaskbarOrderTrace.handles ordered) changed source)
-#endif
-                if changed then
+                if force || taskbarOrderObserved <> observed then
                     taskbarOrderSource <- source
-#if DEBUG
-                    if taskbarOrderMode = "position" && source = "desktop" then
-                        TaskbarOrderTrace.write this.hwnd "retry-desktop-return" (sprintf "attempts=%d single=%b reason=budget-preserved" taskbarPositionRetries (taskbarPositionRetries >= TaskbarOrderPolicy.positionRetryLimit))
-#endif
-                    if taskbarPositionObserved <> Some ordered then taskbarPositionProgress <- TaskbarAppId.PositionProgress()
-                    taskbarPositionRetries <- TaskbarOrderPolicy.positionRetryCount ordered taskbarPositionObserved taskbarPositionRetries
-                    taskbarPositionObserved <- Some ordered
                     this.cancelTaskbarOrderWork()
                     taskbarOrderObserved <- observed
                     taskbarOrderChangedAt <- stripClock.ElapsedMilliseconds
                     taskbarOrderSettleMs <- Services.settings.getValue "taskbarOrderDelayMilliseconds" |> unbox<int> |> max 100 |> min 10000
                     if taskbarOrderTimer.IsNone then this.scheduleTaskbarOrder(max 1 taskbarOrderSettleMs)
 
-    member private this.retryTaskbarPosition() =
-        if taskbarOrderMode = "position" && not isDestroyed.value && desktopShown then
-            match TaskbarOrderPolicy.positionRetry false false taskbarPositionRetries with
-            | Some delay ->
-                taskbarPositionRetries <- taskbarPositionRetries + 1
-#if DEBUG
-                TaskbarOrderTrace.write this.hwnd "retry-scheduled" (sprintf "source=retry origin=%s attempt=%d delayMs=%d" taskbarOrderSource taskbarPositionRetries delay)
-#endif
-                this.scheduleTaskbarOrder(delay)
-            | None ->
-#if DEBUG
-                TaskbarOrderTrace.write this.hwnd "retry-exhausted" (sprintf "attempts=%d reason=bounded-button-churn" taskbarPositionRetries)
-#endif
-                ()
-
     member private this.scheduleTaskbarOrder(delay) =
-#if DEBUG
-        TaskbarOrderTrace.write this.hwnd "schedule" (sprintf "mode=%s delayMs=%d" taskbarOrderMode delay)
-#endif
         taskbarOrderTimer <- Some(ThreadHelper.cancelablePostBack delay (fun () ->
             this.withUpdate (fun () ->
                 taskbarOrderTimer <- None
-                if taskbarOrderEnabled && not isDestroyed.value && desktopShown then
+                if taskbarOrderMode = "active" && not isDestroyed.value && desktopShown then
                     match taskbarOrderObserved with
-                    | Some(front, _) when taskbarOrderMode = "position" && taskbarPositionObserved <> Some(this.taskbarTabOrder()) ->
-                        // A queued layout notification must still get its full settling time.
-                        this.requestTaskbarOrder(front, false, "reorder")
                     | Some(front, members) when members = Set.ofList this.windows.items.list ->
-                        let decision =
-                            if taskbarOrderMode = "position" then
-                                TaskbarOrderPolicy.decidePosition taskbarOrderSettleMs taskbarOrderChangedAt stripClock.ElapsedMilliseconds
-                                    (this.taskbarTabOrder()) taskbarPositionCompleted
-                            else TaskbarOrderPolicy.decide taskbarOrderSettleMs taskbarOrderChangedAt stripClock.ElapsedMilliseconds front members taskbarOrderCompleted
-#if DEBUG
-                        TaskbarOrderTrace.write this.hwnd "decision" (sprintf "mode=%s count=%d decision=%A reason=%s" taskbarOrderMode members.Count decision
-                            (match decision with TaskbarOrderPolicy.Wait _ -> "settling" | TaskbarOrderPolicy.Ignore -> "too-few-or-completed" | TaskbarOrderPolicy.Execute -> "settled-uncompleted"))
-#endif
-                        match decision with
+                        match TaskbarOrderPolicy.decide taskbarOrderSettleMs taskbarOrderChangedAt stripClock.ElapsedMilliseconds front members taskbarOrderCompleted with
                         | TaskbarOrderPolicy.Wait remaining -> this.scheduleTaskbarOrder(remaining)
                         | TaskbarOrderPolicy.Ignore -> ()
                         | TaskbarOrderPolicy.Execute ->
-#if DEBUG
-                            if taskbarOrderMode = "position" && taskbarPositionRetries > 0 then
-                                TaskbarOrderTrace.write this.hwnd "retry-execute" (sprintf "source=retry origin=%s attempt=%d" taskbarOrderSource taskbarPositionRetries)
-#endif
                             if members |> Seq.forall this.isSameWindow then
                                 let work = new System.Threading.CancellationTokenSource()
                                 let token = work.Token
-                                // A canceled partial rebuild must not reuse an older success.
                                 taskbarOrderCompleted <- None
-                                taskbarPositionCompleted <- None
                                 taskbarOrderWork <- Some work
-                                let ordered =
-                                    if taskbarOrderMode = "position" then this.taskbarTabOrder()
-                                    else front :: (zorderCell.value.list |> List.filter ((<>) front))
-                                let submit = if taskbarOrderMode = "position" then TaskbarAppId.orderPosition taskbarPositionProgress else TaskbarAppId.orderActive
-#if DEBUG
-                                TaskbarOrderTrace.write this.hwnd "submit" (sprintf "mode=%s count=%d order=%s source=%s origin=%s" taskbarOrderMode ordered.Length (TaskbarOrderTrace.handles ordered) (if taskbarPositionRetries > 0 then "retry" else taskbarOrderSource) taskbarOrderSource)
-#endif
-                                submit this.hwnd token ordered (fun succeeded ->
+                                let ordered = front :: (zorderCell.value.list |> List.filter ((<>) front))
+                                TaskbarAppId.orderActive this.hwnd token ordered (fun succeeded ->
                                     this.invokeAsync (fun () ->
                                         if not token.IsCancellationRequested && taskbarOrderEnabled && not isDestroyed.value then
                                             work.Dispose()
                                             taskbarOrderWork <- None
-                                            if succeeded then
-                                                taskbarOrderCompleted <- Some(front, members)
-                                                taskbarPositionCompleted <- Some ordered
-#if DEBUG
-                                                TaskbarOrderTrace.write this.hwnd "completed" (sprintf "mode=%s reason=registration-success order=%s" taskbarOrderMode (TaskbarOrderTrace.handles ordered))
-                                                if taskbarOrderMode = "position" then TaskbarOrderTrace.write this.hwnd "retry-stopped" "reason=success"
-#endif
-                                            else this.retryTaskbarPosition()))
-                            else
-#if DEBUG
-                                TaskbarOrderTrace.write this.hwnd "skipped" "reason=window-identity decision=Ignore"
-#endif
-                                this.retryTaskbarPosition()
+                                            if succeeded then taskbarOrderCompleted <- Some(front, members)))
                     | _ -> this.cancelTaskbarOrder("observation-or-membership-invalid")
                 else this.cancelTaskbarOrder(if taskbarOrderEnabled && not isDestroyed.value && not desktopShown then "desktop-hidden" else "disabled-destroyed-or-hidden"))))
 
@@ -2003,6 +1922,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         let unchanged = appliedStripView |> Option.exists (fun (oldShown, oldView) -> VirtualDesktopGroups.sameStripView shown oldShown view oldView)
         appliedStripView <- Some(shown, view)
         let orderDesktopChanged = stripView.current <> view.current
+        let orderVisibilityChanged = shown <> desktopShown
         let orderBecameShown = shown && not desktopShown
         if orderDesktopChanged then
             stripSwitchUntil <- stripClock.ElapsedMilliseconds + 1500L
@@ -2011,11 +1931,10 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             // A desktop switch drops what is waiting, but an order that was
             // completed stays valid: do not rebuild every group on each switch.
             let completed = taskbarOrderCompleted
-            let positionCompleted = taskbarPositionCompleted
             this.cancelTaskbarOrder("desktop-transition")
             taskbarOrderCompleted <- completed
-            taskbarPositionCompleted <- positionCompleted
         desktopShown <- shown
+        if taskbarOrderMode = "position" && (orderDesktopChanged || orderVisibilityChanged) then taskbarPositionChangedEvent.Trigger("desktop")
         if taskbarOrderEnabled && shown && (orderDesktopChanged || orderBecameShown) then
             let front =
                 if stripGroupMinimized then
@@ -2113,7 +2032,10 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     member this.isDesktopShownThreadSafe = desktopShown
     // Set at once from the main thread, ahead of applyDesktopState, so that
     // nothing asking in between is told the old answer.
-    member this.markDesktopShown(shown: bool) = desktopShown <- shown
+    member this.markDesktopShown(shown: bool) =
+        let changed = desktopShown <> shown
+        desktopShown <- shown
+        if changed then taskbarPositionChangedEvent.Trigger("desktop")
     member this.desktopHome
         with get() = desktopHomeValue
         and set(value: Guid option) = desktopHomeValue <- value
@@ -3508,6 +3430,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         released
 
     member this.onEnterMoveSize() =
+        TaskbarAppId.setPositionMoving this.hwnd this.windows.items.list true
         this.beginUserPlacement()
         snapRoomEvent.Trigger(true)
         inMoveSizeSnapshot <- true
@@ -4392,8 +4315,6 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             followerPlacements.CancelAll()
             pendingBackgroundMoves.Clear()
             sharedPlacementWrites.Clear()
-            taskbarIdAppliedHook |> Option.iter (fun hook -> hook.Dispose())
-            taskbarIdAppliedHook <- None
             this.cancelTaskbarOrder("destroyed")
             isDestroyed.set(true)
             this.windows.items.iter (CaptionDragTargets.remove captionDragOwner)

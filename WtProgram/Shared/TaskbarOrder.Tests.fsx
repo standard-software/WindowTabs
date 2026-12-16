@@ -4,8 +4,8 @@ open Bemo.TaskbarOrderPolicy
 
 let check name expected actual = if expected <> actual then failwithf "%s: expected %A, got %A" name expected actual
 check "legacy true" "active" (loadMode None (Some true))
-check "legacy false" "none" (loadMode None (Some false))
-check "legacy absent" "none" (loadMode None None)
+check "legacy false" "position" (loadMode None (Some false))
+check "legacy absent" "position" (loadMode None None)
 for mode in ["none"; "active"; "position"] do
     check "new key wins" mode (loadMode (Some mode) (Some true))
 check "invalid new key wins" "none" (loadMode (Some "invalid") (Some true))
@@ -14,14 +14,6 @@ check "top left right bottom, stable within bands" [10; 11; 21; 20; 30; 31; 40; 
 check "center x before y" [3; 2; 1; 4]
     (groupOrder [1, 0L, 100L, 20L, 20L; 2, 0L, 0L, 20L, 20L; 3, -100L, 500L, 20L, 20L; 4, 0L, -100L, 40L, 20L])
 check "half pixel centers" [2; 1] (groupOrder [1, 0L, 0L, 3L, 1L; 2, 0L, 50L, 2L, 1L])
-check "wait for quiet" (Wait 1) (decidePosition 2000 100L 2099L ordered None)
-check "execute after quiet" Execute (decidePosition 2000 100L 2100L ordered None)
-check "unchanged sequence" Ignore (decidePosition 2000 100L 2100L ordered (Some ordered))
-check "same members different order" Execute (decidePosition 2000 100L 2100L [2; 1] (Some [1; 2]))
-check "member added" Execute (decidePosition 2000 100L 2100L [1; 2; 3] (Some [1; 2]))
-check "member removed" Execute (decidePosition 2000 100L 2100L [1; 2] (Some [1; 2; 3]))
-check "empty" Ignore (decidePosition 2000 0L 2100L [] None)
-check "singleton" Ignore (decidePosition 2000 0L 2100L [1] None)
 check "legacy rebuild sequence" [2; 3; 2] (registrationPeers false [2; 3])
 check "position rebuild sequence" [2; 2; 3] (registrationPeers true [2; 3])
 // Model the shell assumption, including the documented first-call no-op.
@@ -50,15 +42,6 @@ check "retry backoff" [Some 1000; Some 2000; Some 4000; Some 4000; Some 4000; No
 check "success stops retries" None (positionRetry true false 0)
 check "cancellation stops retries" None (positionRetry false true 0)
 check "exhaustion stays stopped" None (positionRetry false false (positionRetryLimit + 1))
-for force in [false; true] do
-    check "same unfinished order accepted" true (positionRequest force requested (Some requested) None false 0)
-    check "completed order stays quiet" false (positionRequest force requested (Some requested) (Some requested) false 0)
-    check "pending order not duplicated" false (positionRequest force requested (Some requested) None true 0)
-    check "exhausted order not restarted" false (positionRequest force requested (Some requested) None false positionRetryLimit)
-check "different order replaces pending work" true (positionRequest false [3; 2; 1] (Some requested) None true 1)
-check "different order gets a new budget" true (positionRequest false [3; 2; 1] (Some requested) None false positionRetryLimit)
-check "membership change gets a new request" true (positionRequest true [1; 2] (Some requested) None false positionRetryLimit)
-check "older completion is unfinished" true (positionRequest false requested (Some requested) (Some [3; 2; 1]) false 0)
 // Model failures followed by readiness: no activation event is involved.
 let mutable retries = 0
 for succeeded in [false; false; true] do
@@ -83,16 +66,6 @@ check "excluded only completes without registrations" (Some []) excludedOnly
 check "excluded only stops retries" None (positionRetry excludedOnly.IsSome false 0)
 check "newly eligible peer invalidates prepared subset" false (prepared = Some [2])
 check "lost readiness invalidates completion" false (partial = prepared)
-for retries in [0; 2; positionRetryLimit] do
-    check "desktop return retains budget" retries (positionRetryCount requested (Some requested) retries)
-    check "changed order renews budget" 0 (positionRetryCount [3; 2; 1] (Some requested) retries)
-    check "changed membership renews budget" 0 (positionRetryCount [1; 2] (Some requested) retries)
-check "exhausted return allows one attempt" true (positionReturnRequest requested (Some requested) None false positionRetryLimit)
-check "return attempt does not schedule another retry" None (positionRetry false false (positionRetryCount requested (Some requested) positionRetryLimit))
-check "return never duplicates pending work" false (positionReturnRequest requested (Some requested) None true positionRetryLimit)
-check "completed return stays quiet" false (positionReturnRequest requested (Some requested) (Some requested) false positionRetryLimit)
-check "unused return budget uses normal requests" false (positionReturnRequest requested (Some requested) None false 2)
-
 // Synthetic button identities; preserve tab order rather than numeric order.
 let buttonOf memberId =
     match memberId with
@@ -128,27 +101,6 @@ check "stuck member stays separate" false (idPending ownedId false true false)
 check "given member stays separate" false (idPending ownedId false false true)
 check "application ID stays separate" false (idPending "id-1" false false false)
 check "owned ID prefix is case sensitive" false (idPending (ownedId.ToLowerInvariant()) false false false)
-
-// ID reapplication invalidates proof even when the order and ID values match.
-let completedBeforeNotification = [[5; 2; 7]; [4; 1]]
-let afterIdNotification = positionProgressAfterNotification "id-applied" completedBeforeNotification |> Option.defaultValue []
-check "ID notification drops completed button proofs" [] afterIdNotification
-check "ID notification registers previously completed buttons" [[5; 2; 7]; [4; 1]]
-    (pendingPositionButtons afterIdNotification buttons |> List.map (fun b -> b.members))
-check "desktop return keeps completed button proofs" (Some completedBeforeNotification)
-    (positionProgressAfterNotification "desktop" completedBeforeNotification)
-for retries in [0; 2; positionRetryLimit] do
-    check "ID notification keeps same-order retry count" retries (positionRetryCount requested (Some requested) retries)
-check "exhausted ID notification allows one attempt" true
-    (positionNotificationRequest "id-applied" requested (Some requested) None false positionRetryLimit)
-check "failed single attempt cannot schedule retries" None
-    (positionRetry false false (positionRetryCount requested (Some requested) positionRetryLimit))
-check "ordinary request cannot reopen exhausted budget" false
-    (positionNotificationRequest "reorder" requested (Some requested) None false positionRetryLimit)
-check "ID notification cannot duplicate pending work" false
-    (positionNotificationRequest "id-applied" requested (Some requested) None true positionRetryLimit)
-check "desktop single-attempt behavior is unchanged" true
-    (positionNotificationRequest "desktop" requested (Some requested) None false positionRetryLimit)
 
 #if DEBUG
 // Synthetic handles only. Diagnostics must survive an unavailable destination.
@@ -219,4 +171,85 @@ finally
     System.IO.File.Delete(tracePath)
     System.IO.File.Delete(tracePath + ".1")
 #endif
+
+// Entire desktop plans use synthetic handles and virtual-screen geometry.
+let spatial = positionOrder [
+    3, 0L, 0L, 20L, 20L, [30; 31]
+    2, -200L, 100L, 20L, 20L, [21; 20]
+    1, 0L, 0L, 20L, 20L, [11; 10]]
+check "cross-group center and identity ordering" [21; 20; 11; 10; 30; 31] spatial
+let crossButtons = positionButtons (fun a b -> Some(a % 2 = b % 2)) spatial
+check "button order crosses groups" [[21; 11; 31]; [20; 10; 30]] (crossButtons |> List.map (fun b -> b.members))
+check "unchanged button retained" [[20; 10; 30]]
+    (pendingPositionButtons [[21; 11; 31]] crossButtons |> List.map (fun b -> b.members))
+check "unknown buttons untouched" [] (pendingPositionButtons [] (positionButtons (fun _ _ -> None) spatial))
+check "shared pinned handle occurs once" [1; 2; 3]
+    (positionOrder [2, 0L, 0L, 1L, 1L, [1; 3]; 1, -1L, 0L, 1L, 1L, [1; 2]])
+check "group tie independent of input" [1; 2] (groupOrder [2, 0L, 0L, 2L, 2L; 1, 0L, 0L, 2L, 2L])
+
+check "button initial plus five retries" [true; true; true; true; true; true; false]
+    ([0 .. 6] |> List.map (positionButtonCanAttempt false))
+check "notification permits exhausted button once" true (positionButtonCanAttempt true 6)
+check "notification does not refill budget" false (positionButtonCanAttempt false 7)
+check "another button retains initial attempt" true (positionButtonCanAttempt false 0)
+check "exhausted notification has no retry chain" None (positionRetry false false 6)
+
+let isolated = positionButtons (fun a b -> if a = 99 || b = 99 then None else Some(a % 2 = b % 2)) [1; 99; 2; 3; 4]
+check "one unknown leaves other buttons pending" [[1; 3]; [2; 4]]
+    (pendingPositionButtons [] isolated |> List.map (fun b -> b.members))
+check "unknown window remains independent" [{ members = [99]; certain = false }]
+    (isolated |> List.filter (fun b -> not b.certain))
+let notifiedB = Set.ofList [2; 4]
+check "exhausted A ignores B notification" false
+    (positionButtonCanAttempt (positionButtonNotified false notifiedB [1; 3]) 6)
+check "exhausted B accepts own notification" true
+    (positionButtonCanAttempt (positionButtonNotified false notifiedB [2; 4]) 6)
+check "desktop return permits exhausted A" true
+    (positionButtonCanAttempt (positionButtonNotified true Set.empty [1; 3]) 6)
+check "unrelated order preserves running button" true (positionButtonUnchanged relation [2; 5; 4; 1] [4; 1])
+check "changed order stops running button" false (positionButtonUnchanged relation [2; 5; 1; 4] [4; 1])
+check "changed membership stops running button" false (positionButtonUnchanged relation [2; 5; 1] [4; 1])
+
+check "uncertain budget resets on resolution" 0 (positionResolvedAttempts true true 9)
+check "certain exhausted budget is retained" 6 (positionResolvedAttempts false true 6)
+check "uncertain polling remains bounded" 6 (positionResolvedAttempts true false 6)
+
+// Movement after the first registration stops without completing or spending budget.
+let completedBeforeMove = [[2; 4]]
+let attemptsBeforeMove = 3
+let interruptedAfterFirstRegistration = positionInterrupted true [0L; 0L; 0L] [1L; 0L; 0L]
+let completedAfterMove =
+    if not interruptedAfterFirstRegistration then [1; 3; 5] :: completedBeforeMove else completedBeforeMove
+let attemptsAfterMove =
+    attemptsBeforeMove + (if positionCountFailure false interruptedAfterFirstRegistration false then 1 else 0)
+check "movement retains unrelated completion" completedBeforeMove completedAfterMove
+check "movement does not complete partial button" [[1; 3; 5]]
+    (pendingPositionButtons completedAfterMove (positionButtons (fun a b -> Some(a % 2 = b % 2)) [1; 2; 3; 4; 5]) |> List.map (fun b -> b.members))
+check "move ending before continuation still interrupts old work" true (positionInterrupted false [0L; 0L] [1L; 0L])
+check "unrelated move leaves continuation intact" false (positionInterrupted false [0L; 0L] [0L; 0L])
+check "movement retains retry budget" attemptsBeforeMove attemptsAfterMove
+check "desktop cancellation does not count failure" false (positionCountFailure true false false)
+check "old collection cannot submit after desktop switch" false (positionCollectionCurrent true 7L 8L 0)
+check "new desktop collection can submit" true (positionCollectionCurrent true 8L 8L 0)
+check "movement polling has a fixed bound" [true; true; true; true; true; false; false]
+    ([0 .. 6] |> List.map positionMovingRetry)
+
+// B joins A without a notification while A is only partly registered.
+let originalPartition = positionButtons (fun a b -> Some(a % 2 = b % 2)) [1; 2; 3; 4; 5]
+let mergedPartition = positionButtons (fun _ _ -> Some true) [1; 2; 3; 4; 5]
+let continuationValid = positionPlanUnchanged false originalPartition mergedPartition
+let completedAfterMerge = if continuationValid then [[1; 3; 5]] else []
+check "unprocessed merge stops continuation" false continuationValid
+check "partial A is not completed after merge" [] completedAfterMerge
+check "merged plan retries whole button" [[1; 2; 3; 4; 5]]
+    (pendingPositionButtons completedAfterMerge mergedPartition |> List.map (fun b -> b.members))
+check "unnotified merge schedules retry" (Some 1000) (positionRetry continuationValid false 0)
+check "changed identity alone stops continuation" false (positionPlanUnchanged false originalPartition originalPartition)
+check "changed relation alone stops next button" false (positionPlanUnchanged true originalPartition mergedPartition)
+check "merge inherits spent attempts" 4 (positionInheritedAttempts [([1; 3; 5], 4); ([2; 4], 2)] [1; 2; 3; 4; 5])
+check "split inherits spent attempts" 4 (positionInheritedAttempts [([1; 2; 3; 4; 5], 4)] [2; 4])
+check "unrelated button retains budget" 0 (positionInheritedAttempts [([1; 3; 5], 6)] [2; 4])
+check "invalid plan retry is bounded" None (positionRetry false false positionRetryLimit)
+check "stable plan continues" true (positionPlanUnchanged true originalPartition originalPartition)
+
 printfn "Taskbar order tests passed."
