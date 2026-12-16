@@ -2,6 +2,13 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.16_next2
+
+- Taskbar button order: choose none, active tab first, or by position
+  - By position orders every taskbar button across tab groups:
+    group centre left to right (display by display), then tab order
+  - On by default; settings with active tab first on keep that
+
 ## version ss_2026.12.16_next1
 
 ## version ss_2026.12.16
