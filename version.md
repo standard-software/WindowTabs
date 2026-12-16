@@ -2,6 +2,10 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.16_next7
+
+- Fix: a tab tooltip could stay or appear over a tool button
+
 ## version ss_2026.12.16_next6
 
 - Tool buttons no longer show a tooltip (the add-tab buttons still do)
