@@ -5586,15 +5586,6 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 try Win32Menu.showAnchoredWithLeftDismiss consumeDismissPress anchor group.hwnd point scale (this.contextMenu(group.topWindow, scale, true)) darkMode
                 finally group.bb.write("contextMenuVisible", false)
 
-        member x.closeAllTooltip() =
-            let selectedCount =
-                try
-                    let order = this.ts.visualOrder.list |> List.map (fun (Tab hwnd) -> hwnd)
-                    this.closeAllSelectedTargets(order) |> CloseAllButtonPolicy.selectedCount
-                with _ -> None
-            match selectedCount with
-            | Some count -> Some(String.Format(Localization.getString "CloseSelectedTabsFormat", count))
-            | None -> Some(Localization.getString "CloseAllTabsOfGroup")
         // Only the close-all button follows the configured confirmation mode.
         member x.closeAllClick(button, point) =
             match button with
