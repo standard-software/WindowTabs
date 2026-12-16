@@ -10,7 +10,7 @@ namespace Bemo
 // Rectangles are (x, y, width, height). `frame` is the group's normalized
 // reference rectangle inset by an ordinary member's invisible frame;
 // `monitors` contains the
-// work area of the window's display for four-edge placement.
+// work areas clipped across the strip to the window's display in four-edge mode.
 module TabEdgeLayout =
     open TabEdges
 
@@ -43,11 +43,26 @@ module TabEdgeLayout =
     let topFrame ((fx, _, fw, _): Box) ((_, y, _, h): Box) : Box =
         fx, y, fw, h
 
-    /// Four-edge placement belongs to the window's monitor, even at a seam.
-    /// The caller resolves that monitor with MonitorFromWindow. Keep the
-    /// top-only path's existing all-monitor policy; no monitor means no evidence.
-    let placementMonitors topOnly home monitors =
-        if topOnly then monitors else home |> Option.toList
+    /// Extend coverage along the strip, but keep its thickness on the home
+    /// display. A neighbor across that boundary must not prevent folding.
+    /// Top-only retains its all-monitor policy; no home means no evidence.
+    let placementMonitors edge topOnly (home: Box option) (monitors: Box list) =
+        if topOnly then monitors
+        else
+            match home with
+            | None -> []
+            | Some ((hx, hy, hw, hh) as homeArea) ->
+                homeArea :: monitors
+                |> List.choose (fun (mx, my, mw, mh) ->
+                    let x, y, w, h =
+                        if runsHorizontally edge then
+                            let y = max hy my
+                            mx, y, mw, min (hy + hh) (my + mh) - y
+                        else
+                            let x = max hx mx
+                            x, my, min (hx + hw) (mx + mw) - x, mh
+                    if w > 0 && h > 0 then Some (x, y, w, h) else None)
+                |> List.distinct
 
     // ------------------------------------------------ outside or inside --
 
@@ -60,17 +75,24 @@ module TabEdgeLayout =
         if runsHorizontally edge then (if ox > 0 then max 0 oy else 0)
         else (if oy > 0 then max 0 ox else 0)
 
-    // One work area must show the full thickness and at least 90% of the
-    // length. Do not combine coverage from different displays.
+    // Combine only length intervals whose display shows the full thickness.
+    // Merge overlaps so mirrored or overlapping work areas never count twice.
     let private fitsOutside (edge: Edge) (monitors: Box list) ((sx, sy, sw, sh): Box) =
-        sw > 0 && sh > 0 &&
-        (monitors |> List.exists (fun (mx, my, mw, mh) ->
-            let ox = max 0 (min (mx + mw) (sx + sw) - max mx sx)
-            let oy = max 0 (min (my + mh) (sy + sh) - max my sy)
-            if runsHorizontally edge then
-                oy = sh && int64 ox * 10L >= int64 sw * 9L
-            else
-                ox = sw && int64 oy * 10L >= int64 sh * 9L))
+        let horizontal = runsHorizontally edge
+        let intervals =
+            monitors |> List.choose (fun (mx, my, mw, mh) ->
+                let first, last, fullThickness =
+                    if horizontal then
+                        max mx sx, min (mx + mw) (sx + sw), my <= sy && my + mh >= sy + sh
+                    else
+                        max my sy, min (my + mh) (sy + sh), mx <= sx && mx + mw >= sx + sw
+                if fullThickness && last > first then Some (first, last) else None)
+            |> List.sort
+        let covered, _ =
+            intervals |> List.fold (fun (total, previousEnd) (first, last) ->
+                let start = previousEnd |> Option.map (max first) |> Option.defaultValue first
+                total + max 0L (int64 last - int64 start), Some (max start last)) (0L, None)
+        sw > 0 && sh > 0 && covered * 10L >= int64 (if horizontal then sw else sh) * 9L
 
     let private showsInsideForStrip edge monitors inside outside visibleOutside =
         not (fitsOutside edge monitors visibleOutside) &&

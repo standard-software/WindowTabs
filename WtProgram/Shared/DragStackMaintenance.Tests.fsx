@@ -42,7 +42,9 @@ let home, neighbor = rect (0,0,200,200), rect (0,-200,200,200)
 for topOnly in [false;true] do
     let decorator : WindowDecorator = {
         windowBounds = rect (20,0,100,100)
-        monitorBounds = List2(TabEdgeLayout.placementMonitors topOnly (Some home) [home;neighbor])
+        monitorBounds = List2(TabEdgeLayout.placementMonitors TabEdges.Edge.Top topOnly (Some (home.x, home.y, home.width, home.height))
+            [home.x, home.y, home.width, home.height; neighbor.x, neighbor.y, neighbor.width, neighbor.height]
+            |> List.map (fun (x,y,w,h) -> Rect(Pt(x,y), Sz(w,h))))
         decoratorHeight = 20; decoratorHeightOffset = 0
         decoratorIndentFlipped = 0; decoratorIndentFlippedRight = 0
         decoratorIndentNormal = 0; decoratorIndentNormalRight = 0 }
@@ -51,4 +53,16 @@ for topOnly in [false;true] do
     let straddled = { decorator with windowBounds = rect (20,-40,100,140) }
     equal "straddling top uses home boundary" (not topOnly)
         (straddled.placementFor(TabBehaviorPolicy.verticalAuto, not topOnly) |> fst)
+for topOnly in [false;true] do
+    for y in [0;40] do
+        let areas = TabEdgeLayout.placementMonitors TabEdges.Edge.Top topOnly
+                        (Some (0,0,200,200)) [0,0,200,200;200,0,200,200]
+        let decorator : WindowDecorator = {
+            windowBounds = rect (100,y,200,100)
+            monitorBounds = List2(areas |> List.map rect)
+            decoratorHeight = 20; decoratorHeightOffset = 0
+            decoratorIndentFlipped = 0; decoratorIndentFlippedRight = 0
+            decoratorIndentNormal = 0; decoratorIndentNormalRight = 0 }
+        equal "production top span folds only at top boundary" (y = 0)
+            (decorator.placementFor(TabBehaviorPolicy.verticalAuto, not topOnly) |> fst)
 printfn "DragStackMaintenance: %d checks passed" checks

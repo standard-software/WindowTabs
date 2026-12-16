@@ -1157,10 +1157,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         | Some(windowBounds), Some(hwnd) ->
             let box (r: Rect) = r.x, r.y, r.width, r.height
             let frame = this.stripFrame hwnd windowBounds
-            let monitors =
-                TabEdgeLayout.placementMonitors false
-                    (Mon.fromHwnd(hwnd) |> Option.map (fun m -> box m.workRect))
-                    (Mon.all.list |> List.map (fun m -> box m.workRect))
+            let home = Mon.fromHwnd(hwnd) |> Option.map (fun m -> box m.workRect)
+            let allMonitors = Mon.all.list |> List.map (fun m -> box m.workRect)
             let topCorner =
                 if this.ts.topShows then
                     let b = top.bounds
@@ -1172,6 +1170,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 | Some(values) ->
                     let scale = TabStripDecorator.sideScale edge frame top.scale
                     let spec, appearance = this.edgeSpec edge values scale
+                    let monitors = TabEdgeLayout.placementMonitors edge false home allMonitors
                     let placed = TabEdgeLayout.place spec frame monitors (topCorner @ bottomCorner)
                     let (x, y, w, h) = placed.rect
                     this.ts.setTextBottomInside(edge, defaultArg values.textBottomInside true)
@@ -1212,9 +1211,12 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         let decorator =  {
             windowBounds = topBounds
             monitorBounds =
-                List2(TabEdgeLayout.placementMonitors (TabEdges.isTopOnly this.ts.allowedEdges)
-                    (group.tryTopWindow |> Option.bind Mon.fromHwnd |> Option.map (fun m -> m.workRect))
-                    (Mon.all.list |> List.map (fun m -> m.workRect)))
+                let box (r: Rect) = r.x, r.y, r.width, r.height
+                TabEdgeLayout.placementMonitors TabEdges.Edge.Top (TabEdges.isTopOnly this.ts.allowedEdges)
+                    (group.tryTopWindow |> Option.bind Mon.fromHwnd |> Option.map (fun m -> box m.workRect))
+                    (Mon.all.list |> List.map (fun m -> box m.workRect))
+                |> List.map (fun (x, y, w, h) -> Rect(Pt(x, y), Sz(w, h)))
+                |> fun bounds -> List2(bounds)
             decoratorHeight = appearance.tabHeight
             decoratorHeightOffset = appearance.tabHeightOffset
             decoratorIndentFlipped = appearance.tabIndentFlipped
