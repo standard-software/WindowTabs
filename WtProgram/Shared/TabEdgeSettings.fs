@@ -278,7 +278,10 @@ module TabEdgeSettings =
     let menuEnabled settings = settings.position <> "none" && settings.groupMenu
     let closeEnabled settings = settings.position <> "none" && settings.closeAll
 
-    /// Missing new settings inherit the effective legacy defaults, including top-end close.
+    [<Literal>]
+    let toolButtonItemsKey = "ToolButtonItems"
+
+    /// Missing items use their defaults; the old group menu and close choices are inherited.
     let toolButtons (root: JObject) =
         let allowed = allowedOf root
         let legacyClose = closeAllPositions root |> Set.exists (fun (edge, _) -> TabEdges.isAllowed allowed edge)
@@ -286,12 +289,22 @@ module TabEdgeSettings =
             match stringIn root "ToolButtonsPosition" with
             | Some value -> toolButtonPositions |> List.tryFind (fun p -> String.Equals(p, value, StringComparison.OrdinalIgnoreCase)) |> Option.defaultValue "none"
             | None -> if legacyClose then "first" else "none"
-        let menu = defaultArg (boolIn root "ToolButtonsGroupMenu") false
+        let items =
+            match propertyOf root toolButtonItemsKey with
+            | Some(:? JObject as value) -> value
+            | _ -> JObject()
+        let item key fallback = defaultArg (boolIn items key) fallback
+        let inherited key fallback =
+            if propertyOf root toolButtonItemsKey |> Option.isNone then
+                defaultArg (boolIn root key) fallback
+            else fallback
+        let closeDefault = inherited "ToolButtonsCloseAll" legacyClose
+        let menu = item "GroupMenu" (inherited "ToolButtonsGroupMenu" false)
         { position = position; groupMenu = menu
-          settingsButton = defaultArg (boolIn root "ToolButtonsSettings") false
-          snapLeftButton = defaultArg (boolIn root "ToolButtonsSnapLeft") false
-          snapRightButton = defaultArg (boolIn root "ToolButtonsSnapRight") false
-          closeAll = defaultArg (boolIn root "ToolButtonsCloseAll") legacyClose
+          settingsButton = item "Settings" true
+          snapLeftButton = item "SnapLeft" true
+          snapRightButton = item "SnapRight" true
+          closeAll = item "CloseAll" closeDefault
           hideGroupItems = position <> "none" && menu && defaultArg (boolIn root "HideGroupItemsInTabMenu") true }
         |> restoreDefaultToolButton
 
@@ -404,19 +417,36 @@ module TabEdgeSettings =
         | Some(p) -> p.Value <- value
         | None -> o.Add(key, value)
 
+    let private removeOldToolButtonItems (root: JObject) =
+        let keys = [ "ToolButtonsGroupMenu"; "ToolButtonsSettings"; "ToolButtonsSnapLeft"; "ToolButtonsSnapRight"; "ToolButtonsCloseAll" ]
+        root.Properties()
+        |> Seq.filter (fun p -> keys |> List.exists (fun key -> String.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)))
+        |> Seq.toList
+        |> List.iter (fun p -> p.Remove())
+
+    let private writeToolButtonItems (root: JObject) settings =
+        let items = JObject()
+        put items "GroupMenu" (JValue(settings.groupMenu))
+        put items "Settings" (JValue(settings.settingsButton))
+        put items "SnapLeft" (JValue(settings.snapLeftButton))
+        put items "SnapRight" (JValue(settings.snapRightButton))
+        put items "CloseAll" (JValue(settings.closeAll))
+        put root toolButtonItemsKey items
+        removeOldToolButtonItems root
+
     let writeToolButtons (root: JObject) settings =
         put root "ToolButtonsPosition" (JValue(settings.position))
-        put root "ToolButtonsGroupMenu" (JValue(settings.groupMenu))
-        put root "ToolButtonsSettings" (JValue(settings.settingsButton))
-        put root "ToolButtonsSnapLeft" (JValue(settings.snapLeftButton))
-        put root "ToolButtonsSnapRight" (JValue(settings.snapRightButton))
-        put root "ToolButtonsCloseAll" (JValue(settings.closeAll))
+        writeToolButtonItems root settings
         put root "HideGroupItemsInTabMenu" (JValue(settings.hideGroupItems))
 
-    /// Materialize migration in memory; the normal settings save persists it once.
+    /// Materialize migration in memory; preserve unrelated stored preferences.
     let migrateToolButtons (root: JObject) =
+        let settings = toolButtons root
         if propertyOf root "ToolButtonsPosition" |> Option.isNone then
-            writeToolButtons root (toolButtons root)
+            put root "ToolButtonsPosition" (JValue(settings.position))
+        if propertyOf root toolButtonItemsKey |> Option.isNone then
+            writeToolButtonItems root settings
+        removeOldToolButtonItems root
 
     /// Check the edges (the dialog keeps at least one checked).
     let writeListed (root: JObject) (edges: Edge list) =

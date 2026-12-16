@@ -116,7 +116,7 @@ for dark in [false; true] do
     setLanguage language
     DarkMode.darkModeEnabled <- dark
     SettingsDpi.setCurrent 1.0
-    root <- Newtonsoft.Json.Linq.JObject.Parse("{\"ToolButtonsPosition\":\"first\",\"ToolButtonsCloseAll\":true}")
+    root <- Newtonsoft.Json.Linq.JObject.Parse("{\"ToolButtonsPosition\":\"first\",\"ToolButtonItems\":{\"GroupMenu\":false,\"Settings\":false,\"SnapLeft\":false,\"SnapRight\":false,\"CloseAll\":true}}")
     let view = AppearanceView()
     view.refresh()
     use form = new Form(AutoScaleMode=AutoScaleMode.None,Size=Size(800,616),Location=Point(-20000,-20000))

@@ -10,9 +10,9 @@ open Bemo
 open Newtonsoft.Json.Linq
 let check name expected actual = if expected <> actual then failwith name
 let defaults = TabEdgeSettings.toolButtons (JObject())
-check "settings defaults off" false defaults.settingsButton
-check "left defaults off" false defaults.snapLeftButton
-check "right defaults off" false defaults.snapRightButton
+check "settings defaults on" true defaults.settingsButton
+check "left defaults on" true defaults.snapLeftButton
+check "right defaults on" true defaults.snapRightButton
 for settingsButton in [false;true] do
  for left in [false;true] do
   for right in [false;true] do
@@ -55,11 +55,11 @@ for enabled in [false;true] do
 check "cursor key is case insensitive" false (TabEdgeSettings.snapButtonMoveCursor (JObject.Parse("{\"snapbuttonmovecursor\":false}")))
 printfn "PASS: cursor preference defaults, validation and persistence"
 
-// The checklist keeps the existing five boolean keys, including when hidden.
+// The checklist keeps five boolean items in one object, including when hidden.
 for keep in 0..4 do
  let checks = [0..4] |> List.map ((=) keep)
  check "only checked item is protected" (checks |> List.map not) (TabEdgeSettings.toolButtonChecksEnabled true checks)
- let requested = {defaults with position="none"; groupMenu=checks.[0]; settingsButton=checks.[1]; snapLeftButton=checks.[2]; snapRightButton=checks.[3]; closeAll=checks.[4]}
+ let requested = {defaults with position="none"; hideGroupItems=false; groupMenu=checks.[0]; settingsButton=checks.[1]; snapLeftButton=checks.[2]; snapRightButton=checks.[3]; closeAll=checks.[4]}
  let root = JObject()
  TabEdgeSettings.writeToolButtons root requested
  let loaded = TabEdgeSettings.toolButtons (JObject.Parse(root.ToString()))
@@ -73,3 +73,48 @@ for shown in [false;true] do
    let tools = { defaults with position=(if shown then "first" else "none"); snapLeftButton=left; snapRightButton=right }
    check "cursor enablement follows visible snap buttons" (shown && (left || right)) (TabEdgeSettings.snapCursorEnabled tools)
 printfn "PASS: cursor setting enablement matrix"
+
+check "menu defaults off" false defaults.groupMenu
+check "old group menu on is kept" true (TabEdgeSettings.toolButtons (JObject.Parse("""{"ToolButtonsGroupMenu":true}"""))).groupMenu
+check "position keeps legacy default" "first" defaults.position
+check "close keeps legacy default" true defaults.closeAll
+let oldKeys = ["ToolButtonsGroupMenu"; "ToolButtonsSettings"; "ToolButtonsSnapLeft"; "ToolButtonsSnapRight"; "ToolButtonsCloseAll"]
+let assertNoOldKeys (root: JObject) =
+ for key in oldKeys do
+  check "old keys removed regardless of case" false (root.Properties() |> Seq.exists (fun p -> System.String.Equals(p.Name,key,System.StringComparison.OrdinalIgnoreCase)))
+for close in [false;true] do
+ for position in ["none";"Right"] do
+  let root = JObject()
+  for key in oldKeys do root.[key] <- JValue(false)
+  root.["ToolButtonsCloseAll"] <- JValue(close)
+  root.["ToolButtonsPosition"] <- JValue(position)
+  root.["HideGroupItemsInTabMenu"] <- JValue(true)
+  let loaded = TabEdgeSettings.toolButtons root
+  check "old false choices become on" [true;true;true] [loaded.settingsButton;loaded.snapLeftButton;loaded.snapRightButton]
+  check "old group menu choice survives" false loaded.groupMenu
+  check "old close choice survives without repair" close loaded.closeAll
+  TabEdgeSettings.migrateToolButtons root
+  assertNoOldKeys root
+  check "migration preserves position" position (string root.["ToolButtonsPosition"])
+  check "migration preserves hidden menu preference" true (root.["HideGroupItemsInTabMenu"].Value<bool>())
+  check "migration round trip" loaded (TabEdgeSettings.toolButtons (JObject.Parse(root.ToString())))
+  let saved = root.ToString()
+  TabEdgeSettings.migrateToolButtons root
+  check "migration is idempotent" saved (root.ToString())
+let root = JObject.Parse("""{"ToolButtonItems":{"GroupMenu":false,"Settings":false,"SnapLeft":false,"SnapRight":true,"CloseAll":false},"toolbuttonscloseall":true}""")
+let selected = TabEdgeSettings.toolButtons root
+TabEdgeSettings.migrateToolButtons root
+check "new explicit off choices survive migration" selected (TabEdgeSettings.toolButtons root)
+check "new choices take precedence" [false;false;false;true;false] [selected.groupMenu;selected.settingsButton;selected.snapLeftButton;selected.snapRightButton;selected.closeAll]
+TabEdgeSettings.writeToolButtons root selected
+assertNoOldKeys root
+check "new settings serialize and reload" selected (TabEdgeSettings.toolButtons (JObject.Parse(root.ToString())))
+let partial = TabEdgeSettings.toolButtons (JObject.Parse("""{"toolbuttonitems":{"settings":false},"ToolButtonsCloseAll":false}"""))
+check "missing items use independent defaults" [false;false;true;true;true] [partial.groupMenu;partial.settingsButton;partial.snapLeftButton;partial.snapRightButton;partial.closeAll]
+let empty = TabEdgeSettings.toolButtons (JObject.Parse("""{"ToolButtonItems":{"GroupMenu":false,"Settings":false,"SnapLeft":false,"SnapRight":false,"CloseAll":false}}"""))
+check "all off still repairs close" true empty.closeAll
+let legacyHidden = JObject.Parse("""{"TabEdgeTop":{"closeAllButtonEnd":false,"closeAllButtonStart":false}}""")
+let hidden = TabEdgeSettings.toolButtons legacyHidden
+check "legacy hidden position retained" "none" hidden.position
+check "legacy close default retained" false hidden.closeAll
+printfn "PASS: object migration, legacy close, missing items, cleanup and one-time defaults"
