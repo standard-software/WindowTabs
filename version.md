@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.16_next3
+
+- Fix: a window spread across two displays side by side
+  put its tabs inside the window
+
 ## version ss_2026.12.16_next2
 
 - Taskbar button order: choose none, active tab first, or by position
