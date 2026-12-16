@@ -1804,6 +1804,12 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let clientY = c.Y - loc.y
             clientX < 0 || clientX >= sz.width || clientY < 0 || clientY >= sz.height)
 
+    member private this.cursorOnToolButton (c: System.Drawing.Point) =
+        this.shownStripRects |> List.exists (fun (edge, loc, sz) ->
+            let pt = Pt(c.X - loc.x, c.Y - loc.y)
+            pt.x >= 0 && pt.x < sz.width && pt.y >= 0 && pt.y < sz.height &&
+            AddTabButton.suppressTooltip (this.addButtonAt edge pt))
+
     // Polling fallback for stuck tooltips. Called from tooltipHideTimer; the
     // body lives on a member (not inline in the do block) so this.ts and
     // this.location resolve through normal forward-reference handling.
@@ -1814,11 +1820,12 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // the case where the cursor moves to a display that sits to the left of
     // the strip's own display. Rectangle-only containment catches that.
     member private this.tryHideTooltipIfCursorLeft() =
-        if tooltipForm.Visible then
+        if tooltipForm.Visible || (!pendingTooltipTab).IsSome then
             try
                 let c = System.Windows.Forms.Cursor.Position
                 let outsideStrip = this.cursorOutsideStrips c
-                if outsideStrip then
+                if this.cursorOnToolButton c then dismissTooltip()
+                elif tooltipForm.Visible && outsideStrip then
                     lastToolTipTab := None
                     pendingTooltipTab := None
                     tooltipTimer.Stop()
@@ -1978,6 +1985,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member private this.updateTooltipTarget(target, tooltipHit) =
         match target with
         | _ when not this.tooltipEligible -> dismissTooltip()
+        // Recheck the real cursor: a queued target can survive a layout change.
+        | _ when this.cursorOnToolButton System.Windows.Forms.Cursor.Position -> dismissTooltip()
         | Choice1Of2 tab -> this.updateTooltipWithHit(tab, tooltipHit)
         | Choice2Of2(edge, slot, _) ->
             dismissPreview()
@@ -2137,6 +2146,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             // Update tooltip using overlap-midpoint hit test (ignores tab curves and z-order)
             let tooltipTab = if this.tooltipEligible then this.tooltipWithAddButton edge pt addHit else None
             this.movePreview tooltipTab
+            if AddTabButton.suppressTooltip addHit then dismissTooltip()
             match this.tooltipTarget edge addHit tooltipTab with
             | Some(tab) ->
                 if !lastToolTipTab <> Some(tab) then
@@ -2178,6 +2188,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             // click.
             let addHit = this.addButtonAt edge pt
             this.setAddTabHover (addHit |> Option.map (fun slot -> edge, slot))
+            if AddTabButton.suppressTooltip addHit then dismissTooltip()
             let addPressed = addTabPress
 #if DEBUG
             let traceMenuPress phase =
@@ -2257,6 +2268,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                     | None -> this.location
             let clientPt = Pt(c.X - loc.x, c.Y - loc.y)
             let addHit = if window.hasCapture then None else this.addButtonAt edge clientPt
+            if AddTabButton.suppressTooltip addHit then dismissTooltip()
             if window.hasCapture.not && (addHit.IsSome || (this.tooltipWithAddButton edge clientPt addHit).IsSome) then
                 this.setPt(Some(clientPt))
                 hoverCell.set(this.hitWithAddButton edge clientPt addHit)

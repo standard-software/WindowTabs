@@ -75,6 +75,12 @@ module AddTabButton =
         | SnapRight
         | CloseAll of atStart: bool
 
+    // Tool buttons suppress both visible and pending tooltips.
+    let suppressTooltip hit =
+        match hit with
+        | None | Some AtStart | Some AtEnd -> false
+        | Some _ -> true
+
 
     // Cache the six-tooth directions; only size and position vary per draw.
     let private settingsToothDirections =
