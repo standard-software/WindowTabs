@@ -2,6 +2,8 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.16_next1
+
 ## version ss_2026.12.16
 
 - Store apps (Sticky Notes, Calculator, ...) can be set up one by one

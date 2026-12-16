@@ -2,6 +2,8 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.12.16_next1
+
 ## version ss_2026.12.16
 
 - ストアアプリ（付箋、電卓など）を、プログラムタブでアプリごとに設定できるように
