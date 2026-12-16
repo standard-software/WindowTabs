@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.16_next5
+
+- Close all tabs dialog: no longer blocks other windows;
+  pressing the close-all tool button again closes it
+
 ## version ss_2026.12.16_next4
 
 - Tool buttons: the settings and snap left/right buttons are turned on
