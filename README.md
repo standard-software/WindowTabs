@@ -4,7 +4,7 @@
 
 ![Tabs](README_Image/Tabs.png)
 
-https://github.com/user-attachments/assets/ecd3a032-ba45-427c-9eef-5b80f7664a28
+https://github.com/user-attachments/assets/89d04d51-f0cf-4160-81b2-069f421262a6
 
 WindowTabs brings windows from different apps together in a tabbed interface on Windows.
 
@@ -73,7 +73,7 @@ If you have any feedback, I'd love to hear it on GitHub Issues.
 ## Download
 
 Supported: Windows 10 / Windows 11  
-Latest version: ss_2026.12.15_next8 · [Release notes version.md](version.md)
+Latest version: ss_2026.12.16 · [Release notes version.md](version.md)
 
 <a href="https://github.com/standard-software/WindowTabs/releases">![GitHub Downloads (all assets, all releases)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstandard-software%2FWindowTabs%2Fbadge-data%2Fdownloads.json)</a>
 
@@ -269,6 +269,8 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 ## Saving and restoring
 
 Tab groups are saved every 10 seconds and restored after WindowTabs or Windows restarts. Workspaces let you save and recall layouts, decorations, pins, names, and alignment.
+
+![Workspace settings](README_Image/SettingsWorkspace.png)
 
 <details>
 <summary>Restore behavior and virtual desktops</summary>

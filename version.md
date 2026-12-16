@@ -2,44 +2,24 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
-## version ss_2026.12.15_next8
-
-- Settings tool button: a six-tooth gear icon
-
-## version ss_2026.12.15_next7
-
-- Update notice: shorter title and body (the toast is one line lower),
-  and a gear button that opens the "Automatically check for updates"
-  setting on the General page
-
-## version ss_2026.12.15_next6
-
-- A window that moves itself back right after joining a group (WSL Chrome)
-  is put back into the group instead of pulling the whole group after it
-
-## version ss_2026.12.15_next5
-
-- Position Move menu: Snap Maximize (was Snap Display) right after Snap Bottom
-  - Snap Desktop moves into its own block
-
-## version ss_2026.12.15_next4
-
-- Settings, Programs tab: the program name, delete, Tabs and auto-grouping
-  columns stay in place while the category columns scroll sideways
-
-## version ss_2026.12.15_next3
-
-- Tool buttons bring the group's current tab to the front before their action
-- Menus: opening another submenu no longer closes the whole menu
-  when no window was in the foreground
-- Tab strips are no longer closed by Alt+F4
-
-## version ss_2026.12.15_next2
+## version ss_2026.12.16
 
 - Store apps (Sticky Notes, Calculator, ...) can be set up one by one
   in the Programs tab, instead of all together as ApplicationFrameHost.exe (#42)
-
-## version ss_2026.12.15_next1
+- Tool buttons bring the group's current tab to the front before their action
+- Fix: opening another submenu when no window was in the foreground
+  closed the whole menu
+- Tab strips are no longer closed by Alt+F4
+- Settings, Programs tab: the program name, delete, Tabs and auto-grouping
+  columns stay in place while the category columns scroll sideways
+- Position Move menu: Snap Display is renamed Snap Maximize
+  and moves right after Snap Bottom
+- Fix: joining a window such as WSL Chrome pulled the whole group
+  to that window's old position
+- Update notice: shorter title and body (the toast is one line lower)
+  - Buttons "Update now" and "Not today"
+  - A gear button opens the "Automatically check for updates" setting
+- Settings tool button: a six-tooth gear icon
 
 ## version ss_2026.12.15
 

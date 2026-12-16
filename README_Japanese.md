@@ -4,7 +4,7 @@
 
 ![Tabs](README_Image/Tabs.png)
 
-https://github.com/user-attachments/assets/ecd3a032-ba45-427c-9eef-5b80f7664a28
+https://github.com/user-attachments/assets/89d04d51-f0cf-4160-81b2-069f421262a6
 
 WindowTabs は、さまざまなアプリのウィンドウをタブでまとめて操作する Windows 用ツールです。
 
@@ -73,7 +73,7 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 ## ダウンロード
 
 対応: Windows 10 / Windows 11  
-最新バージョン: ss_2026.12.15_next8 · [変更履歴 version_Japanese.md](version_Japanese.md)
+最新バージョン: ss_2026.12.16 · [変更履歴 version_Japanese.md](version_Japanese.md)
 
 <a href="https://github.com/standard-software/WindowTabs/releases">![GitHub Downloads (all assets, all releases)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstandard-software%2FWindowTabs%2Fbadge-data%2Fdownloads.json)</a>
 
@@ -269,6 +269,8 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 ## 保存と復元
 
 タブグループは10秒ごとに保存され、WindowTabs や Windows の再起動後も復元されます。「ワークスペース」では配置・装飾・ピン・名前・寄せを保存して呼び出せます。
+
+![ワークスペースの設定](README_Image/SettingsWorkspace_Japanese.png)
 
 <details>
 <summary>復元の条件と仮想デスクトップ</summary>
