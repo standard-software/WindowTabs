@@ -173,6 +173,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     let _os = OS()
     let taskbar = _os.getTaskbar()
     let tabMovedEvent = Event<_>()
+    let orderChangedEvent = Event<string>()
     let contentBoundsCell = Cell.create(Rect())
     let appearanceCell = Cell.create(None)
     let foregroundCell = Cell.create(None:Tab option)
@@ -358,6 +359,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     let addEvent(evt,handler) =
         eventHandlersCell.map(fun s -> s.add(_os.setSingleWinEvent evt handler))
     do
+        // Direct events cross CellScope boundaries; dependency tracking cannot.
+        (tabEdgeCell :> ICellOutput<_>).changed.Add(fun () -> orderChangedEvent.Trigger("edge"))
+        (pinnedTabsCell :> ICellOutput<_>).changed.Add(fun () -> orderChangedEvent.Trigger("pin"))
         dragScrollTimer.Tick.Add(fun _ ->
             match dragScrollTarget with
             | Some(edge, pt) when (Control.MouseButtons &&& MouseButtons.Left) <> MouseButtons.None ->
@@ -826,7 +830,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         if not (List.isEmpty moving) then
             let movingSet = Set.ofList moving
             let order = visualOrderCell.value.list
-            visualOrderCell.set(List2((order |> List.filter (movingSet.Contains >> not)) @ (order |> List.filter movingSet.Contains)))
+            this.setOrder("edge", List2((order |> List.filter (movingSet.Contains >> not)) @ (order |> List.filter movingSet.Contains)))
         this.normalizeVisualOrder()
         Cell.endUpdate()
 
@@ -860,7 +864,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                         Services.program.setWindowAlignment(hwnd, Some alignment)
                         Services.program.setWindowAlignmentEdge(hwnd, p.edge)
                 // Preserve displayed order when stored alignment zones share one pin row.
-                visualOrderCell.set(List2((order |> List.filter (moving.Contains >> not)) @ (order |> List.filter moving.Contains)))
+                this.setOrder("edge", List2((order |> List.filter (moving.Contains >> not)) @ (order |> List.filter moving.Contains)))
                 this.normalizeVisualOrder()
             finally Cell.endUpdate()
 
@@ -2862,7 +2866,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                         added |> List.map (fun (Tab h as t) -> TabOrder.placed h (this.visualZoneOf t))
                         |> order |> List.map Tab
                     | None -> added
-                visualOrderCell.set(List2(ordered))
+                this.setOrder("join", List2(ordered))
                 this.zorder <- zorderCell.value.append(tab)
 #if DEBUG
                 this.withContentSource("tab-added", fun () -> this.traceContent("front-order"))
@@ -2906,7 +2910,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         tabFillColor.map(fun m -> m.remove tab)
         tabUnderlineColor.map(fun m -> m.remove tab)
         tabBorderColor.map(fun m -> m.remove tab)
-        visualOrderCell.map(fun l -> l.where((<>) tab))
+        this.setOrder("leave", visualOrderCell.value.where((<>) tab))
         this.zorder <- zorderCell.value.where((<>) tab)
         tabInfoCell.map(fun m -> m.remove tab)
 #if DEBUG
@@ -2950,7 +2954,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                     pending <- List.tail pending
                     next
                 else t)
-        this.setVisualOrder(order)
+        this.setVisualOrder(order, source = "reorder")
         this.dragGroup <- moving
 
     static member edgeAppearance(values: TabEdgeSettings.EdgeValues, current: TabAppearanceInfo, defaults: TabAppearanceInfo, scale: float) =
@@ -3020,7 +3024,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                         pinnedTabsCell.set(pinnedTabsCell.value.add(p.id))
                     elif not p.pinned && pinnedTabsCell.value.contains(p.id) then
                         pinnedTabsCell.set(pinnedTabsCell.value.remove(p.id))
-            visualOrderCell.set(List2(after |> List.map (fun p -> p.id)))
+            this.setOrder("reorder", List2(after |> List.map (fun p -> p.id)))
             this.normalizeVisualOrder()
             Cell.endUpdate()
             for t in moving do
@@ -3059,7 +3063,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             for p in after do
                 if List.contains p.id tabs then
                     pinnedTabsCell.set(if p.pinned then pinnedTabsCell.value.add(p.id) else pinnedTabsCell.value.remove(p.id))
-            visualOrderCell.set(List2(after |> List.map (fun p -> p.id)))
+            this.setOrder("reorder", List2(after |> List.map (fun p -> p.id)))
             Cell.endUpdate()
             for t in tabs do
                 let index = visualOrderCell.value.tryFindIndex((=) t) |> Option.defaultValue 0
@@ -3080,7 +3084,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             (withoutTabs |> List.truncate safeIndex)
             @ tabs
             @ (withoutTabs |> List.skip safeIndex)
-        visualOrderCell.set(List2(newOrder))
+        this.setOrder("reorder", List2(newOrder))
         // Smart-pin decision: look at the immediate right neighbor of the
         // spliced group in the same alignment zone. If absent, fall back
         // to the left neighbor.
@@ -3154,6 +3158,15 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 visualOrderCell.value.tryFindIndex((=) t) |> Option.defaultValue 0
             monitor.tabMoved(t, finalIdx)
             tabMovedEvent.Trigger(t, finalIdx)
+
+    /// Keep writes and notifications together, including writes inside a batch.
+    /// Receivers defer reading the final order until the batch has finished.
+    member private this.setOrder(source: string, order: List2<Tab>) =
+        let before = visualOrderCell.value.list
+        visualOrderCell.set(order)
+        if TaskbarOrderPolicy.orderChanged before order.list then orderChangedEvent.Trigger(source)
+
+    member this.orderChanged = orderChangedEvent.Publish
 
     member this.tabMoved = tabMovedEvent.Publish
 
@@ -3276,7 +3289,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let current = visualOrderCell.value.list
         let sorted = current |> List.sortBy this.visualZoneOf
         if sorted <> current then
-            visualOrderCell.set(List2(sorted))
+            this.setOrder("reorder", List2(sorted))
 
     // Put the whole strip into the given left-to-right order in one step.
     //
@@ -3292,7 +3305,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // In particular the smart-pin rule of moveTabs must NOT run - a restore is
     // putting the saved pin state back, not deriving a new one from whichever
     // neighbours the restore happens to have produced so far.
-    member this.setVisualOrder(desired: Tab list) =
+    member this.setVisualOrder(desired: Tab list, ?source: string) =
         let before = visualOrderCell.value.list
         let present = Set.ofList before
         let kept = desired |> List.filter present.Contains |> List.distinct
@@ -3301,7 +3314,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let keptSet = Set.ofList kept
         let missing = before |> List.filter (fun t -> not (keptSet.Contains t))
         Cell.beginUpdate()
-        visualOrderCell.set(List2(kept @ missing))
+        this.setOrder(defaultArg source "restore", List2(kept @ missing))
         this.normalizeVisualOrder()
         Cell.endUpdate()
         let after = visualOrderCell.value.list

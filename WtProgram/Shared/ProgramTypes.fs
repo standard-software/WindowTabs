@@ -32,7 +32,7 @@ type SettingsRec = {
     runAtStartup: bool
     hideInactiveTabs: bool
     groupTaskbarButtons: bool
-    taskbarActiveTabFirst: bool
+    taskbarOrderMode: string
     taskbarOrderDelayMilliseconds: int
     enableTabbingByDefault: bool
     enableCtrlNumberHotKey: bool

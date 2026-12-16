@@ -882,7 +882,15 @@ type Settings(isStandAlone) as this =
                         runAtStartup = runAtStartup
                         hideInactiveTabs = settingsJson.getBool("HideInactiveTabs").def(false)
                         groupTaskbarButtons = settingsJson.getBool("GroupTaskbarButtons").def(false)
-                        taskbarActiveTabFirst = settingsJson.getBool("TaskbarActiveTabFirst").def(false)
+                        taskbarOrderMode =
+                            TaskbarOrderPolicy.loadMode
+                                (match settingsJson.getValueCI("TaskbarOrderMode") with
+                                 | None -> None
+                                 | Some(:? JValue as value) when value.Type = JTokenType.String -> Some(string value.Value)
+                                 | Some _ -> Some "none")
+                                (match settingsJson.getValueCI("TaskbarActiveTabFirst") with
+                                 | Some(:? JValue as value) when value.Type = JTokenType.Boolean -> Some(unbox<bool> value.Value)
+                                 | _ -> None)
                         taskbarOrderDelayMilliseconds = readWait "TaskbarOrderDelayMilliseconds" 2000
                         enableTabbingByDefault = settingsJson.getBool("EnableTabbingByDefault").def(false)
                         enableCtrlNumberHotKey = settingsJson.getBool("EnableCtrlNumberHotKey").def(false)
@@ -996,7 +1004,7 @@ type Settings(isStandAlone) as this =
                         runAtStartup = runAtStartup
                         hideInactiveTabs = false
                         groupTaskbarButtons = false
-                        taskbarActiveTabFirst = false
+                        taskbarOrderMode = "none"
                         taskbarOrderDelayMilliseconds = 2000
                         enableTabbingByDefault = false
                         enableCtrlNumberHotKey = false
@@ -1048,7 +1056,7 @@ type Settings(isStandAlone) as this =
             settings.ticket.iter <| fun ticket -> settingsJson.setString("Ticket", ticket)
             settingsJson.setBool("HideInactiveTabs", settings.hideInactiveTabs)
             settingsJson.setBool("GroupTaskbarButtons", settings.groupTaskbarButtons)
-            settingsJson.setBool("TaskbarActiveTabFirst", settings.taskbarActiveTabFirst)
+            settingsJson.setString("TaskbarOrderMode", TaskbarOrderPolicy.normalizeMode settings.taskbarOrderMode)
             settingsJson.setInt32("TaskbarOrderDelayMilliseconds", max 100 (min 10000 settings.taskbarOrderDelayMilliseconds))
             settingsJson.setBool("EnableTabbingByDefault", settings.enableTabbingByDefault)
             settingsJson.setBool("EnableCtrlNumberHotKey", settings.enableCtrlNumberHotKey)

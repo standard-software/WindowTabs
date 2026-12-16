@@ -254,15 +254,35 @@ type GeneralView() =
         editor.control
     let table =
         let taskbarButtons = settingsCheckbox "groupTaskbarButtons"
-        let activeFirst = settingsCheckbox "taskbarActiveTabFirst"
         let save key value = if not refreshing then Services.settings.setValue(key, value)
         let delayNumber = BehaviorControls.number "taskbarOrderDelayMilliseconds" 100 10000 2000 save refreshers
         let delay = BehaviorControls.labelled "HideTabsDelayMilliseconds" 0 delayNumber
-        let refreshEnabled() = delay.Enabled <- Services.settings.getValue "taskbarActiveTabFirst" |> unbox<bool>
+        let options = ["none", "TaskbarOrderNone"; "active", "TaskbarOrderActive"; "position", "TaskbarOrderPosition"]
+        let choice = EdgeRows.choice (options |> List.map (snd >> Localization.getString))
+        let fit() =
+            EdgeRows.fitChoiceWidth choice
+            choice.MinimumSize <- Size.Empty
+        fit()
+        choice.FontChanged.Add(fun _ -> fit())
+        choice.DropDown.Add(fun _ -> fit())
+        let refreshChoice() =
+            let mode = Services.settings.getValue "taskbarOrderMode" |> unbox<string> |> TaskbarOrderPolicy.normalizeMode
+            choice.SelectedIndex <- options |> List.findIndex (fun (value, _) -> value = mode)
+        refreshChoice()
+        refreshers.Add(refreshChoice)
+        let refreshEnabled() = delay.Enabled <- choice.SelectedIndex > 0
         refreshEnabled()
         refreshers.Add(refreshEnabled)
-        (activeFirst :?> CheckBox).CheckedChanged.Add(fun _ -> refreshEnabled())
-        let activeFirstControls = BehaviorControls.row [3.0f; 2.0f] [activeFirst; delay]
+        choice.SelectedIndexChanged.Add(fun _ ->
+            if choice.SelectedIndex >= 0 then save "taskbarOrderMode" (box (fst options.[choice.SelectedIndex]))
+            refreshEnabled())
+        let orderControls = BehaviorControls.row [3.0f; 2.0f] [choice; delay]
+        let delayPanel = delay :?> TableLayoutPanel
+        delayPanel.ColumnStyles.[1].SizeType <- SizeType.Absolute
+        delayPanel.ColumnStyles.[1].Width <- 70.0f
+        let orderPanel = orderControls :?> TableLayoutPanel
+        orderPanel.ColumnStyles.[0].Width <- 100.0f
+        orderPanel.ColumnStyles.[1].SizeType <- SizeType.AutoSize
         delay.Margin <- Padding(10, 0, 0, 0)
         let fields = List2([
             ("RunAtStartup", startupCheckbox())
@@ -277,7 +297,7 @@ type GeneralView() =
             ("IsTabbingEnabledForAllProcessesByDefault", checkBox(prop<IFilterService, bool>(Services.filter, "isTabbingEnabledForAllProcessesByDefault")))
             ("", new Panel() :> Control)
             ("GroupTaskbarButtons", taskbarButtons :> Control)
-            ("TaskbarActiveTabFirst", activeFirstControls)
+            ("TaskbarOrderMode", orderControls)
             ("", new Panel() :> Control)
             ("HideInactiveTabs", settingsCheckbox "hideInactiveTabs")
             ("HideTabsOnFullscreen", settingsCheckbox "hideTabsOnFullscreen")
@@ -292,6 +312,22 @@ type GeneralView() =
         taskbarTips.SetToolTip(taskbarButtons, taskbarNote)
         let taskbarLabel = panel.GetControlFromPosition(0, 4)
         if not (isNull taskbarLabel) then taskbarTips.SetToolTip(taskbarLabel, taskbarNote)
+        let orderLabel = panel.GetControlFromPosition(0, 5)
+        let refreshOrderTip() =
+            let active = choice.SelectedIndex >= 0 && fst options.[choice.SelectedIndex] = "active"
+            let note = if active then Localization.getString("TaskbarOrderActiveNote") else ""
+            taskbarTips.SetToolTip(orderLabel, note)
+            taskbarTips.SetToolTip(choice, note)
+        refreshOrderTip()
+        refreshers.Add(refreshOrderTip)
+        choice.SelectedIndexChanged.Add(fun _ -> refreshOrderTip())
+        orderLabel.MinimumSize <- Size(0, UIHelper.settingsRowHeightPx)
+        orderLabel.Margin <- Padding(0)
+        orderControls.Anchor <- AnchorStyles.Left ||| AnchorStyles.Right
+        orderControls.Dock <- DockStyle.None
+        orderControls.Margin <- Padding(0)
+        panel.RowStyles.[5].SizeType <- SizeType.Absolute
+        panel.RowStyles.[5].Height <- float32 UIHelper.settingsRowHeightPx
         UIHelper.settingsHalfRowGap panel 3
         UIHelper.settingsHalfRowGap panel 6
         panel.Padding <- UIHelper.settingsPagePadding

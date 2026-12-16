@@ -30,6 +30,10 @@ module TaskbarAppIdPolicy =
     let isOurs (value: string option) =
         value |> Option.exists (fun id -> id.StartsWith(prefix, StringComparison.Ordinal))
 
+    /// An unassigned member may still be waiting for our group ID.
+    let orderIdPending explicitId declined stuck given =
+        isOurs (Some explicitId) && not (declined || stuck || given)
+
     /// The value to give back later. An ID of ours found on a window is a
     /// leftover with an unknown original; it must not be treated as VT_EMPTY.
     let originalOf (value: string option) = if isOurs value then None else Some value

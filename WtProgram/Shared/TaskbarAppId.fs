@@ -16,6 +16,9 @@ open TaskbarAppIdPolicy
 /// something to hold or to do. Whatever fails stays with that window (or that
 /// button): nothing else waits for it.
 module TaskbarAppId =
+    let private groupIdAppliedEvent = Event<IntPtr>()
+    let groupIdApplied = groupIdAppliedEvent.Publish
+
     type Snapshot = {
         enabled: bool
         /// Each group's strip window and its tabs in on-screen order.
@@ -470,6 +473,14 @@ module TaskbarAppId =
 
     // ------------------------------------------------------------- rebuild --
 
+#if DEBUG
+    // Only the existing shell worker accesses this context.
+    let mutable private orderTraceGroup = IntPtr.Zero
+    let private traceOrderCall reason hwnd action attempt hr =
+        if reason = "active-order" then
+            TaskbarOrderTrace.write orderTraceGroup action (sprintf "hwnd=%X attempt=%d success=%b hr=0x%08X" (int64 hwnd) attempt (hr >= 0) hr)
+#endif
+
     type private Rebuilt =
         | Done
         | Failed
@@ -485,9 +496,15 @@ module TaskbarAppId =
         use metric = Bemo.Win32.ShellCallTrace.Measure(12)
 #endif
         if not (hasButton hwnd) then
+#if DEBUG
+            if reason = "active-order" then TaskbarOrderTrace.write orderTraceGroup "rebuild-skip" "reason=no-button result=Done"
+#endif
             trace hwnd "rebuild-skip" reason 0 "no-button"
             Done
         elif not (onCurrentDesktop hwnd) then
+#if DEBUG
+            if reason = "active-order" then TaskbarOrderTrace.write orderTraceGroup "rebuild-skip" "reason=away result=Away"
+#endif
             trace hwnd "rebuild-skip" reason 0 "away"
             Away
         else
@@ -495,6 +512,9 @@ module TaskbarAppId =
                 let bar = Activator.CreateInstance(Type.GetTypeFromCLSID(Guid("56FDF344-FD6D-11D0-958A-006097C9A090"))) :?> ITaskbarList
                 try
                     let hr = bar.HrInit()
+#if DEBUG
+                    traceOrderCall reason hwnd "initialize" 1 hr
+#endif
                     if hr < 0 then
                         trace hwnd "rebuild-failure" reason hr ""
                         Failed
@@ -502,13 +522,44 @@ module TaskbarAppId =
                         let mutable deleted = 0
                         let mutable added = 0
                         lastRebuild <- Some Environment.TickCount
+#if DEBUG
+                        let mutable addAttempt = 0
+#endif
                         let succeeded = TaskbarOrderPolicy.reRegister attempts canRetry
-                                            (fun () -> deleted <- bar.DeleteTab(hwnd); deleted >= 0)
-                                            (fun () -> added <- bar.AddTab(hwnd); added >= 0)
+                                            (fun () ->
+                                                try
+                                                    deleted <- bar.DeleteTab(hwnd)
+#if DEBUG
+                                                    traceOrderCall reason hwnd "delete" 1 deleted
+#endif
+                                                    deleted >= 0
+                                                with ex ->
+#if DEBUG
+                                                    traceOrderCall reason hwnd "delete" 1 ex.HResult
+#endif
+                                                    reraise ())
+                                            (fun () ->
+#if DEBUG
+                                                addAttempt <- addAttempt + 1
+#endif
+                                                try
+                                                    added <- bar.AddTab(hwnd)
+#if DEBUG
+                                                    traceOrderCall reason hwnd "add" addAttempt added
+#endif
+                                                    added >= 0
+                                                with ex ->
+#if DEBUG
+                                                    traceOrderCall reason hwnd "add" addAttempt ex.HResult
+#endif
+                                                    reraise ())
                         trace hwnd "rebuild" reason (if deleted < 0 then deleted else added) ""
                         if succeeded then Done else Failed
                 finally Marshal.ReleaseComObject(bar) |> ignore
             with ex ->
+#if DEBUG
+                traceOrderCall reason hwnd "rebuild-exception" 0 ex.HResult
+#endif
                 trace hwnd "rebuild-failure" reason ex.HResult ""
                 Failed
 
@@ -597,9 +648,39 @@ module TaskbarAppId =
     let mutable private lastOrderRebuild: int option = None
     let mutable private orderRebuiltAt: Map<IntPtr, int> = Map.empty
 
+    let private orderButtonRelation position front identity pid hwnd =
+        let mixed explicitId unassigned =
+            if position && orderIdPending explicitId (declined.ContainsKey unassigned) (stuck.ContainsKey unassigned) (given.ContainsKey unassigned) then None
+            else Some false
+        match identity, readId hwnd with
+        | Some(Some a), Some(Some b) -> Some(a = b)
+        | Some None, Some None ->
+            let otherPid = processOf hwnd
+            if pid = 0u || otherPid = 0u then None
+            elif pid = otherPid then Some true
+            else
+                // Compare full native image paths, never just executable names.
+                let imagePath processId =
+                    let handle = OpenProcess(0x1000u, false, processId)
+                    if handle = IntPtr.Zero then None else
+                    try
+                        let path = StringBuilder(32768)
+                        let length = Psapi.GetProcessImageFileName(handle, path, path.Capacity)
+                        if length > 0 && length < path.Capacity then Some(path.ToString()) else None
+                    finally CloseHandle(handle) |> ignore
+                try
+                    match imagePath pid, imagePath otherPid with
+                    | Some a, Some b -> Some(String.Equals(a, b, StringComparison.OrdinalIgnoreCase))
+                    | _ -> None
+                with _ -> None
+        // Only our unfinished distribution is pending; application IDs stay separate.
+        | Some(Some id), Some None -> mixed id hwnd
+        | Some None, Some(Some id) -> mixed id front
+        | _ -> None
+
     // Registration order is not exposed by ITaskbarList. Keep the front
     // registered and move only its peers to the end; never hide a window.
-    let private prepareActiveOrder (token: CancellationToken) members =
+    let private prepareActiveOrder position (token: CancellationToken) members =
         let ready hwnd =
             not token.IsCancellationRequested && IsWindow(hwnd) && hasButton hwnd && onCurrentDesktop hwnd &&
             canRebuild (held.TryFind hwnd |> Option.exists (fun h -> h.entry.pin)) (desktopOf hwnd) &&
@@ -609,40 +690,89 @@ module TaskbarAppId =
         | front :: rest when not rest.IsEmpty && ready front ->
             let identity = readId front
             let pid = processOf front
-            let sameButton hwnd =
-                match identity, readId hwnd with
-                | Some(Some a), Some(Some b) -> a = b
-                | Some None, Some None ->
-                    let otherPid = processOf hwnd
-                    if pid = 0u || otherPid = 0u then false
-                    elif pid = otherPid then true
-                    else
-                        // Compare full native image paths, never just executable names.
-                        let imagePath processId =
-                            let handle = OpenProcess(0x1000u, false, processId)
-                            if handle = IntPtr.Zero then None else
-                            try
-                                let path = StringBuilder(32768)
-                                let length = Psapi.GetProcessImageFileName(handle, path, path.Capacity)
-                                if length > 0 && length < path.Capacity then Some(path.ToString()) else None
-                            finally CloseHandle(handle) |> ignore
-                        try
-                            match imagePath pid, imagePath otherPid with
-                            | Some a, Some b -> String.Equals(a, b, StringComparison.OrdinalIgnoreCase)
-                            | _ -> false
-                        with _ -> false
-                | _ -> false
+            let buttonRelation hwnd = orderButtonRelation position front identity pid hwnd
+            // Active retains its existing false-on-unknown selection and call order.
+            let sameButton hwnd = buttonRelation hwnd = Some true
+            let positionPeers () =
+                rest |> List.map (fun hwnd ->
+                    let relation = buttonRelation hwnd
+                    hwnd, TaskbarOrderPolicy.positionPeer relation (relation = Some true && ready hwnd))
+                |> TaskbarOrderPolicy.positionPeers
             // A mixed-application group can have several buttons. Only peers
             // in the front's button participate; other buttons stay untouched.
-            let peers = rest |> List.filter (fun hwnd -> ready hwnd && sameButton hwnd)
+            let peers, prepared =
+                if position then
+                    match positionPeers () with
+                    | Some peers -> peers, true
+                    | None -> [], false
+                else rest |> List.filter (fun hwnd -> ready hwnd && sameButton hwnd), true
+            let positionComplete () =
+                // Recheck the whole request, including peers skipped at preparation.
+                // A newly eligible peer also requires a fresh ordered pass.
+                // A window that was just registered again reports no desktop or
+                // button for a moment (seen on a real machine), so readiness is
+                // not asked again here: the peers passed it at preparation.
+                // What must still hold is identity and membership of the button.
+                let complete =
+                    not token.IsCancellationRequested && IsWindow(front) && readId front = identity &&
+                    rest |> List.forall (fun hwnd ->
+                        match buttonRelation hwnd with
+                        | Some true -> IsWindow(hwnd) && List.contains hwnd peers
+                        | Some false -> true
+                        | None -> false)
+#if DEBUG
+                if not complete then
+                    // Flags only: which part of the final check failed.
+                    let flags hwnd =
+                        sprintf "window=%b button=%b desktop=%b rebuild=%b exstyle=%b child=%b"
+                            (IsWindow(hwnd)) (hasButton hwnd) (onCurrentDesktop hwnd)
+                            (canRebuild (held.TryFind hwnd |> Option.exists (fun h -> h.entry.pin)) (desktopOf hwnd))
+                            (GetWindowLong(hwnd, -20) &&& (0x80 ||| 0x08000000) = 0)
+                            (GetWindowLong(hwnd, -16) &&& 0x40000000 = 0)
+                    let now = positionPeers ()
+                    TaskbarOrderTrace.write orderTraceGroup "final-check"
+                        (sprintf "canceled=%b frontReady=%b frontIdSame=%b peersBefore=%d peersNow=%s front: %s"
+                            token.IsCancellationRequested (ready front) (readId front = identity) peers.Length
+                            (match now with Some l -> string l.Length | None -> "pending") (flags front))
+                    for hwnd in rest do
+                        let relation = buttonRelation hwnd
+                        if relation <> Some false && not (relation = Some true && ready hwnd) then
+                            TaskbarOrderTrace.write orderTraceGroup "final-member" (sprintf "relation=%A %s" relation (flags hwnd))
+                    TaskbarOrderTrace.write orderTraceGroup "worker-stop" "reason=members-unprepared-or-changed"
+#endif
+                complete
             // On a real machine the first rebuild of a run sometimes left its window
             // where it was (the reported call succeeded). Rebuilding that window once
             // more at the end of the run moved it reliably; the cause is unknown.
-            // A single peer is rebuilt twice as well.
-            let peers = match peers with first :: _ -> peers @ [first] | _ -> peers
+            // A single peer is rebuilt twice as well. Position mode primes it
+            // before the ordered pass instead; its actual shell result needs validation.
+            let peers = TaskbarOrderPolicy.registrationPeers position peers
+#if DEBUG
+            TaskbarOrderTrace.write orderTraceGroup "peers" (sprintf "mode=%s count=%d order=%s" (if position then "position" else "active") peers.Length (TaskbarOrderTrace.handles peers))
+#endif
             // Uncombined buttons have no common thumbnail order to change.
             let multiple = explorerValue "MMTaskbarEnabled" = Some 1
-            if alwaysCombined (explorerValue "TaskbarGlomLevel") &&
+            if position && not prepared then
+#if DEBUG
+                // Which condition holds each member back: flags only, no window data.
+                for hwnd in rest do
+                    let relation = buttonRelation hwnd
+                    if relation <> Some false && not (relation = Some true && ready hwnd) then
+                        TaskbarOrderTrace.write orderTraceGroup "member-pending"
+                            (sprintf "relation=%A window=%b button=%b desktop=%b rebuild=%b exstyle=%b child=%b frontId=%s memberId=%s"
+                                relation (IsWindow(hwnd)) (hasButton hwnd) (onCurrentDesktop hwnd)
+                                (canRebuild (held.TryFind hwnd |> Option.exists (fun h -> h.entry.pin)) (desktopOf hwnd))
+                                (GetWindowLong(hwnd, -20) &&& (0x80 ||| 0x08000000) = 0)
+                                (GetWindowLong(hwnd, -16) &&& 0x40000000 = 0)
+                                (match identity with Some(Some _) -> "explicit" | Some None -> "none" | None -> "unreadable")
+                                (match readId hwnd with Some(Some _) -> "explicit" | Some None -> "none" | None -> "unreadable"))
+                TaskbarOrderTrace.write orderTraceGroup "worker-skip" "reason=members-unprepared"
+#endif
+                None
+            elif position && peers.IsEmpty then
+                // Every other member is known to belong to another button.
+                Some(fun () -> Some(positionComplete ()))
+            elif alwaysCombined (explorerValue "TaskbarGlomLevel") &&
                (not multiple || (alwaysCombined (explorerValue "MMTaskbarGlomLevel") &&
                                  not (splitAcrossTaskbars (explorerValue "MMTaskbarMode")))) &&
                not peers.IsEmpty then
@@ -666,11 +796,113 @@ module TaskbarAppId =
                                 orderRebuiltAt <- orderRebuiltAt.Add(hwnd, now)
                         remaining <- tail
                         if result <> Done || token.IsCancellationRequested then Some false
-                        elif tail.IsEmpty then Some true
+                        elif tail.IsEmpty then Some(not position || positionComplete ())
                         else None
-                    | _ -> Some false)
+                    | _ ->
+#if DEBUG
+                        TaskbarOrderTrace.write orderTraceGroup "worker-stop" "reason=readiness-or-identity-changed"
+#endif
+                        Some false)
+            else
+#if DEBUG
+                TaskbarOrderTrace.write orderTraceGroup "worker-skip" "reason=combining-settings-or-no-peers"
+#endif
+                None
+        | _ ->
+#if DEBUG
+            TaskbarOrderTrace.write orderTraceGroup "worker-skip" "reason=front-not-ready-or-too-few-members"
+#endif
+            None
+
+    /// Owned by one group and accessed only by the existing shell worker.
+    /// A new visual order replaces this object; retries keep completed buttons.
+    type PositionProgress() =
+        let mutable completed: (IntPtr list * (unit -> bool)) list = []
+        member internal this.Completed
+            with get() = completed
+            and set value = completed <- value
+
+    let private preparePositionOrder (progress: PositionProgress) (token: CancellationToken) members =
+        let capture ordered =
+            let evidence = ordered |> List.map (fun hwnd ->
+                let pid = processOf hwnd
+                hwnd, pid, startedOf pid, readId hwnd)
+            fun () -> evidence |> List.forall (fun (hwnd, pid, started, id) ->
+                IsWindow(hwnd) && processOf hwnd = pid && startedOf pid = started && readId hwnd = id)
+        let planValid = capture members
+        let relations = System.Collections.Generic.Dictionary<IntPtr * IntPtr, bool option>()
+        let relation left right =
+            let key = if left < right then left, right else right, left
+            match relations.TryGetValue key with
+            | true, value -> value
+            | _ ->
+                let value = orderButtonRelation true left (readId left) (processOf left) right
+                relations.[key] <- value
+                value
+        let buttons = TaskbarOrderPolicy.positionButtons relation members
+        progress.Completed <- progress.Completed |> List.filter (fun (ordered, valid) ->
+            (buttons |> List.exists (fun button -> button.members = ordered)) && valid ())
+        let completed () = progress.Completed |> List.map fst
+        let mutable remaining = TaskbarOrderPolicy.pendingPositionButtons (completed ()) buttons
+        let mutable current: (IntPtr list * (unit -> bool) * (unit -> bool option)) option = None
+#if DEBUG
+        for button in buttons do
+            TaskbarOrderTrace.write orderTraceGroup "button-plan"
+                (sprintf "button=%X count=%d result=%s order=%s" (int64 button.members.Head) button.members.Length
+                    (if not button.certain then "pending-identity" elif button.members.Length < 2 then "singleton"
+                     elif List.contains button.members (completed ()) then "retained" else "pending")
+                    (TaskbarOrderTrace.handles button.members))
+#endif
+        let finish () =
+            if remaining.IsEmpty && current.IsNone then
+                progress.Completed <- progress.Completed |> List.filter (fun (_, valid) -> valid ())
+                Some(planValid () && TaskbarOrderPolicy.positionButtonsComplete (completed ()) buttons)
             else None
-        | _ -> None
+        let recordResult (ordered: IntPtr list) succeeded =
+#if DEBUG
+            TaskbarOrderTrace.write orderTraceGroup "button-result"
+                (sprintf "button=%X count=%d result=%s" (int64 (List.head ordered)) (List.length ordered) (if succeeded then "completed" else "pending"))
+#else
+            ()
+#endif
+        let rec step () =
+            if token.IsCancellationRequested then Some false
+            else
+                match current with
+                | Some(ordered, valid, next) ->
+                    try
+                        match next () with
+                        | None -> None
+                        | Some succeeded ->
+                            current <- None
+                            if succeeded && not token.IsCancellationRequested then
+                                progress.Completed <- (ordered, valid) :: progress.Completed
+                            recordResult ordered succeeded
+                            finish ()
+                    with _ ->
+                        current <- None
+                        recordResult ordered false
+                        finish ()
+                | None ->
+                    match remaining with
+                    | [] -> finish ()
+                    | button :: tail ->
+                        remaining <- tail
+                        let ordered = button.members
+                        try
+                            // Retain identity evidence, never the transient ready result.
+                            let valid = capture ordered
+                            match prepareActiveOrder true token ordered with
+                            | Some next ->
+                                current <- Some(ordered, valid, next)
+                                step ()
+                            | None ->
+                                recordResult ordered false
+                                finish ()
+                        with _ ->
+                            recordResult ordered false
+                            finish ()
+        Some step
 
     let private changePin hwnd pin =
 #if DEBUG
@@ -1550,6 +1782,10 @@ module TaskbarAppId =
         if not steps.IsEmpty then
             trace IntPtr.Zero "pass" (if s.enabled then "on" else "off") 0
                 (sprintf "slots=%d steps=%d waiting=%b" desired.Count steps.Length waiting)
+        // Notify once per affected group after this batch of accepted writes.
+        // Later batches notify again, including the final previously deferred member.
+        for group in touched |> Seq.map (fun key -> key.group) |> Seq.distinct do
+            try groupIdAppliedEvent.Trigger(group) with _ -> ()
         saveIfChanged ()
         verify s seq
         saveIfChanged ()
@@ -1584,7 +1820,7 @@ module TaskbarAppId =
     // --------------------------------------------------------------- worker --
 
     type private Inbox = {
-        mutable orders: (CancellationToken * IntPtr list * (unit -> unit)) list
+        mutable orders: (IntPtr * CancellationToken * PositionProgress option * IntPtr list * (bool -> unit)) list
         mutable recover: bool
         mutable release: string option
         mutable snapshot: Snapshot option
@@ -1601,7 +1837,7 @@ module TaskbarAppId =
     // One registration per loop. The existing signal wakes paced work early
     // for releases and snapshots; no polling timer or token wait handle is used.
     let private work () =
-        let mutable pending: (CancellationToken * IntPtr list * (unit -> unit) * (unit -> bool option) option) list = []
+        let mutable pending: (IntPtr * CancellationToken * PositionProgress option * IntPtr list * (bool -> unit) * (unit -> bool option) option) list = []
         try
             let mutable go = true
             while go do
@@ -1613,10 +1849,18 @@ module TaskbarAppId =
                         inbox.release <- None
                         inbox.snapshot <- None
                         taken)
-                pending <- pending @ (orders |> List.rev |> List.map (fun (t, m, c) -> t, m, c, None))
-                pending <- pending |> List.filter (fun (t, _, _, _) -> not t.IsCancellationRequested)
-                if final || releaseNow.IsSome then pending <- []
-                orderBusy <- pending |> List.collect (fun (_, m, _, _) -> m) |> Set.ofList
+                pending <- pending @ (orders |> List.rev |> List.map (fun (g, t, p, m, c) -> g, t, p, m, c, None))
+                pending <- pending |> List.filter (fun (group, t, _, _, _, _) ->
+#if DEBUG
+                    if t.IsCancellationRequested then TaskbarOrderTrace.write group "worker-cancel" "reason=token"
+#endif
+                    not t.IsCancellationRequested)
+                if final || releaseNow.IsSome then
+#if DEBUG
+                    for (group, _, _, _, _, _) in pending do TaskbarOrderTrace.write group "worker-cancel" "reason=release-or-stop"
+#endif
+                    pending <- []
+                orderBusy <- pending |> List.collect (fun (_, _, _, m, _, _) -> m) |> Set.ofList
                 if recoverNow || releaseNow.IsSome || snapshot.IsSome then
                     try
                         cleanupClosedOff ()
@@ -1633,24 +1877,50 @@ module TaskbarAppId =
                 let urgent = lock gate (fun () -> inbox.stop || inbox.release.IsSome || inbox.recover || inbox.snapshot.IsSome)
                 if not urgent && TaskbarOrderPolicy.paceRemaining Environment.TickCount lastOrderRebuild = 0 then
                     match pending with
-                    | (token, members, completed, continuation) :: tail ->
+                    | (group, token, progress, members, completed, continuation) :: tail ->
+                        let position = progress.IsSome
                         pending <- tail
+#if DEBUG
+                        orderTraceGroup <- group
+                        TaskbarOrderTrace.write group "worker-step" (sprintf "mode=%s count=%d continuation=%b order=%s" (if position then "position" else "active") members.Length continuation.IsSome (TaskbarOrderTrace.handles members))
+#endif
                         // A failure belongs to this request, never the rest of the queue.
                         try
                             if not token.IsCancellationRequested then
 #if DEBUG
                                 if TabRevertTrace.level = 2 then TabRevertTrace.record "taskbar-order-worker" (members |> List.tryHead |> Option.defaultValue IntPtr.Zero) (fun () -> "")
 #endif
-                                let step = match continuation with Some step -> Some step | None -> prepareActiveOrder token members
+                                let step =
+                                    match continuation, progress with
+                                    | Some step, _ -> Some step
+                                    | None, Some progress -> preparePositionOrder progress token members
+                                    | None, None -> prepareActiveOrder false token members
                                 match step with
                                 | Some step ->
                                     let result = step ()
                                     match result with
-                                    | None -> pending <- pending @ [token, members, completed, Some step]
-                                    | Some true when not token.IsCancellationRequested -> completed ()
-                                    | _ -> ()
-                                | None -> ()
-                        with ex -> trace IntPtr.Zero "failure" "active-order" ex.HResult ""
+                                    | None -> pending <- pending @ [group, token, progress, members, completed, Some step]
+                                    | Some true when not token.IsCancellationRequested ->
+#if DEBUG
+                                        TaskbarOrderTrace.write group "worker-completed" "reason=registration-success shell-order=unverified"
+#endif
+                                        completed true
+                                    | _ ->
+#if DEBUG
+                                        TaskbarOrderTrace.write group "worker-incomplete" (sprintf "reason=registration-failed-or-canceled canceled=%b" token.IsCancellationRequested)
+#endif
+                                        if position && not token.IsCancellationRequested then completed false
+                                | None ->
+                                    if position && not token.IsCancellationRequested then completed false
+#if DEBUG
+                            else TaskbarOrderTrace.write group "worker-cancel" "reason=token-before-step"
+#endif
+                        with ex ->
+#if DEBUG
+                            TaskbarOrderTrace.write group "worker-exception" (sprintf "hr=0x%08X" ex.HResult)
+#endif
+                            trace IntPtr.Zero "failure" "active-order" ex.HResult ""
+                            if position && not token.IsCancellationRequested then completed false
                     | [] -> ()
                 let wait = lock gate (fun () ->
                     if not inbox.orders.IsEmpty || inbox.recover || inbox.release.IsSome || inbox.snapshot.IsSome then Some 0
@@ -1694,12 +1964,19 @@ module TaskbarAppId =
     // ------------------------------------------------------------------ API --
 
     /// A cancellation token invalidates queued work on changes, disable and disposal.
-    let orderActive (token: CancellationToken) members completed =
+    let private order progress group (token: CancellationToken) members completed =
         if not token.IsCancellationRequested then
             // Ordering must not consume recovery before the first desktop hand-over.
             post false (fun inbox ->
-                inbox.orders <- (token, members, completed) ::
-                    (inbox.orders |> List.filter (fun (pending, _, _) -> not pending.IsCancellationRequested)))
+                inbox.orders <- (group, token, progress, members, completed) ::
+                    (inbox.orders |> List.filter (fun (group, pending, _, _, _) ->
+#if DEBUG
+                        if pending.IsCancellationRequested then TaskbarOrderTrace.write group "worker-cancel" "reason=token-in-inbox"
+#endif
+                        not pending.IsCancellationRequested)))
+
+    let orderActive group token members completed = order None group token members completed
+    let orderPosition progress group token members completed = order (Some progress) group token members completed
 
     let mutable private lastPosted: Snapshot option = None
 
