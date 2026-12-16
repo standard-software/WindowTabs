@@ -2,6 +2,10 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.16_next6
+
+- Tool buttons no longer show a tooltip (the add-tab buttons still do)
+
 ## version ss_2026.12.16_next5
 
 - Close all tabs dialog: no longer blocks other windows;
