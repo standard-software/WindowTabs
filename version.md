@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.16_next4
+
+- Tool buttons: the settings and snap left/right buttons are turned on
+  once for everyone (group menu and close buttons keep their settings)
+
 ## version ss_2026.12.16_next3
 
 - Fix: a window spread across two displays side by side
