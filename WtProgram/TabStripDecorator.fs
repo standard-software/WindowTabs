@@ -180,6 +180,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         set ["XamlExplorerHostIslandWindow"; "ForegroundStaging"; "MultitaskingViewFrame"; "TaskSwitcherWnd"]
     static let mutable groupInfos = System.Collections.Generic.Dictionary<IntPtr, TabGroupInfo>()
 
+    let mutable closeTabsDialog : CloseTabsDialog option = None
+    let mutable closeTabsGroupAlive = true
+    let cancelCloseTabsDialog() =
+        closeTabsDialog |> Option.iter (fun form -> form.CancelWithoutFocus())
     let os = OS()
     let snapRoomClock = System.Diagnostics.Stopwatch.StartNew()
     let mutable snapRoomChangedAt = 0L
@@ -739,6 +743,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         // Stop and release the timer with the group: it owns a window of this
         // group's thread, which goes away with the group.
         group.exited.Add <| fun() ->
+            closeTabsGroupAlive <- false
+            cancelCloseTabsDialog()
             groupInfoTimer.Stop()
             groupInfoTimer.Dispose()
             guardReorder.Dispose()
@@ -821,6 +827,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         group.added.Add <| fun _ ->
             if not (TabEdges.isTopOnly this.ts.allowedEdges) then this.invokeAsync (fun () -> this.updateTsPlacement())
         group.removed.Add <| fun _ ->
+            if group.windows.items.count = 0 then cancelCloseTabsDialog()
             if not (TabEdges.isTopOnly this.ts.allowedEdges) then this.invokeAsync (fun () -> this.updateTsPlacement())
 
         // Update placement when tab appearance changes (for height and indent values)
@@ -1488,31 +1495,65 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             CloseAllButtonPolicy.selectedTargets confirm order active selected
 
     member private this.onCloseAllButton() =
-        if group.windows.items.count > 0 then
-            match TabEdgeSettings.closeAllConfirmation Services.settings.root with
-            | TabEdgeSettings.Immediate -> TabStripDecorator.closeAllTabs(group.hwnd)
-            | TabEdgeSettings.Confirm ->
-                let targetHwnd = group.topWindow
-                let bounds = (os.windowFromHwnd(targetHwnd)).bounds.Rectangle
-                let workArea =
-                    match Mon.fromHwnd(targetHwnd) with
-                    | Some(mon) -> mon.workRect.Rectangle
-                    | None -> (this.getCurrentScreenForWindow(targetHwnd)).WorkingArea
-                let scale = Dpi.scaleForHwnd targetHwnd
-                let snapshot =
-                    TabEdges.edgesOf this.ts.allowedEdges
-                    |> List.collect (fun edge -> (this.ts.bandOf edge).list)
-                    |> List.map (fun (Tab hwnd) -> hwnd)
-                let names = snapshot |> List.map (fun hwnd -> (this.ts.tabInfo(Tab hwnd)).text)
-                let edges = snapshot |> List.map (fun hwnd -> this.ts.edgeOf(Tab hwnd))
-                let retained = this.ts.zorder.tryHead |> Option.map (fun (Tab hwnd) -> this.actionTargets(hwnd) |> Set.ofList) |> Option.defaultValue Set.empty
-                let selected = snapshot |> List.map retained.Contains
-                let initialChecks = CloseAllButtonPolicy.initialChecks snapshot (this.closeAllSelectedTargets(snapshot))
-                match AppDialog.selectTabsAt bounds workArea scale names edges selected initialChecks with
-                | None -> ()
-                | Some checkedItems ->
+        let confirm = TabEdgeSettings.closeAllConfirmation Services.settings.root = TabEdgeSettings.Confirm
+        match CloseAllButtonPolicy.dialogAction closeTabsDialog.IsSome
+                  (closeTabsGroupAlive && group.windows.items.count > 0) confirm with
+        | CloseAllButtonPolicy.CancelDialog -> cancelCloseTabsDialog()
+        | CloseAllButtonPolicy.Ignore -> ()
+        | CloseAllButtonPolicy.CloseImmediately -> TabStripDecorator.closeAllTabs(group.hwnd)
+        | CloseAllButtonPolicy.OpenDialog ->
+            let targetHwnd = group.topWindow
+            let bounds = (os.windowFromHwnd(targetHwnd)).bounds.Rectangle
+            let workArea =
+                match Mon.fromHwnd(targetHwnd) with
+                | Some(mon) -> mon.workRect.Rectangle
+                | None -> (this.getCurrentScreenForWindow(targetHwnd)).WorkingArea
+            let scale = Dpi.scaleForHwnd targetHwnd
+            let snapshot =
+                TabEdges.edgesOf this.ts.allowedEdges
+                |> List.collect (fun edge -> (this.ts.bandOf edge).list)
+                |> List.map (fun (Tab hwnd) -> hwnd)
+            let names = snapshot |> List.map (fun hwnd -> (this.ts.tabInfo(Tab hwnd)).text)
+            let edges = snapshot |> List.map (fun hwnd -> this.ts.edgeOf(Tab hwnd))
+            let retained = this.ts.zorder.tryHead |> Option.map (fun (Tab hwnd) -> this.actionTargets(hwnd) |> Set.ofList) |> Option.defaultValue Set.empty
+            let selected = snapshot |> List.map retained.Contains
+            let initialChecks = CloseAllButtonPolicy.initialChecks snapshot (this.closeAllSelectedTargets(snapshot))
+            let foreground = WinUserApi.GetForegroundWindow()
+            let form = AppDialog.selectTabsAt bounds workArea scale names edges selected initialChecks
+            closeTabsDialog <- Some form
+            let mutable wasActive = false
+            let mutable userClosing = false
+            let mutable neverDeactivated = true
+            let mutable neverDeactivatedAtClose = false
+            form.Deactivate.Add(fun _ -> neverDeactivated <- false)
+            form.FormClosing.Add(fun e ->
+                // Capture before closing itself deactivates the form. Reactivation
+                // never makes the original foreground target trustworthy again.
+                neverDeactivatedAtClose <- neverDeactivated
+                wasActive <- WinUserApi.GetForegroundWindow() = form.Handle
+                userClosing <- e.CloseReason = CloseReason.UserClosing)
+            form.FormClosed.Add(fun _ ->
+                closeTabsDialog <- None
+                let checkedItems = form.CheckedItems
+                let mutable closingTargets = Set.empty
+                if form.DialogResult = System.Windows.Forms.DialogResult.OK then
                     let current = group.windows.items.list |> Set.ofList
-                    CloseTabsSelection.targets snapshot checkedItems current |> List.iter this.onCloseWindow
+                    CloseTabsSelection.targets snapshot checkedItems current
+                    |> List.iter (fun hwnd ->
+                        let current = group.windows.items.list |> Set.ofList
+                        if CloseAllButtonPolicy.validTarget closeTabsGroupAlive current WinUserApi.IsWindow hwnd then
+                            closingTargets <- Set.add hwnd closingTargets
+                            this.onCloseWindow hwnd)
+                // Post all close requests first; never activate one of their targets.
+                if CloseAllButtonPolicy.shouldRestoreFocus form.ClosedByButton wasActive neverDeactivatedAtClose userClosing
+                       Services.program.isShuttingDown (WinUserApi.IsWindow(foreground))
+                       (Set.contains foreground closingTargets) then
+                    WinUserApi.SetForegroundWindow(foreground) |> ignore)
+            form.Disposed.Add(fun _ -> closeTabsDialog <- None)
+            try form.Show()
+            with _ ->
+                form.Dispose()
+                reraise()
 
     member private this.onCloseAllWindows(?edge: TabEdges.Edge) =
         group.windows.items.iter (fun hwnd ->

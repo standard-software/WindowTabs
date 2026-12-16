@@ -101,9 +101,10 @@ module NumericFieldMenu =
         // on opening, because the dialog can change monitors.
         let menuFont = menu.Font
         menu.Opening.Add(fun _ ->
+            let scale = SettingsDpi.forControl control
             menu.Font <-
-                if SettingsDpi.current() = 1.0 then menuFont
-                else SettingsDpi.font (SettingsDpi.current()) |> Option.defaultValue menuFont
+                if scale = 1.0 then menuFont
+                else SettingsDpi.font scale |> Option.defaultValue menuFont
             paste.Enabled <- clipboardText () |> Option.isSome
             if DarkMode.darkModeEnabled then DarkMode.attachDarkContextMenuStripTheme menu
             else
@@ -647,7 +648,7 @@ type DropdownButton(text: string, ?colorMode: DropdownButtonColorMode) =
                     else DarkMode.darkPanel
                 use bg = new SolidBrush(bgColor)
                 e.Graphics.FillRectangle(bg, dropdownBtn.ClientRectangle)
-                DarkMode.drawDarkArrow e.Graphics dropdownBtn.ClientRectangle true
+                DarkMode.drawDarkArrow dropdownBtn e.Graphics dropdownBtn.ClientRectangle true
             else
                 let state =
                     if not dropdownBtn.Enabled then ComboBoxState.Disabled
@@ -728,8 +729,8 @@ type DropdownButton(text: string, ?colorMode: DropdownButtonColorMode) =
         // the same one, or its items would be laid out for the system DPI on
         // every monitor. Left alone at 100% so an unscaled monitor keeps the
         // system menu font exactly as before.
-        if SettingsDpi.current() <> 1.0 then
-            match SettingsDpi.font (SettingsDpi.current()) with
+        if SettingsDpi.forControl container <> 1.0 then
+            match SettingsDpi.font (SettingsDpi.forControl container) with
             | Some(f) -> (try menu.Font <- f with _ -> ())
             | None -> ()
 
@@ -893,7 +894,7 @@ module UIHelper =
                         table.SuspendLayout()
                         try
                             let heights = table.GetRowHeights()
-                            let rowLimit = SettingsDpi.px (settingsRowHeightPx + 2)
+                            let rowLimit = SettingsDpi.pxFor table (settingsRowHeightPx + 2)
                             let mutable rowTop = table.DisplayRectangle.Top
                             for row in 0 .. heights.Length - 1 do
                                 let cells = table.Controls |> Seq.cast<Control>
@@ -913,7 +914,7 @@ module UIHelper =
                                     for child in cells do
                                         let top = rowTop + (heights.[row] - child.Height) / 2
                                         // A larger move belongs to a compound or stretched layout.
-                                        if abs (top - child.Top) <= SettingsDpi.px 2 && child.Top <> top then
+                                        if abs (top - child.Top) <= SettingsDpi.pxFor table 2 && child.Top <> top then
                                             child.Top <- top
                                 rowTop <- rowTop + heights.[row]
                         finally

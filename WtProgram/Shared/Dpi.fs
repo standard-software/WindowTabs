@@ -435,6 +435,22 @@ module SettingsDpi =
     open Aga.Controls.Tree.NodeControls
 
     let mutable private currentScale = 1.0
+    // Only independent modeless forms register here. Settings and modal forms
+    // retain their existing shared-scale behavior, including unparented controls.
+    let private formScales = Runtime.CompilerServices.ConditionalWeakTable<Form, float ref>()
+    let setIndependentFormScale (form: Form) scale =
+        formScales.GetValue(form, fun _ -> ref scale).Value <- scale
+
+    let forControl (control: Control) =
+        let form = if isNull control then null else control.FindForm()
+        if isNull form then currentScale
+        else
+            match formScales.TryGetValue form with
+            | true, scale -> scale.Value
+            | _ -> currentScale
+
+    let pxFor control value = Dpi.px (forControl control) value
+
     let private treeScales = Runtime.CompilerServices.ConditionalWeakTable<TreeViewAdv, float ref>()
 
     /// The scale the settings windows are laid out for right now. 1.0 when
@@ -514,7 +530,7 @@ module SettingsDpi =
             else
                 match treeScales.TryGetValue tree with
                 | true, value -> value.Value
-                | _ -> currentScale
+                | _ -> forControl tree
         Dpi.px scale NodeCheckBox.ImageSize
 
     /// Side of the glyph a WinForms CheckBox or RadioButton draws, at the
@@ -555,7 +571,7 @@ module SettingsDpi =
     /// dark-mode header overpaint, so the two always agree. At scale 1.0 this
     /// is the `max 24 (Font.Height + 8)` the dark overlay has always used.
     let treeHeaderHeight (tva: TreeViewAdv) =
-        max (px 24) (tva.Font.Height + px 8)
+        max (pxFor tva 24) (tva.Font.Height + pxFor tva 8)
 
     // The 96-dpi design values a control was built with, captured the first
     // time it is scaled. Everything derived from them is then computed
@@ -887,8 +903,7 @@ module SettingsDpi =
     /// default font follows the SYSTEM dpi on an aware thread, so leaving it
     /// alone would enlarge the dialog by 25% on a 100% monitor of a desktop
     /// whose primary monitor is at 125%.
-    let applyScale (form: Form) (fromScale: float) (toScale: float) =
-        currentScale <- toScale
+    let applyFormScale (form: Form) (fromScale: float) (toScale: float) =
         // On the first pass, lay the tree out with the DESIGN font before
         // anything is measured or captured: on a machine whose session signed
         // in on a scaled primary monitor, Control.DefaultFont arrives already
@@ -934,12 +949,17 @@ module SettingsDpi =
         // inherited from the form and the TreeViewAdv font is one of them.
         fixups (form :> Control) toScale factor
 
+    /// Settings windows also publish their scale for settings-page drawing.
+    let applyScale form fromScale toScale =
+        currentScale <- toScale
+        applyFormScale form fromScale toScale
+
     /// Reserve room on a CheckBox / RadioButton for the dark-mode glyph
     /// overpaint, and register the control so every later applyScale
     /// recomputes the reservation absolutely for the monitor it is then on.
     let applyGlyphPadding (control: Control) =
         glyphPadded.GetValue(control, fun _ -> null) |> ignore
-        try control.Padding <- glyphPaddingAt currentScale with _ -> ()
+        try control.Padding <- glyphPaddingAt (forControl control) with _ -> ()
 
     /// Snapshot the layout constraints of every control under `form` as its
     /// 96-dpi design values, at the end of the window's CONSTRUCTION - before
@@ -954,12 +974,14 @@ module SettingsDpi =
     /// Handle creation is the one moment WinForms is known to run scaling
     /// walks of its own on some system-DPI configurations; if it multiplied
     /// the constraints, this puts the design numbers back.
-    let reassertAfterShow (form: Form) =
-        try reassertCellDesigns (form :> Control) currentScale with _ -> ()
-        try applyControlLayout (form :> Control) currentScale with _ -> ()
+    let reassertAfterShowAt (form: Form) scale =
+        try reassertCellDesigns (form :> Control) scale with _ -> ()
+        try applyControlLayout (form :> Control) scale with _ -> ()
         // Layout restoration also restores design Padding (usually zero).
         // Reapply glyph reservations and tree metrics after that restoration.
-        fixups (form :> Control) currentScale 1.0
+        fixups (form :> Control) scale 1.0
+
+    let reassertAfterShow form = reassertAfterShowAt form currentScale
 
     /// Lay a child dialog of the settings window out at the scale the parent
     /// is using. Child dialogs open CenterParent, so that is by construction
@@ -1143,15 +1165,19 @@ module SettingsDpi =
 
 // Small modal dialogs use the same explicit scaling policy as Settings.
 // Keep each dialog's source scale independent of the last window that moved.
-type DpiAwareDialog() =
+// Independent modeless forms opt out of publishing or restoring the settings scale.
+type DpiAwareDialog(?usesSettingsScale: bool) =
     inherit Form()
-    let previousScale = SettingsDpi.current()
+    let sharedScale = defaultArg usesSettingsScale true
+    let previousScale = if sharedScale then Some(SettingsDpi.current()) else None
+    let applyScale = if sharedScale then SettingsDpi.applyScale else SettingsDpi.applyFormScale
     let mutable scale = 1.0
     let mutable applying = false
     do base.AutoScaleMode <- AutoScaleMode.None
 
     member this.InitializeDpi(target: float) =
-        SettingsDpi.applyScale this scale target
+        if not sharedScale then SettingsDpi.setIndependentFormScale this target
+        applyScale this scale target
         scale <- target
 
     member this.ApplyDpi(target: float, suggested: Rectangle) =
@@ -1159,7 +1185,8 @@ type DpiAwareDialog() =
             applying <- true
             this.SuspendLayout()
             try
-                SettingsDpi.applyScale this scale target
+                if not sharedScale then SettingsDpi.setIndependentFormScale this target
+                applyScale this scale target
                 scale <- target
                 this.Bounds <- suggested
             finally
@@ -1169,11 +1196,11 @@ type DpiAwareDialog() =
 
     override this.OnShown(e: EventArgs) =
         base.OnShown(e)
-        SettingsDpi.setCurrent scale
-        SettingsDpi.reassertAfterShow this
+        if sharedScale then SettingsDpi.setCurrent scale
+        SettingsDpi.reassertAfterShowAt this scale
 
     override this.OnFormClosed(e: FormClosedEventArgs) =
-        SettingsDpi.setCurrent previousScale
+        previousScale |> Option.iter SettingsDpi.setCurrent
         base.OnFormClosed(e)
 
     override this.WndProc(message: byref<Message>) =

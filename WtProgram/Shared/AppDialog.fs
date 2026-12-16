@@ -216,11 +216,6 @@ module AppDialog =
             use form = build None (Some(bounds, workArea, scale)) title message YesNo DefaultCancel false
             form.ShowDialog() = DialogResult.Yes
 
-    /// Snapshot selection; membership is rechecked by the owning group afterwards.
+    /// The owning group stores the form before showing it and handles completion.
     let selectTabsAt bounds workArea scale names edges selected initialChecks =
-        match DialogState.tryAcquire() with
-        | None -> None
-        | Some session ->
-            use lifetime = session
-            use form = new CloseTabsDialog(names, bounds, workArea, scale, darkOn(), Localization.getString, edges, selected, initialChecks = initialChecks)
-            if form.ShowDialog() = DialogResult.OK then Some form.CheckedItems else None
+        new CloseTabsDialog(names, bounds, workArea, scale, darkOn(), Localization.getString, edges, selected, initialChecks = initialChecks)

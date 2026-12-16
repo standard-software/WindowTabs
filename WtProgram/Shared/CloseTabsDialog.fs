@@ -65,7 +65,8 @@ type private CloseTabCheckBox() =
 type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
                      scale: float, dark: bool, text: string -> string,
                      edges: TabEdges.Edge list, selected: bool list, ?initialChecks: bool list) as this =
-    inherit DpiAwareDialog()
+    inherit DpiAwareDialog(usesSettingsScale = false)
+    let mutable closedByButton = false
     let message = new Label(AutoSize = false)
     let panel = new Panel(AutoScroll = true, BorderStyle = BorderStyle.FixedSingle)
     let selectAll = new CheckBox(Text = text "SelectAll", Checked = true, AutoSize = false,
@@ -75,7 +76,7 @@ type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
     let occupied = CloseTabsFilter.occupied edges
     let mutable filter = None
     let visibility() = CloseTabsFilter.visible filter edges
-    let tooltip = ThemedTooltip.create (fun () -> TooltipColors.forTheme dark) (fun _ -> scale)
+    let tooltip = ThemedTooltip.create (fun () -> TooltipColors.forTheme dark) (fun _ -> SettingsDpi.forControl this)
     let mutable updating = false
     let ok = new Button(Text = text "OK", DialogResult = DialogResult.OK)
     let cancel = new Button(Text = text "Cancel", DialogResult = DialogResult.Cancel)
@@ -109,6 +110,9 @@ type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
         this.StartPosition <- FormStartPosition.Manual
         this.Location <- bounds.Location
         this.Controls.AddRange [| message; selectAll; selectionButton; direction; panel; ok; cancel |]
+        // Modeless forms do not close automatically when DialogResult changes.
+        ok.Click.Add(fun _ -> closedByButton <- true; this.Close())
+        cancel.Click.Add(fun _ -> closedByButton <- true; this.Close())
         this.AcceptButton <- cancel
         this.CancelButton <- cancel
         selectAll.TabIndex <- 0
@@ -265,3 +269,10 @@ type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
         base.Dispose(disposing)
 
     member this.CheckedItems = CloseTabsFilter.targets (visibility()) (rows |> Array.map (fun row -> row.Checked) |> Array.toList)
+
+    member this.ClosedByButton = closedByButton
+
+    member this.CancelWithoutFocus() =
+        closedByButton <- false
+        this.DialogResult <- DialogResult.Cancel
+        this.Close()

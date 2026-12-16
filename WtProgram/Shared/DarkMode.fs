@@ -30,7 +30,7 @@ module SettingsCheckBoxLayout =
         Rectangle(0, (control.Height - side) / 2, side, side)
 
     let darkCaptionArea (cb: CheckBox) =
-        let x = (glyph cb).Width + SettingsDpi.px 4
+        let x = (glyph cb).Width + SettingsDpi.pxFor cb 4
         Rectangle(x, 0, max 0 (cb.Width - x), cb.Height)
 
     let caption (cb: CheckBox) (graphics: Graphics) =
@@ -551,7 +551,7 @@ module DarkMode =
                     // caption here in both states, like the CheckBox above,
                     // so it does not shift when the button is disabled.
                     g.FillRectangle(wipe, rb.ClientRectangle)
-                    let textX = circleSize + SettingsDpi.px 4
+                    let textX = circleSize + SettingsDpi.pxFor rb 4
                     let textRect = Rectangle(textX, 0, max 0 (rb.Width - textX), rb.Height)
                     let textColor = if rb.Enabled then darkText else Color.FromArgb(160, 160, 160)
                     TextRenderer.DrawText(g, rb.Text, rb.Font, textRect, textColor,
@@ -1028,7 +1028,7 @@ module DarkMode =
                         // Column titles + per-column divider lines on the right
                         // edge of each column header.
                         let mutable contentX = 0
-                        let headerPad = SettingsDpi.px 5
+                        let headerPad = SettingsDpi.pxFor tva 5
                         use textBrush = new SolidBrush(darkText)
                         use dividerPen = new Pen(Color.FromArgb(80, 80, 80))
                         use format = new StringFormat()
@@ -1120,16 +1120,14 @@ module DarkMode =
     // Helper to draw a dark-themed downward chevron (▼) glyph centered in a
     // given rectangle. Used by the ComboBox and NumericUpDown subclasses to
     // overpaint the system-themed dropdown / spinner glyphs.
-    let drawDarkArrow (g: Graphics) (rect: Rectangle) (down: bool) =
+    let darkArrowOffsets (control: Control) =
+        SettingsDpi.pxFor control 4, SettingsDpi.pxFor control 2, SettingsDpi.pxFor control 3
+
+    let drawDarkArrow (control: Control) (g: Graphics) (rect: Rectangle) (down: bool) =
         let cx = rect.X + rect.Width / 2
         let cy = rect.Y + rect.Height / 2
-        // Every caller of this is inside the settings dialog (the dark
-        // ComboBox, the NumericUpDown spinner and DropdownButton), so the
-        // chevron follows the dialog's scale. At 100% these are the original
-        // 4 / 2 / 3.
-        let w = SettingsDpi.px 4
-        let near = SettingsDpi.px 2
-        let far = SettingsDpi.px 3
+        // Resolve the owning form on every paint, including after a monitor move.
+        let w, near, far = darkArrowOffsets control
         let pts =
             if down then
                 [| Point(cx - w, cy - near); Point(cx + w, cy - near); Point(cx, cy + far) |]
@@ -1168,7 +1166,7 @@ module DarkMode =
         let arrowRect = Rectangle(r.Right - arrowWidth, r.Top, arrowWidth, r.Height)
         use sep = new Pen(darkBorder)
         g.DrawLine(sep, arrowRect.Left, arrowRect.Top + 2, arrowRect.Left, arrowRect.Bottom - 2)
-        drawDarkArrow g arrowRect true
+        drawDarkArrow cmb g arrowRect true
         // Selected item text. For DropDownList style there is no
         // separate edit child, so we render the text ourselves to
         // ensure a fully-themed appearance with no system paint
@@ -1345,8 +1343,8 @@ module DarkMode =
                     // Pixel-aligned rows make the ink bounds symmetric about
                     // each button center at fractional scale factors too.
                     let arrow (rect: Rectangle) down =
-                        let height = max 2 (SettingsDpi.px 5)
-                        let width = min (SettingsDpi.px 4) ((rect.Width - 3) / 2)
+                        let height = max 2 (SettingsDpi.pxFor spinControl 5)
+                        let width = min (SettingsDpi.pxFor spinControl 4) ((rect.Width - 3) / 2)
                         let top = rect.Top + (rect.Height - height) / 2
                         let center = rect.Left + (rect.Width - 1) / 2
                         use brush = new SolidBrush(darkText)

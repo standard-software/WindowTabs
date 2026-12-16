@@ -32,6 +32,20 @@ module TabButtonPolicy =
 
 // Shared by the close-all button tooltip and its confirmation dialog.
 module CloseAllButtonPolicy =
+    type DialogAction = CancelDialog | Ignore | CloseImmediately | OpenDialog
+
+    let dialogAction isOpen hasWindows confirm =
+        if isOpen then CancelDialog
+        elif not hasWindows then Ignore
+        elif confirm then OpenDialog
+        else CloseImmediately
+
+    let validTarget groupAlive current exists target =
+        groupAlive && Set.contains target current && exists target
+
+    let shouldRestoreFocus closedByButton wasActive neverDeactivated userClosing shuttingDown targetExists targetClosing =
+        closedByButton && wasActive && neverDeactivated && userClosing && not shuttingDown && targetExists && not targetClosing
+
     let selectedTargets confirm order active selected =
         let members = Set.ofList order
         match active with
