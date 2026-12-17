@@ -11,17 +11,42 @@ module ForceExitState =
 // Closing a secondary invoker during installer enumeration would strand work.
 type private InvokerForm() =
     inherit Form()
-    let mutable requestShutdown = fun () -> ()
+    let mutable requestShutdown : (unit -> unit) option = None
+    let mutable freezeSession = fun () -> ()
+    let mutable closePending = false
+    let mutable closeQueued = false
+
+    member private this.QueueShutdown() =
+        if closePending && not closeQueued then
+            match requestShutdown with
+            | Some shutdown ->
+                ShutdownDeadline.start()
+                InstallerShutdown.restartGate.RequestStop()
+                closeQueued <- true
+                // Return from the native message before saving and cleanup.
+                this.BeginInvoke(MethodInvoker(shutdown)) |> ignore
+            | None -> ()
 
     member this.SetShutdownHandler(shutdown) =
-        requestShutdown <- shutdown
+        requestShutdown <- Some shutdown
+        this.QueueShutdown()
+
+    member this.SetSessionEndingHandler(handler) =
+        freezeSession <- handler
 
     override this.WndProc(message: byref<Message>) =
-        match InstallerShutdown.classify message.Msg with
+        match InstallerShutdown.classify message.Msg (message.WParam.ToInt64()) (message.LParam.ToInt64()) with
         | InstallerShutdown.Close ->
-            // Return from this WM_CLOSE before saving and cleanup.
-            this.BeginInvoke(MethodInvoker(fun () -> requestShutdown())) |> ignore
+            closePending <- true
+            this.QueueShutdown()
             message.Result <- IntPtr.Zero
+        | InstallerShutdown.AcceptQuery ->
+            message.Result <- IntPtr(1)
+        | InstallerShutdown.IgnoreEnd ->
+            message.Result <- IntPtr.Zero
+        | InstallerShutdown.FreezeSession ->
+            freezeSession()
+            base.WndProc(&message)
         | InstallerShutdown.Default ->
             base.WndProc(&message)
 
@@ -41,6 +66,9 @@ type Invoker() as this =
     // Only the main invoker owns application shutdown.
     member this.setShutdownHandler(shutdown) =
         form.SetShutdownHandler(shutdown)
+
+    member this.setSessionEndingHandler(handler) =
+        form.SetSessionEndingHandler(handler)
 
     member this.invokeRequired = form.InvokeRequired
 

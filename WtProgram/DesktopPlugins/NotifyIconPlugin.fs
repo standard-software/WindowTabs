@@ -257,6 +257,7 @@ module Watchdog =
 #endif
 
     let private trySaveAndRestart() =
+        if InstallerShutdown.restartGate.IsStopped then () else
         // Written before anything else: the process is about to be replaced,
         // and a restart nobody can account for afterwards is worse than the
         // freeze it was meant to cure.
@@ -282,43 +283,45 @@ module Watchdog =
             with ex ->
                 log (fun () -> sprintf "restart: save dispatch failed: %s" (ex.GetType().Name))
 
-            // Launch directly so hand-over depends on process exit, not a delay.
-            let exePath = Assembly.GetExecutingAssembly().Location
-            use current = Process.GetCurrentProcess()
-            let startInfo = ProcessStartInfo(exePath)
-            startInfo.UseShellExecute <- false
-            startInfo.WorkingDirectory <- Path.GetDirectoryName(exePath)
-            startInfo.Arguments <- sprintf "--watchdog-restart %d %d" current.Id (current.StartTime.ToUniversalTime().Ticks)
+            InstallerShutdown.restartGate.RunUnlessStopped(fun () ->
+                // Launch directly so hand-over depends on process exit, not a delay.
+                let exePath = Assembly.GetExecutingAssembly().Location
+                use current = Process.GetCurrentProcess()
+                let startInfo = ProcessStartInfo(exePath)
+                startInfo.UseShellExecute <- false
+                startInfo.WorkingDirectory <- Path.GetDirectoryName(exePath)
+                startInfo.Arguments <- sprintf "--watchdog-restart %d %d" current.Id (current.StartTime.ToUniversalTime().Ticks)
 #if DEBUG
-            startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_FREEZE_UI_AFTER_MS")
-            startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_RESTART_EXIT_DELAY_MS")
-            startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SHUTDOWN_AFTER_MS")
-            startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SHUTDOWN_STALL_MS")
-            startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SETTINGS_PIN_BLOCK_MS")
+                startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_FREEZE_UI_AFTER_MS")
+                startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_RESTART_EXIT_DELAY_MS")
+                startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SHUTDOWN_AFTER_MS")
+                startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SHUTDOWN_STALL_MS")
+                startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SETTINGS_PIN_BLOCK_MS")
 #endif
-            use restartProcess = Process.Start(startInfo)
-            if isNull restartProcess then failwith "Restart process was not created."
-            log (fun () -> sprintf "restart: replacement started (pid %d)" restartProcess.Id)
-            ForceExitState.isForceExiting <- true
-            log (fun () -> "restart: terminating current process")
+                use restartProcess = Process.Start(startInfo)
+                if isNull restartProcess then failwith "Restart process was not created."
+                log (fun () -> sprintf "restart: replacement started (pid %d)" restartProcess.Id)
+                ForceExitState.isForceExiting <- true
+                log (fun () -> "restart: terminating current process")
 #if DEBUG
-            match Int32.TryParse(Environment.GetEnvironmentVariable("WINDOWTABS_DEBUG_RESTART_EXIT_DELAY_MS")) with
-            | true, ms when ms > 0 ->
-                log (fun () -> sprintf "debug restart exit delay active: %d ms" ms)
-                Thread.Sleep(ms)
-            | _ -> ()
+                match Int32.TryParse(Environment.GetEnvironmentVariable("WINDOWTABS_DEBUG_RESTART_EXIT_DELAY_MS")) with
+                | true, ms when ms > 0 ->
+                    log (fun () -> sprintf "debug restart exit delay active: %d ms" ms)
+                    Thread.Sleep(ms)
+                | _ -> ()
 #endif
-            // A frozen owner cannot safely drain native callbacks. Terminate
-            // without entering CLR shutdown with live unmanaged registrations.
-            ShutdownTrace.beginShutdown()
-            ShutdownTrace.write "watchdog forced process termination"
-            current.Kill()
+                // A frozen owner cannot safely drain native callbacks. Terminate
+                // without entering CLR shutdown with live unmanaged registrations.
+                ShutdownTrace.beginShutdown()
+                ShutdownTrace.write "watchdog forced process termination"
+                current.Kill())
         with ex ->
-            log (fun () -> sprintf "restart: failed: %s; terminating current process" (ex.GetType().Name))
-            ShutdownTrace.beginShutdown()
-            ShutdownTrace.write "watchdog failure forced process termination"
-            use current = Process.GetCurrentProcess()
-            current.Kill()
+            InstallerShutdown.restartGate.RunUnlessStopped(fun () ->
+                log (fun () -> sprintf "restart: failed: %s; terminating current process" (ex.GetType().Name))
+                ShutdownTrace.beginShutdown()
+                ShutdownTrace.write "watchdog failure forced process termination"
+                use current = Process.GetCurrentProcess()
+                current.Kill())
 
     let private pingLoop () =
         while not stopRequested do
@@ -488,6 +491,7 @@ module Watchdog =
                                 checkInterval freezeTimeout)
 
     let stop() =
+        InstallerShutdown.restartGate.RequestStop()
         if watchdogThread.IsSome && not stopRequested then log (fun () -> "stopped")
         stopRequested <- true
         postPing.Set() |> ignore

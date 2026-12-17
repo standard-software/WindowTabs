@@ -312,8 +312,8 @@ type Program() as this =
     let notifiedOfUpgrade = Cell.create(false)
     let inShutdown = Cell.create(false)
     let inShutdownSnapshot = inShutdown.createSnapshot()
-    // Windows logoff / restart in progress (WM_QUERYENDSESSION, surfaced as
-    // SystemEvents.SessionEnding). From that moment other applications close
+    // Windows logoff / restart in progress (WM_QUERYENDSESSION without
+    // ENDSESSION_CLOSEAPP). From that moment other applications close
     // one after another, each HSHELL_WINDOWDESTROYED shrinks the groups, and a
     // periodic-save tick that fires during the teardown would overwrite
     // SavedTabGroupsForRestart with the half-emptied state - which is exactly
@@ -793,14 +793,15 @@ type Program() as this =
         // moment it is queried, or a forced shutdown that skips the query
         // phase). Losing the last few seconds of changes is the accepted
         // price. WindowTabs' own exit (tray menu) still saves normally.
-        Microsoft.Win32.SystemEvents.SessionEnding.Add <| fun _ ->
+        // SystemEvents discards CLOSEAPP; use the native flags on our own window.
+        invoker.setSessionEndingHandler(fun () ->
             try
                 if inSessionEnd.value.not then
                     inSessionEnd.set(true)
                     desktopReader.Stop()
                     desktopPassTimer.Stop()
                     periodicSaveTimer.Stop()
-            with _ -> ()
+            with _ -> ())
         invoker.setShutdownHandler(fun () -> (this :> IProgram).shutdown())
         titleSyncTimer.Tick.Add <| fun _ ->
             try
@@ -4227,6 +4228,7 @@ type Program() as this =
 
         member x.shutdown() =
             ShutdownDeadline.start()
+            InstallerShutdown.restartGate.RequestStop()
             if invoker.invokeRequired then
                 invoker.asyncInvoke(fun () -> (this :> IProgram).shutdown())
             elif not shutdownRequested then
@@ -4239,7 +4241,7 @@ type Program() as this =
                 attempt "periodic save timer stop" periodicSaveTimer.Stop
                 attempt "desktop pass timer stop" desktopPassTimer.Stop
                 attempt "desktop reader stop" desktopReader.Stop
-                // SessionEnding has already frozen the last known-good snapshot.
+                // A real session-end query has frozen the last known-good snapshot.
                 if inSessionEnd.value.not then
                     attempt "final settings save" this.saveTabGroupsToSettings
                     attempt "AppID return" (fun () -> TaskbarAppId.releaseAndWait "exit" 2000)
@@ -4473,7 +4475,7 @@ type Program() as this =
         member x.isDisabled = (readSnapshot isDisabledCell isDisabledCellSnapshot)
         member x.isShuttingDown = (readSnapshot inShutdown inShutdownSnapshot)
         member x.saveTabGroupsBeforeExit() =
-            if inSessionEnd.value.not then
+            if not shutdownRequested && inShutdown.value.not && inSessionEnd.value.not then
                 this.saveTabGroupsToSettings()
         member x.setDisabled(value) =
             // Repeated enable notifications must not replay disk restoration after
