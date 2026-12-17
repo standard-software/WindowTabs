@@ -8,6 +8,8 @@
     <SchemaVersion>2.0</SchemaVersion>
     <OutputName>WtSetup</OutputName>
     <OutputType>Package</OutputType>
+    <!-- Keep the MSI in OutputPath while using English WixUI fallback strings. -->
+    <Cultures>neutral,en-US</Cultures>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|x86' ">
     <OutputPath>bin\$(Configuration)\</OutputPath>
@@ -25,6 +27,7 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="packages.config" />
+    <Content Include="SetupUI.wxl" />
   </ItemGroup>
   <ItemGroup>
     <WixExtension Include="WixUIExtension">
@@ -60,6 +63,30 @@
   <PropertyGroup>
     <PostBuildEvent />
   </PropertyGroup>
+  <!-- Generate UI localization from the version committed in the application source. -->
+  <Target Name="ReadWindowTabsDisplayVersion" BeforeTargets="BeforeBuild">
+    <PropertyGroup>
+      <_WindowTabsVersionSource>$(MSBuildProjectDirectory)\..\WtProgram\Program.fs</_WindowTabsVersionSource>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(_WindowTabsVersionSource)')" Text="Cannot read the WindowTabs version: Program.fs is missing." />
+    <PropertyGroup>
+      <_WindowTabsSourceText>$([System.IO.File]::ReadAllText('$(_WindowTabsVersionSource)'))</_WindowTabsSourceText>
+      <_WindowTabsVersionPattern>(?m)^[ \t]*let version = &quot;([A-Za-z0-9_.-]+)&quot;[ \t]*\r?$</_WindowTabsVersionPattern>
+      <_WindowTabsVersionCount>$([System.Text.RegularExpressions.Regex]::Matches('$(_WindowTabsSourceText)', '$(_WindowTabsVersionPattern)').Count)</_WindowTabsVersionCount>
+    </PropertyGroup>
+    <Error Condition="'$(_WindowTabsVersionCount)' != '1'" Text="Expected exactly one literal WindowTabs version in Program.fs." />
+    <PropertyGroup>
+      <_WindowTabsDisplayVersion>$([System.Text.RegularExpressions.Regex]::Match('$(_WindowTabsSourceText)', '$(_WindowTabsVersionPattern)').Groups[1].Value)</_WindowTabsDisplayVersion>
+      <_WindowTabsLocalization>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\SetupUI.wxl').Replace('@WindowTabsVersion@', '$(_WindowTabsDisplayVersion)'))</_WindowTabsLocalization>
+      <_WindowTabsLocalizationPath>$(IntermediateOutputPath)SetupUI.wxl</_WindowTabsLocalizationPath>
+    </PropertyGroup>
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <WriteLinesToFile File="$(_WindowTabsLocalizationPath)" Lines="$(_WindowTabsLocalization)" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(_WindowTabsLocalizationPath)" />
+      <FileWrites Include="$(_WindowTabsLocalizationPath)" />
+    </ItemGroup>
+  </Target>
   <!--
 	To modify your build process, add your task inside one of the targets below and uncomment it.
 	Other similar extension points exist, see Wix.targets.

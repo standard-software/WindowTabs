@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WixLocalization Culture="" Codepage="1252" xmlns="http://schemas.microsoft.com/wix/2006/localization">
+  <!-- The build replaces the version token from Program.fs. -->
+  <String Id="BrowseDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="CancelDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="DiskCostDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="ErrorDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="ExitDialog_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="FatalError_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="FilesInUse_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="InstallDirDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="InvalidDirDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="LicenseAgreementDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="MaintenanceTypeDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="MaintenanceWelcomeDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="MsiRMFilesInUse_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="OutOfDiskDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="OutOfRbDiskDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="PrepareDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="ProgressDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="ResumeDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="UserExit_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="VerifyReadyDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="WaitForCostingDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="WelcomeDlg_Title">[ProductName] @WindowTabsVersion@ Setup</String>
+  <String Id="WelcomeDlgDescription">This wizard will install [ProductName] @WindowTabsVersion@. Click Next to continue, or Cancel to exit.</String>
+</WixLocalization>
