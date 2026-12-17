@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.16_next11
+
+- Snapping a detached tab where it is dropped keeps the width or height
+  the window had, like the snap buttons
+
 ## version ss_2026.12.16_next10
 
 - The close-all list opens as a panel below the close-all button
