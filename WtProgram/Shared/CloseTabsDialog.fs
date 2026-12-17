@@ -2,6 +2,72 @@ namespace Bemo
 open System
 open System.Drawing
 open System.Windows.Forms
+open System.Runtime.InteropServices
+
+module CloseTabsPanel =
+    type EscapeAction = Pass | Hide | Swallow | Cancel
+
+    let escapeAction held available code message key =
+        if code < 0 || key <> 0x1B || not (held || available) then Pass
+        elif message = 0x100 || message = 0x104 then
+            if held then Swallow else Hide
+        elif message = 0x101 || message = 0x105 then Cancel
+        else Pass
+
+    // Keep a passed-through press with its original recipient until release.
+    // A press already consumed by this panel still owns its repeats and release.
+    let escapeInput held passed blocked code message key =
+        let down = message = 0x100 || message = 0x104
+        let up = message = 0x101 || message = 0x105
+        if code < 0 || key <> 0x1B || not (down || up) then false, passed
+        else
+            let pass = not held && (passed || blocked)
+            not pass, (down && pass)
+
+    let hasEscapeModifier isDown =
+        [0x10; 0x11; 0x12; 0x5B; 0x5C] |> List.exists isDown
+
+    // Allow the initial repeat delay plus a full second for slow repeats and delivery jitter.
+    let escapeQuietPeriod keyboardDelay =
+        int64 (250 * (1 + max 0 (min 3 keyboardDelay)) + 1000)
+
+    let escapeFallbackDue held keyboardDelay lastDownMs nowMs =
+        held && nowMs - lastDownMs > escapeQuietPeriod keyboardDelay
+
+    let placement (work: Rectangle) (size: Size) (bounds: Rectangle) anchor =
+        let x, y =
+            match anchor with
+            | Some (button: Rectangle) ->
+                let left = button.Right - size.Width
+                let top = button.Bottom
+                (if left < work.Left then button.Left else left),
+                (if top + size.Height > work.Bottom then button.Top - size.Height else top)
+            | None -> bounds.Left + (bounds.Width - size.Width) / 2,
+                      bounds.Top + (bounds.Height - size.Height) / 2
+        Point(max work.Left (min x (work.Right - size.Width)),
+              max work.Top (min y (work.Bottom - size.Height)))
+
+    // Decide before activation, after MouseUp; no physical button state is needed.
+    let activateBeforeClick closeAll leftButton panelOpen =
+        not (closeAll && leftButton && panelOpen)
+
+    let useActivationWorker closeAll leftButton confirm =
+        not (closeAll && leftButton && confirm)
+
+    let cancelThenActivate cancel activate =
+        cancel()
+        activate()
+
+    // GetParent follows child parents and owned popups, but not ComboLBox.
+    let belongsToPanel parent panel window =
+        let rec walk seen current =
+            if current = panel then true
+            elif current = IntPtr.Zero || Set.contains current seen then false
+            else walk (Set.add current seen) (parent current)
+        walk Set.empty window
+
+    let outsidePress droppedDown belongs leftButton onButton =
+        not droppedDown && not belongs && not (leftButton && onButton)
 
 module CloseTabsSelection =
     let allChecked (checkedItems: bool list) = checkedItems |> List.forall id
@@ -64,15 +130,91 @@ type private CloseTabCheckBox() =
 // Construction and layout do not depend on settings or a live group.
 type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
                      scale: float, dark: bool, text: string -> string,
-                     edges: TabEdges.Edge list, selected: bool list, ?initialChecks: bool list) as this =
+                     edges: TabEdges.Edge list, selected: bool list, ?initialChecks: bool list,
+                     ?anchor: Rectangle, ?onCloseAllButton: Point -> bool) as this =
     inherit DpiAwareDialog(usesSettingsScale = false)
+    let mutable closing = false
     let mutable closedByButton = false
+    let escapeHiding = Event<unit>()
+    let mutable escapeHeld = false
+    let mutable escapePassed = false
+    let direction = new ComboBox(DropDownStyle = ComboBoxStyle.DropDownList)
+    let escapeClock = System.Diagnostics.Stopwatch.StartNew()
+    let mutable lastEscapeDownMs = 0L
+    let escapeTimer = new Timer(Interval = 100)
+    let mutable keyHook = IntPtr.Zero
+    let removeKeyHook() =
+        if keyHook <> IntPtr.Zero then
+            WinUserApi.UnhookWindowsHookEx(keyHook) |> ignore
+            keyHook <- IntPtr.Zero
+    let keyProc = HOOKPROC(fun code wp lp ->
+        let consumed =
+            try
+                let action =
+                    if code < 0 then CloseTabsPanel.Pass
+                    else
+                        let message, key = wp.ToInt32(), Marshal.ReadInt32(lp)
+                        let modified = CloseTabsPanel.hasEscapeModifier (fun vk ->
+                            (WinUserApi.GetAsyncKeyState(vk) &&& 0x8000s) <> 0s)
+                        let consume, passed = CloseTabsPanel.escapeInput escapeHeld escapePassed
+                                                  (modified || direction.DroppedDown) code message key
+                        escapePassed <- passed
+                        if consume then CloseTabsPanel.escapeAction escapeHeld (this.Visible && not closing) code message key
+                        else CloseTabsPanel.Pass
+                match action with
+                | CloseTabsPanel.Pass -> false
+                | CloseTabsPanel.Swallow ->
+                    lastEscapeDownMs <- escapeClock.ElapsedMilliseconds
+                    true
+                | CloseTabsPanel.Hide ->
+                    // Retain the hook until release, even after the panel is hidden.
+                    escapeHeld <- true
+                    lastEscapeDownMs <- escapeClock.ElapsedMilliseconds
+                    escapeTimer.Start()
+                    closing <- true
+                    closedByButton <- true
+                    this.BeginInvoke(Action(fun () ->
+                        if not this.IsDisposed then
+                            escapeHiding.Trigger()
+                            this.Hide())) |> ignore
+                    true
+                | CloseTabsPanel.Cancel ->
+                    if not escapeHeld then closedByButton <- true
+                    escapeHeld <- false
+                    closing <- true
+                    this.BeginInvoke(Action(fun () ->
+                        if not this.IsDisposed then
+                            this.DialogResult <- DialogResult.Cancel
+                            this.Close())) |> ignore
+                    true
+            with _ -> false
+        if consumed then 1 else WinUserApi.CallNextHookEx(IntPtr.Zero, code, wp, lp))
+    let mutable mouseHook = IntPtr.Zero
+    let removeMouseHook() =
+        if mouseHook <> IntPtr.Zero then
+            WinUserApi.UnhookWindowsHookEx(mouseHook) |> ignore
+            mouseHook <- IntPtr.Zero
+    let mouseProc = HOOKPROC(fun code wp lp ->
+        try
+            if code >= 0 && this.Visible && not closing then
+                let msg = wp.ToInt32()
+                if msg = 0x201 || msg = 0x204 || msg = 0x207 || msg = 0x20B then
+                    let point = POINT(Marshal.ReadInt32(lp, 0), Marshal.ReadInt32(lp, 4))
+                    let window = WinUserApi.WindowFromPoint(point)
+                    let belongs = CloseTabsPanel.belongsToPanel WinUserApi.GetParent this.Handle window
+                    let onButton = defaultArg onCloseAllButton (fun _ -> false) (Point(point.X, point.Y))
+                    if CloseTabsPanel.outsidePress direction.DroppedDown belongs (msg = 0x201) onButton then
+                        // Defer destruction until the hook has returned; do not consume the click.
+                        closing <- true
+                        this.BeginInvoke(Action(fun () ->
+                            if not this.IsDisposed then this.CancelWithoutFocus())) |> ignore
+        with _ -> ()
+        WinUserApi.CallNextHookEx(IntPtr.Zero, code, wp, lp))
     let message = new Label(AutoSize = false)
     let panel = new Panel(AutoScroll = true, BorderStyle = BorderStyle.FixedSingle)
     let selectAll = new CheckBox(Text = text "SelectAll", Checked = true, AutoSize = false,
                                  UseMnemonic = false, AutoEllipsis = true, Padding = Padding(6, 0, 6, 0))
     let selectionButton = new Button(UseMnemonic = false, AutoEllipsis = true)
-    let direction = new ComboBox(DropDownStyle = ComboBoxStyle.DropDownList)
     let occupied = CloseTabsFilter.occupied edges
     let mutable filter = None
     let visibility() = CloseTabsFilter.visible filter edges
@@ -100,9 +242,29 @@ type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
             finally
                 updating <- false
     do
-        this.FormClosed.Add(fun _ -> tooltip.Dispose())
+        escapeTimer.Tick.Add(fun _ ->
+            if escapeHeld && not this.IsDisposed then
+                // Consumed key-downs need not update GetAsyncKeyState; silence is only a fallback.
+                if CloseTabsPanel.escapeFallbackDue escapeHeld SystemInformation.KeyboardDelay
+                       lastEscapeDownMs escapeClock.ElapsedMilliseconds then
+                    escapeHeld <- false
+                    this.DialogResult <- DialogResult.Cancel
+                    this.Close())
+        this.FormClosing.Add(fun _ -> closing <- true; escapeTimer.Stop())
+        this.FormClosed.Add(fun _ -> removeMouseHook(); removeKeyHook(); tooltip.Dispose())
+        this.Shown.Add(fun _ ->
+            if this.Visible && mouseHook = IntPtr.Zero then
+                mouseHook <- WinUserApi.SetWindowsHookEx(WindowHookTypes.WH_MOUSE_LL, mouseProc, WinBaseApi.GetModuleHandle(IntPtr.Zero), 0)
+                keyHook <- WinUserApi.SetWindowsHookEx(WindowHookTypes.WH_KEYBOARD_LL, keyProc, WinBaseApi.GetModuleHandle(IntPtr.Zero), 0)
+                if mouseHook = IntPtr.Zero || keyHook = IntPtr.Zero then this.CancelWithoutFocus())
         this.Text <- "WindowTabs"
-        this.FormBorderStyle <- FormBorderStyle.FixedDialog
+        this.FormBorderStyle <- FormBorderStyle.None
+        this.Paint.Add(fun e ->
+            use border = new Pen(if dark then DarkMode.darkBorder else SystemColors.ControlDark)
+            e.Graphics.DrawRectangle(border, 0, 0, this.ClientSize.Width - 1, this.ClientSize.Height - 1))
+        this.Deactivate.Add(fun _ ->
+            if this.Visible && not closing && not closedByButton && not this.IsDisposed then
+                this.CancelWithoutFocus())
         this.MaximizeBox <- false
         this.MinimizeBox <- false
         this.ShowInTaskbar <- false
@@ -111,8 +273,8 @@ type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
         this.Location <- bounds.Location
         this.Controls.AddRange [| message; selectAll; selectionButton; direction; panel; ok; cancel |]
         // Modeless forms do not close automatically when DialogResult changes.
-        ok.Click.Add(fun _ -> closedByButton <- true; this.Close())
-        cancel.Click.Add(fun _ -> closedByButton <- true; this.Close())
+        ok.Click.Add(fun _ -> if not closing then closedByButton <- true; this.Close())
+        cancel.Click.Add(fun _ -> if not closing then closedByButton <- true; this.Close())
         this.AcceptButton <- cancel
         this.CancelButton <- cancel
         selectAll.TabIndex <- 0
@@ -241,12 +403,11 @@ type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
             layoutRows()
             update())
         let buttonWidth = max (px 80) (max (TextRenderer.MeasureText(ok.Text, this.Font).Width) (TextRenderer.MeasureText(cancel.Text, this.Font).Width) + px 24)
-        let left = (width - 2 * buttonWidth - gap) / 2
+        let left = width - margin - 2 * buttonWidth - gap
         ok.SetBounds(left, panel.Bottom + verticalGap, buttonWidth, buttonHeight)
         cancel.SetBounds(ok.Right + gap, ok.Top, buttonWidth, buttonHeight)
         this.ClientSize <- Size(width, min clientHeight (cancel.Bottom + verticalMargin))
-        this.Location <- Point(max workArea.Left (min (bounds.Left + (bounds.Width - this.Width) / 2) (workArea.Right - this.Width)),
-                               max workArea.Top (min (bounds.Top + (bounds.Height - this.Height) / 2) (workArea.Bottom - this.Height)))
+        this.Location <- CloseTabsPanel.placement workArea this.Size bounds anchor
         update()
         this.Load.Add(fun _ -> cancel.Select())
         // The scroll bar width follows the monitor, so fit the rows to the real client width.
@@ -265,14 +426,23 @@ type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
         rows |> Array.iter (fun row -> tooltip.SetToolTip(row, CloseTabsTooltip.textFor row))
 
     override this.Dispose(disposing) =
-        if disposing then tooltip.Dispose()
+        if disposing then
+            escapeTimer.Dispose()
+            removeMouseHook()
+            removeKeyHook()
+            tooltip.Dispose()
+            GC.KeepAlive(mouseProc)
+            GC.KeepAlive(keyProc)
         base.Dispose(disposing)
 
     member this.CheckedItems = CloseTabsFilter.targets (visibility()) (rows |> Array.map (fun row -> row.Checked) |> Array.toList)
 
     member this.ClosedByButton = closedByButton
 
+    member this.EscapeHiding = escapeHiding.Publish
+
     member this.CancelWithoutFocus() =
         closedByButton <- false
-        this.DialogResult <- DialogResult.Cancel
-        this.Close()
+        if not escapeHeld then
+            this.DialogResult <- DialogResult.Cancel
+            this.Close()

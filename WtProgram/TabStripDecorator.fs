@@ -797,6 +797,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 // Share this scale between item images, swatches and menu resizing.
                 let anchor = this.menuAnchor(fun () -> this.ts.menuTabRect(Tab hwnd))
                 let menuScale = this.menuScale(anchor, ptScreen)
+                cancelCloseTabsDialog()
                 group.bb.write("contextMenuVisible", true)
                 let darkModeEnabled =
                     try
@@ -1481,6 +1482,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                   closeItem (selectionText "CloseUnselectedEdgeTabsFormat" "CloseUnselectedEdgeTabsNoCountFormat" unselected.Length) unselected partialSelection ]))
             |> TabEdges.closeMenuItems CmiSeparator
         let dark = Services.settings.root.getBool("EnableDarkMode") |> Option.defaultValue false
+        cancelCloseTabsDialog()
         group.bb.write("contextMenuVisible", true)
         try Win32Menu.showAnchored anchor group.hwnd point (this.menuScale(anchor, point)) (List2(items)) dark
         finally group.bb.write("contextMenuVisible", false)
@@ -1494,21 +1496,37 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             let active = this.ts.zorder.tryHead |> Option.map (fun (Tab hwnd) -> hwnd)
             CloseAllButtonPolicy.selectedTargets confirm order active selected
 
-    member private this.onCloseAllButton() =
+    member private this.activateToolButtonTarget(target, useWorker) =
+        // Hidden/minimized groups and failed activation still run the action.
+        try
+            let window = os.windowFromHwnd(target)
+            if target <> IntPtr.Zero && window.isWindow && window.isVisibleOnScreen && not window.isMinimized then
+                group.tabActivate(Tab(target), false, userInitiated=true, mouseClick=useWorker)
+        with _ -> ()
+
+    member private this.onCloseAllButton(?point: Pt) =
         let confirm = TabEdgeSettings.closeAllConfirmation Services.settings.root = TabEdgeSettings.Confirm
         match CloseAllButtonPolicy.dialogAction closeTabsDialog.IsSome
                   (closeTabsGroupAlive && group.windows.items.count > 0) confirm with
-        | CloseAllButtonPolicy.CancelDialog -> cancelCloseTabsDialog()
+        | CloseAllButtonPolicy.CancelDialog ->
+            let target = group.tryTopWindow |> Option.defaultValue IntPtr.Zero
+            CloseTabsPanel.cancelThenActivate cancelCloseTabsDialog (fun () ->
+                // Restore the mouse activation deferred by beforeToolButtonClick.
+                if point.IsSome then this.activateToolButtonTarget(target, true))
         | CloseAllButtonPolicy.Ignore -> ()
         | CloseAllButtonPolicy.CloseImmediately -> TabStripDecorator.closeAllTabs(group.hwnd)
         | CloseAllButtonPolicy.OpenDialog ->
             let targetHwnd = group.topWindow
             let bounds = (os.windowFromHwnd(targetHwnd)).bounds.Rectangle
+            let anchor = point |> Option.bind (fun p -> this.ts.menuButtonRect p) |> Option.map (fun r -> r.Rectangle)
+            let anchorMonitor = anchor |> Option.bind (fun r ->
+                let mutable nativeRect = r.Rect.RECT
+                WinUserApi.MonitorFromRect(&nativeRect, MonitorFlags.MONITOR_DEFAULTTONEAREST) |> Mon.fromHMonitor)
             let workArea =
-                match Mon.fromHwnd(targetHwnd) with
+                match anchorMonitor |> Option.orElseWith (fun () -> Mon.fromHwnd(targetHwnd)) with
                 | Some(mon) -> mon.workRect.Rectangle
                 | None -> (this.getCurrentScreenForWindow(targetHwnd)).WorkingArea
-            let scale = Dpi.scaleForHwnd targetHwnd
+            let scale = anchorMonitor |> Option.map (fun mon -> Dpi.scaleForMonitorHandle mon.hMonitor) |> Option.defaultWith (fun () -> Dpi.scaleForHwnd targetHwnd)
             let snapshot =
                 TabEdges.edgesOf this.ts.allowedEdges
                 |> List.collect (fun edge -> (this.ts.bandOf edge).list)
@@ -1519,18 +1537,31 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             let selected = snapshot |> List.map retained.Contains
             let initialChecks = CloseAllButtonPolicy.initialChecks snapshot (this.closeAllSelectedTargets(snapshot))
             let foreground = WinUserApi.GetForegroundWindow()
-            let form = AppDialog.selectTabsAt bounds workArea scale names edges selected initialChecks
+            let onButton (cursor: Point) =
+                match this.ts.menuButtonHit (Pt(cursor.X, cursor.Y)) with
+                | Some(_, AddTabButton.CloseAll _) -> true
+                | _ -> false
+            let form = AppDialog.selectTabsAt bounds workArea scale names edges selected initialChecks anchor onButton
             closeTabsDialog <- Some form
             let mutable wasActive = false
             let mutable userClosing = false
             let mutable neverDeactivated = true
             let mutable neverDeactivatedAtClose = false
+            let mutable escapeFocusHandled = false
+            form.EscapeHiding.Add(fun () ->
+                // Restore while still foreground, before Hide can activate another window.
+                escapeFocusHandled <- true
+                if CloseAllButtonPolicy.shouldRestoreFocus form.ClosedByButton
+                       (WinUserApi.GetForegroundWindow() = form.Handle) neverDeactivated true
+                       Services.program.isShuttingDown (WinUserApi.IsWindow(foreground)) false then
+                    WinUserApi.SetForegroundWindow(foreground) |> ignore)
             form.Deactivate.Add(fun _ -> neverDeactivated <- false)
             form.FormClosing.Add(fun e ->
                 // Capture before closing itself deactivates the form. Reactivation
                 // never makes the original foreground target trustworthy again.
-                neverDeactivatedAtClose <- neverDeactivated
-                wasActive <- WinUserApi.GetForegroundWindow() = form.Handle
+                if not escapeFocusHandled then
+                    neverDeactivatedAtClose <- neverDeactivated
+                    wasActive <- WinUserApi.GetForegroundWindow() = form.Handle
                 userClosing <- e.CloseReason = CloseReason.UserClosing)
             form.FormClosed.Add(fun _ ->
                 closeTabsDialog <- None
@@ -1545,11 +1576,18 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                             closingTargets <- Set.add hwnd closingTargets
                             this.onCloseWindow hwnd)
                 // Post all close requests first; never activate one of their targets.
-                if CloseAllButtonPolicy.shouldRestoreFocus form.ClosedByButton wasActive neverDeactivatedAtClose userClosing
+                if not escapeFocusHandled &&
+                   CloseAllButtonPolicy.shouldRestoreFocus form.ClosedByButton wasActive neverDeactivatedAtClose userClosing
                        Services.program.isShuttingDown (WinUserApi.IsWindow(foreground))
                        (Set.contains foreground closingTargets) then
                     WinUserApi.SetForegroundWindow(foreground) |> ignore)
             form.Disposed.Add(fun _ -> closeTabsDialog <- None)
+            // No retry may take foreground back from the newly opened panel.
+#if DEBUG
+            group.cancelTabActivationRetry("close-all-panel")
+#else
+            group.cancelTabActivationRetry()
+#endif
             try form.Show()
             with _ ->
                 form.Dispose()
@@ -5505,6 +5543,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     if List.isEmpty items then section else items @ (CmiSeparator :: section)) []
             let items = header :: (if body.IsEmpty then [] else CmiSeparator :: body)
             if not items.IsEmpty then
+                cancelCloseTabsDialog()
                 group.bb.write("contextMenuVisible", true)
                 try
                     let dark = try defaultArg (Services.settings.root.getBool("EnableDarkMode")) false with _ -> false
@@ -5575,18 +5614,18 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                 | _ -> ())
 
     interface ITabStripMonitor with
-        member x.beforeToolButtonClick(slot) =
+        member x.beforeToolButtonClick(slot, button) =
+            let closeAll = match slot with AddTabButton.CloseAll _ -> true | _ -> false
+            let leftButton = button = MouseLeft
+            let activate = CloseTabsPanel.activateBeforeClick closeAll leftButton closeTabsDialog.IsSome
+            let confirm = closeAll && leftButton && TabEdgeSettings.closeAllConfirmation Services.settings.root = TabEdgeSettings.Confirm
+            let useWorker = CloseTabsPanel.useActivationWorker closeAll leftButton confirm
             let target = group.tryTopWindow |> Option.defaultValue IntPtr.Zero
 #if DEBUG
             let foregroundBefore = WinUserApi.GetForegroundWindow()
 #endif
-            // Front the current tab once, before dispatching any tool action.
-            // Hidden/minimized groups and failed activation still run the action.
-            try
-                let window = os.windowFromHwnd(target)
-                if target <> IntPtr.Zero && window.isWindow && window.isVisibleOnScreen && not window.isMinimized then
-                    group.tabActivate(Tab(target), false, userInitiated=true, mouseClick=true)
-            with _ -> ()
+            // Preserve an open panel until its close-all toggle is dispatched.
+            if activate then this.activateToolButtonTarget(target, useWorker)
 #if DEBUG
             MenuTrace.log (fun () -> sprintf "tool-button-activate kind=%A target=%X before=%X after=%X"
                                         slot (target.ToInt64()) (foregroundBefore.ToInt64()) (WinUserApi.GetForegroundWindow().ToInt64()))
@@ -5605,6 +5644,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 let anchor = this.menuAnchor(fun () -> this.ts.menuButtonRect point)
                 let scale = this.menuScale(anchor, point)
                 let darkMode = Services.settings.root.getBool("EnableDarkMode").def(false)
+                cancelCloseTabsDialog()
                 group.bb.write("contextMenuVisible", true)
                 let opener = this.ts.menuButtonHit point
                 let consumeDismissPress pt =
@@ -5615,7 +5655,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         // Only the close-all button follows the configured confirmation mode.
         member x.closeAllClick(button, point) =
             match button with
-            | MouseLeft -> this.onCloseAllButton()
+            | MouseLeft -> this.onCloseAllButton(point = point)
             | MouseRight -> this.showCloseAllMenu(point)
             | _ -> ()
         member x.addTabTooltip() = this.addTabTooltip()

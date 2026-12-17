@@ -37,7 +37,7 @@ check "destroyed window" false (valid true [1;2] [2] 1)
 check "destroyed group" false (valid false [1;2] [1;2] 1)
 check "merged source" false (valid true [] [1;2] 1)
 check "independent group opens" CloseAllButtonPolicy.OpenDialog (CloseAllButtonPolicy.dialogAction false true true)
-printfn "PASS close-all modeless policy"
+printfn "PASS close-all panel policy"
 
 for button in [false; true] do
     for active in [false; true] do
@@ -51,6 +51,6 @@ for button in [false; true] do
                                 (CloseAllButtonPolicy.shouldRestoreFocus button active neverDeactivated userClosing shuttingDown exists closing)
 check "uninterrupted active cancel can restore" true
     (CloseAllButtonPolicy.shouldRestoreFocus true true true true false true false)
-check "reactivated dialog cannot restore its original target" false
+check "reactivated panel cannot restore its original target" false
     (CloseAllButtonPolicy.shouldRestoreFocus true true false true false true false)
 printfn "PASS close-all focus policy"

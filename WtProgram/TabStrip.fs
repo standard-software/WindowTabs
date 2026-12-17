@@ -23,7 +23,7 @@ type TabTooltipForm() =
         parameters
 
 type ITabStripMonitor =
-    abstract member beforeToolButtonClick : AddTabButton.Slot -> unit
+    abstract member beforeToolButtonClick : AddTabButton.Slot * MouseButton -> unit
     abstract member groupMenuClick : Pt -> unit
     abstract member toolButtonClick : TabEdges.Edge * AddTabButton.Slot * MouseButton * Pt -> unit
     // A click on the group's close-all button (AddTabButton.CloseAll).
@@ -1648,7 +1648,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // Use the same screen conversion as a tab menu, at the mouse position.
     // Both buttons use screen coordinates for the group's close menu.
     member private this.addTabClicked (edge: TabEdges.Edge, slot: AddTabButton.Slot, btn: MouseButton, pt: Pt) =
-        monitor.beforeToolButtonClick(slot)
+        monitor.beforeToolButtonClick(slot, btn)
         match slot with
         | AddTabButton.Settings | AddTabButton.SnapLeft | AddTabButton.SnapRight -> monitor.toolButtonClick(edge, slot, btn, this.screenPointOn(edge, this.logicalPt edge pt))
         | AddTabButton.GroupMenu -> monitor.groupMenuClick(this.screenPointOn(edge, this.logicalPt edge pt))
