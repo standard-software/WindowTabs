@@ -217,5 +217,5 @@ module AppDialog =
             form.ShowDialog() = DialogResult.Yes
 
     /// The owning group stores the form before showing it and handles completion.
-    let selectTabsAt bounds workArea scale names edges selected initialChecks anchor onCloseAllButton =
-        new CloseTabsDialog(names, bounds, workArea, scale, darkOn(), Localization.getString, edges, selected, initialChecks = initialChecks, ?anchor = anchor, onCloseAllButton = onCloseAllButton)
+    let selectTabsAt bounds workArea scale names edges selected initialChecks anchor anchorEdge onCloseAllButton =
+        new CloseTabsDialog(names, bounds, workArea, scale, darkOn(), Localization.getString, edges, selected, initialChecks = initialChecks, ?anchor = anchor, ?anchorEdge = anchorEdge, onCloseAllButton = onCloseAllButton)

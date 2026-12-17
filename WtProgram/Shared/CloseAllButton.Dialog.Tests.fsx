@@ -176,15 +176,33 @@ printfn "PASS independent paint metrics, monitor moves, reparenting and shared f
 
 let work = Rectangle(0, 0, 1000, 800)
 let size = Size(300, 200)
-let place button = CloseTabsPanel.placement work size work (Some button)
-check "down left" (Point(420, 120)) (place (Rectangle(700, 100, 20, 20)))
-check "up left" (Point(420, 500)) (place (Rectangle(700, 700, 20, 20)))
-check "down right" (Point(100, 120)) (place (Rectangle(100, 100, 20, 20)))
-check "up right" (Point(100, 500)) (place (Rectangle(100, 700, 20, 20)))
-check "center fallback" (Point(350, 300)) (CloseTabsPanel.placement work size work None)
-check "flip once then clamp" (Point(0, 0)) (CloseTabsPanel.placement (Rectangle(0,0,200,100)) size work (Some(Rectangle(50,50,20,20))))
-check "negative monitor" (Point(-580,-680)) (CloseTabsPanel.placement (Rectangle(-1000,-800,1000,800)) size work (Some(Rectangle(-300,-700,20,20))))
-check "exact work edges do not flip" (Point(0,600)) (place (Rectangle(280,580,20,20)))
+let place edge button = CloseTabsPanel.placement work size work (Some button) (Some edge)
+for edge, normal, overflow, flipped in
+    [ TabEdges.Edge.Top, Point(400,320), Point(520,320), Point(400,500)
+      TabEdges.Edge.Bottom, Point(400,100), Point(520,100), Point(400,120)
+      TabEdges.Edge.Left, Point(400,320), Point(520,320), Point(400,500)
+      TabEdges.Edge.Right, Point(400,320), Point(520,320), Point(400,500) ] do
+    let overflowButton = Rectangle(800,300,20,20)
+    let flipButton =
+        match edge with
+        | TabEdges.Edge.Top -> Rectangle(400,700,20,20)
+        | TabEdges.Edge.Bottom -> Rectangle(400,100,20,20)
+        | TabEdges.Edge.Left -> Rectangle(400,700,20,20)
+        | TabEdges.Edge.Right -> Rectangle(400,700,20,20)
+    check "preferred side and alignment" normal (place edge (Rectangle(400,300,20,20)))
+    check "overflow reverses alignment" overflow (place edge overflowButton)
+    check "insufficient space flips side" flipped (place edge flipButton)
+    check "center fallback" (Point(350,300)) (CloseTabsPanel.placement work size work None (Some edge))
+    check "flip once then clamp" (Point(0,0)) (CloseTabsPanel.placement (Rectangle(0,0,200,100)) size work (Some(Rectangle(50,50,20,20))) (Some edge))
+check "unknown edge uses top" (Point(400,320)) (CloseTabsPanel.placement work size work (Some(Rectangle(400,300,20,20))) None)
+check "center without edge" (Point(350,300)) (CloseTabsPanel.placement work size work None None)
+check "negative monitor" (Point(-300,-680)) (CloseTabsPanel.placement (Rectangle(-1000,-800,1000,800)) size work (Some(Rectangle(-300,-700,20,20))) (Some TabEdges.Edge.Top))
+for edge, button, expected in
+    [ TabEdges.Edge.Top, Rectangle(700,580,20,20), Point(700,600)
+      TabEdges.Edge.Bottom, Rectangle(700,200,20,20), Point(700,0)
+      TabEdges.Edge.Left, Rectangle(700,580,20,20), Point(700,600)
+      TabEdges.Edge.Right, Rectangle(700,580,20,20), Point(700,600) ] do
+    check "exact work edges do not flip" expected (place edge button)
 // Replay MouseUp -> pre-activation -> closeAllClick, including synchronous Deactivate.
 for panelOpen in [false; true] do
     let mutable openNow = panelOpen

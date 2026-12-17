@@ -1519,6 +1519,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             let targetHwnd = group.topWindow
             let bounds = (os.windowFromHwnd(targetHwnd)).bounds.Rectangle
             let anchor = point |> Option.bind (fun p -> this.ts.menuButtonRect p) |> Option.map (fun r -> r.Rectangle)
+            let anchorEdge = point |> Option.bind (fun p -> this.ts.menuButtonHit p) |> Option.map (fun ((_, edge), _) -> edge)
             let anchorMonitor = anchor |> Option.bind (fun r ->
                 let mutable nativeRect = r.Rect.RECT
                 WinUserApi.MonitorFromRect(&nativeRect, MonitorFlags.MONITOR_DEFAULTTONEAREST) |> Mon.fromHMonitor)
@@ -1541,7 +1542,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 match this.ts.menuButtonHit (Pt(cursor.X, cursor.Y)) with
                 | Some(_, AddTabButton.CloseAll _) -> true
                 | _ -> false
-            let form = AppDialog.selectTabsAt bounds workArea scale names edges selected initialChecks anchor onButton
+            let form = AppDialog.selectTabsAt bounds workArea scale names edges selected initialChecks anchor anchorEdge onButton
             closeTabsDialog <- Some form
             let mutable wasActive = false
             let mutable userClosing = false

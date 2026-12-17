@@ -34,14 +34,17 @@ module CloseTabsPanel =
     let escapeFallbackDue held keyboardDelay lastDownMs nowMs =
         held && nowMs - lastDownMs > escapeQuietPeriod keyboardDelay
 
-    let placement (work: Rectangle) (size: Size) (bounds: Rectangle) anchor =
+    let placement (work: Rectangle) (size: Size) (bounds: Rectangle) anchor edge =
         let x, y =
             match anchor with
             | Some (button: Rectangle) ->
-                let left = button.Right - size.Width
-                let top = button.Bottom
-                (if left < work.Left then button.Left else left),
-                (if top + size.Height > work.Bottom then button.Top - size.Height else top)
+                let left = if button.Left + size.Width > work.Right then button.Right - size.Width else button.Left
+                let top =
+                    if defaultArg edge TabEdges.Edge.Top = TabEdges.Edge.Bottom then
+                        if button.Top - size.Height < work.Top then button.Bottom else button.Top - size.Height
+                    else
+                        if button.Bottom + size.Height > work.Bottom then button.Top - size.Height else button.Bottom
+                left, top
             | None -> bounds.Left + (bounds.Width - size.Width) / 2,
                       bounds.Top + (bounds.Height - size.Height) / 2
         Point(max work.Left (min x (work.Right - size.Width)),
@@ -131,7 +134,7 @@ type private CloseTabCheckBox() =
 type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
                      scale: float, dark: bool, text: string -> string,
                      edges: TabEdges.Edge list, selected: bool list, ?initialChecks: bool list,
-                     ?anchor: Rectangle, ?onCloseAllButton: Point -> bool) as this =
+                     ?anchor: Rectangle, ?anchorEdge: TabEdges.Edge, ?onCloseAllButton: Point -> bool) as this =
     inherit DpiAwareDialog(usesSettingsScale = false)
     let mutable closing = false
     let mutable closedByButton = false
@@ -407,7 +410,7 @@ type CloseTabsDialog(names: string list, bounds: Rectangle, workArea: Rectangle,
         ok.SetBounds(left, panel.Bottom + verticalGap, buttonWidth, buttonHeight)
         cancel.SetBounds(ok.Right + gap, ok.Top, buttonWidth, buttonHeight)
         this.ClientSize <- Size(width, min clientHeight (cancel.Bottom + verticalMargin))
-        this.Location <- CloseTabsPanel.placement workArea this.Size bounds anchor
+        this.Location <- CloseTabsPanel.placement workArea this.Size bounds anchor anchorEdge
         update()
         this.Load.Add(fun _ -> cancel.Select())
         // The scroll bar width follows the monitor, so fit the rows to the real client width.
