@@ -9,7 +9,6 @@ open Newtonsoft.Json.Linq
 open System.Diagnostics
 open System.IO
 open System.Net
-open System.Text.RegularExpressions
 open System.Threading
 open Microsoft.Win32
 
@@ -510,18 +509,7 @@ module UpdateChecker =
         zipUrl: string option
     }
 
-    // Version strings look like ss_2026.07.10, ss_jp_2026.03.25 or the dev
-    // form ss_2026.07.10_next3 — compare by the embedded date only.
-    let versionDate (v: string) =
-        let m = Regex.Match(v, @"(\d{4})\.(\d{2})\.(\d{2})")
-        if m.Success then
-            try Some(DateTime(int m.Groups.[1].Value, int m.Groups.[2].Value, int m.Groups.[3].Value)) with _ -> None
-        else None
-
-    let isNewer (currentVersion: string) (tag: string) =
-        match versionDate currentVersion, versionDate tag with
-        | Some(cur), Some(latest) -> latest > cur
-        | _ -> false
+    let isNewer = UpdateVersion.isNewer
 
     let private newWebClient() =
         // GitHub requires TLS 1.2+, which .NET Framework does not enable by default
