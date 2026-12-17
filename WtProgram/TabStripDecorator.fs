@@ -5445,23 +5445,6 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     member private this.addTabProgramName(path: string) =
         System.IO.Path.GetFileName(path).ToLower()
 
-    member private this.addTabTooltip() =
-        try
-            // The same targets the left button starts, so the text matches the click.
-            let order = this.ts.visualOrder.list |> List.map (fun (Tab hwnd) -> hwnd)
-            let active = this.ts.zorder.tryHead |> Option.map (fun (Tab hwnd) -> hwnd)
-            let selected = group.selectedTabs.items.list |> Set.ofList
-            let names =
-                AddTabButton.launchTargets order active selected |> List.choose (fun hwnd ->
-                    let path = try os.windowFromHwnd(hwnd).pid.processPath with _ -> ""
-                    if String.IsNullOrWhiteSpace(path) then None
-                    else
-                        let name = this.addTabProgramName path
-                        if String.IsNullOrWhiteSpace(name) then None else Some name)
-            if names.IsEmpty then None
-            else Some(String.Format(Localization.getString "AddTabTooltip", AddTabButton.programSummary names))
-        with _ -> None
-
     member private this.addTabClick(button: MouseButton, edge: TabEdges.Edge, align: TabAlign, point: Pt) =
         let pathOf (hwnd: IntPtr) = try os.windowFromHwnd(hwnd).pid.processPath with _ -> ""
         let snapshot() =
@@ -5657,7 +5640,6 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             | MouseLeft -> this.onCloseAllButton(point = point)
             | MouseRight -> this.showCloseAllMenu(point)
             | _ -> ()
-        member x.addTabTooltip() = this.addTabTooltip()
         member x.addTabClick(button, edge, align, point) = this.addTabClick(button, edge, align, point)
         member x.tabClick((btn, tab, part, action, pt)) =
             let (Tab(hwnd)) = tab

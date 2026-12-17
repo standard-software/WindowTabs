@@ -18,14 +18,6 @@ module AddTabButton =
             Map.tryFind tab paths |> Option.bind (fun path ->
                 if System.String.IsNullOrWhiteSpace path then None else Some(tab, path)))
 
-    /// Tooltip text: each program once, in first-seen order, with its count.
-    let programSummary (names: string list) =
-        names |> List.distinct |> List.map (fun name ->
-            match names |> List.filter ((=) name) |> List.length with
-            | 1 -> name
-            | n -> sprintf "%s x%d" name n)
-        |> String.concat " | "
-
     /// Only a multi-selection needs to retain the former active tab.
     let selectionToRetain order active selected =
         match launchTargets order active selected with
@@ -78,7 +70,7 @@ module AddTabButton =
     // Tool buttons suppress both visible and pending tooltips.
     let suppressTooltip hit =
         match hit with
-        | None | Some AtStart | Some AtEnd -> false
+        | None -> false
         | Some _ -> true
 
 

@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Skirtukų grupė ({0})",
 
   "AddTabButton": "Rodyti skirtuko pridėjimo mygtuką",
-  "AddTabTooltip": "Naujas skirtukas : paleisti {0}",
   "AddTabLaunchProgramHeader": "Paleisti programą naujame skirtuke",
   "AddTabOtherGroupPrograms": "Programos kitose skirtukų grupėse",
   "CloseAllTabsButtonBehavior": "Visų skirtukų užvėrimo mygtuko veikimas",

@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Gruppe mit ({0}) Tabs",
 
   "AddTabButton": "Schaltfläche zum Hinzufügen von Tabs anzeigen",
-  "AddTabTooltip": "Neuer Tab : {0} starten",
   "AddTabLaunchProgramHeader": "Programm als neuen Tab starten",
   "AddTabOtherGroupPrograms": "Programme anderer Tabgruppen",
   "CloseAllTabsButtonBehavior": "Verhalten der Schaltfläche zum Schließen aller Tabs",

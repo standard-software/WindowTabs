@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Ryhmä jossa on ({0}) välilehteä",
 
   "AddTabButton": "Näytä välilehden lisäyspainike",
-  "AddTabTooltip": "Uusi välilehti : Käynnistä {0}",
   "AddTabLaunchProgramHeader": "Käynnistä ohjelma uutena välilehtenä",
   "AddTabOtherGroupPrograms": "Muiden välilehtiryhmien ohjelmat",
   "CloseAllTabsButtonBehavior": "Kaikkien välilehtien sulkemispainikkeen toiminta",

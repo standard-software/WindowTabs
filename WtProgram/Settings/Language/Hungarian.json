@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Lapcsoport ({0})",
 
   "AddTabButton": "Új lap gomb megjelenítése",
-  "AddTabTooltip": "Új lap : {0} indítása",
   "AddTabLaunchProgramHeader": "Program indítása új lapként",
   "AddTabOtherGroupPrograms": "Más lapcsoportok programjai",
   "CloseAllTabsButtonBehavior": "Összes lap bezárása gomb működése",

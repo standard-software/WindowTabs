@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Nhóm gồm ({0}) thẻ",
 
   "AddTabButton": "Hiển thị nút thêm thẻ",
-  "AddTabTooltip": "Thẻ mới : Khởi chạy {0}",
   "AddTabLaunchProgramHeader": "Khởi chạy chương trình trong thẻ mới",
   "AddTabOtherGroupPrograms": "Chương trình trong các nhóm thẻ khác",
   "CloseAllTabsButtonBehavior": "Hành vi của nút đóng tất cả thẻ",

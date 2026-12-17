@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Grupo de ({0}) pestañas",
 
   "AddTabButton": "Mostrar el botón Añadir pestaña",
-  "AddTabTooltip": "Nueva pestaña : Iniciar {0}",
   "AddTabLaunchProgramHeader": "Iniciar un programa en una pestaña nueva",
   "AddTabOtherGroupPrograms": "Programas de otros grupos de pestañas",
   "CloseAllTabsButtonBehavior": "Comportamiento del botón Cerrar todas las pestañas",

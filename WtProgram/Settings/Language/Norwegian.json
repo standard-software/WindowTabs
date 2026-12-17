@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Gruppe med ({0}) faner",
 
   "AddTabButton": "Vis knappen for å legge til en fane",
-  "AddTabTooltip": "Ny fane : Start {0}",
   "AddTabLaunchProgramHeader": "Start et program som en ny fane",
   "AddTabOtherGroupPrograms": "Programmer i andre fanegrupper",
   "CloseAllTabsButtonBehavior": "Virkemåte for knappen som lukker alle faner",

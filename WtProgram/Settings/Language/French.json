@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Groupe de ({0}) onglets",
 
   "AddTabButton": "Afficher le bouton d’ajout d’onglet",
-  "AddTabTooltip": "Nouvel onglet : Lancer {0}",
   "AddTabLaunchProgramHeader": "Lancer un programme dans un nouvel onglet",
   "AddTabOtherGroupPrograms": "Programmes des autres groupes d’onglets",
   "CloseAllTabsButtonBehavior": "Comportement du bouton de fermeture de tous les onglets",

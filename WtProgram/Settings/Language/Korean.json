@@ -49,7 +49,6 @@
   "GroupMenuHeader": "탭 ({0})개의 그룹",
 
   "AddTabButton": "탭 추가 버튼 표시",
-  "AddTabTooltip": "새 탭 : {0} 실행",
   "AddTabLaunchProgramHeader": "새 탭으로 프로그램 실행",
   "AddTabOtherGroupPrograms": "다른 탭 그룹의 프로그램",
   "CloseAllTabsButtonBehavior": "모든 탭 닫기 버튼 동작",

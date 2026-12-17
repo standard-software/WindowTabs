@@ -49,7 +49,6 @@
   "GroupMenuHeader": "包含 ({0}) 个标签页的组",
 
   "AddTabButton": "显示添加标签页按钮",
-  "AddTabTooltip": "新建标签页 : 启动 {0}",
   "AddTabLaunchProgramHeader": "在新标签页中启动程序",
   "AddTabOtherGroupPrograms": "其他标签组的程序",
   "CloseAllTabsButtonBehavior": "关闭所有标签页按钮的行为",

@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Gruppo di ({0}) schede",
 
   "AddTabButton": "Mostra il pulsante Aggiungi scheda",
-  "AddTabTooltip": "Nuova scheda : Avvia {0}",
   "AddTabLaunchProgramHeader": "Avvia un programma in una nuova scheda",
   "AddTabOtherGroupPrograms": "Programmi degli altri gruppi di schede",
   "CloseAllTabsButtonBehavior": "Comportamento del pulsante Chiudi tutte le schede",

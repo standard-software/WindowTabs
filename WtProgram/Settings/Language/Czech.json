@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Skupina karet ({0})",
 
   "AddTabButton": "Zobrazit tlačítko přidání karty",
-  "AddTabTooltip": "Nová karta : Spustit {0}",
   "AddTabLaunchProgramHeader": "Spustit program jako novou kartu",
   "AddTabOtherGroupPrograms": "Programy v jiných skupinách karet",
   "CloseAllTabsButtonBehavior": "Chování tlačítka zavření všech karet",

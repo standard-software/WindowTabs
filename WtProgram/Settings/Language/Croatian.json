@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Grupa od ({0}) kartica",
 
   "AddTabButton": "Prikaži gumb za dodavanje kartice",
-  "AddTabTooltip": "Nova kartica : Pokreni {0}",
   "AddTabLaunchProgramHeader": "Pokreni program kao novu karticu",
   "AddTabOtherGroupPrograms": "Programi u drugim grupama kartica",
   "CloseAllTabsButtonBehavior": "Ponašanje gumba za zatvaranje svih kartica",

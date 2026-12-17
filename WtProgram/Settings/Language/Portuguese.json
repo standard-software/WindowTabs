@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Grupo de ({0}) guias",
 
   "AddTabButton": "Mostrar botão de adicionar guia",
-  "AddTabTooltip": "Nova guia : Iniciar {0}",
   "AddTabLaunchProgramHeader": "Iniciar um programa em uma nova guia",
   "AddTabOtherGroupPrograms": "Programas de outros grupos de guias",
   "CloseAllTabsButtonBehavior": "Comportamento do botão Fechar todas as guias",

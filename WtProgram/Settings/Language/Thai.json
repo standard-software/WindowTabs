@@ -49,7 +49,6 @@
   "GroupMenuHeader": "กลุ่มแท็บ ({0}) แท็บ",
 
   "AddTabButton": "แสดงปุ่มเพิ่มแท็บ",
-  "AddTabTooltip": "แท็บใหม่ : เปิด {0}",
   "AddTabLaunchProgramHeader": "เปิดโปรแกรมเป็นแท็บใหม่",
   "AddTabOtherGroupPrograms": "โปรแกรมในกลุ่มแท็บอื่น",
   "CloseAllTabsButtonBehavior": "การทำงานของปุ่มปิดทุกแท็บ",

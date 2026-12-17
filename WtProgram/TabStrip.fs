@@ -28,7 +28,6 @@ type ITabStripMonitor =
     abstract member toolButtonClick : TabEdges.Edge * AddTabButton.Slot * MouseButton * Pt -> unit
     // A click on the group's close-all button (AddTabButton.CloseAll).
     abstract member closeAllClick : MouseButton * Pt -> unit
-    abstract member addTabTooltip : unit -> string option
     // A click on an add-tab button: the mouse button, the edge of the strip,
     // the group of tabs the button stands after, and where a menu goes.
     abstract member addTabClick : MouseButton * TabEdges.Edge * TabAlign * Pt -> unit
@@ -660,10 +659,6 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     member private this.clearStaleButtonInput(buttons: Set<TabEdges.Edge * AddTabButton.Slot>) =
         let missing target = not (Set.contains target buttons)
-        let missingTooltip target =
-            match target with
-            | Some(Choice2Of2(edge, slot, _)) -> missing (edge, slot)
-            | _ -> false
         Cell.beginUpdate()
         try
             match addTabHoverCell.value with
@@ -674,8 +669,6 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 addTabPress <- None
                 this.windowOf edge |> Option.iter (fun w -> if w.hasCapture then w.releaseCapture())
             | _ -> ()
-            if missingTooltip !lastToolTipTab || missingTooltip !pendingTooltipTab then
-                dismissTooltip()
         finally Cell.endUpdate()
 
     member this.hasCloseAllOn (edge: TabEdges.Edge) : bool =
@@ -1666,12 +1659,6 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let align = if slot = AddTabButton.AtStart then TopLeft else TopRight
             monitor.addTabClick(btn, edge, align, this.screenPointOn(edge, this.logicalPt edge pt))
 
-    // Only the add-tab buttons show a tooltip; tool buttons never do.
-    member private this.buttonTooltip (slot: AddTabButton.Slot) : string option =
-        match slot with
-        | AddTabButton.AtStart | AddTabButton.AtEnd -> monitor.addTabTooltip()
-        | _ -> None
-
     // A strip written across, drawn: the rows in the view, and the scroll
     // buttons at its ends when they do not all fit.
     member private this.renderAcross (edge: TabEdges.Edge) : Img =
@@ -1985,28 +1972,12 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             // Keep the tooltip delay unchanged even when the preview is ready first.
             if previewTab = Some tab && previewReady then this.showPreviewWithHit(tab, tooltipHit)
 
-    member private this.tooltipTarget edge addHit tooltipTab =
-        match addHit with
-        | _ when not this.tooltipEligible -> None
-        | Some slot -> this.buttonTooltip slot |> Option.map (fun text -> Choice2Of2(edge, slot, text))
-        | None -> tooltipTab |> Option.map Choice1Of2
-
     member private this.updateTooltipTarget(target, tooltipHit) =
         match target with
         | _ when not this.tooltipEligible -> dismissTooltip()
         // Recheck the real cursor: a queued target can survive a layout change.
         | _ when this.cursorOnToolButton System.Windows.Forms.Cursor.Position -> dismissTooltip()
-        | Choice1Of2 tab -> this.updateTooltipWithHit(tab, tooltipHit)
-        | Choice2Of2(edge, slot, _) ->
-            dismissPreview()
-            shownTooltipTab <- None
-            let button = this.addButtonsOn edge |> List.tryFind (fun (s, _) -> s = slot)
-            match button, this.buttonTooltip slot with
-            | Some(_, rect), Some text ->
-                let origin = this.addButtonCropOrigin edge
-                let along = if TabEdges.runsHorizontally edge then rect.Left - origin.x else rect.Top - origin.y
-                this.showTooltipText(text, edge, Pt(along, 0), None)
-            | _ -> dismissTooltip()
+        | tab -> this.updateTooltipWithHit(tab, tooltipHit)
 
     member private this.showTextTooltip(tab: Tab) =
         match this.tryTabLocation tab with
@@ -2017,7 +1988,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member private this.showTooltipText(text: string, edge: TabEdges.Edge, tabLoc: Pt, monitorAnchor: Pt option) =
         if text <> "" then
             // Measure and place title tooltips at the anchor monitor's DPI.
-            // Button tooltips keep the strip's scale when there is no anchor.
+            // Keep the strip's scale when there is no monitor anchor.
             // The font uses device pixels regardless of the control's DC.
             let scale =
                 match monitorAnchor with
@@ -2156,7 +2127,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let tooltipTab = if this.tooltipEligible then this.tooltipWithAddButton edge pt addHit else None
             this.movePreview tooltipTab
             if AddTabButton.suppressTooltip addHit then dismissTooltip()
-            match this.tooltipTarget edge addHit tooltipTab with
+            match tooltipTab with
             | Some(tab) ->
                 if !lastToolTipTab <> Some(tab) then
                     let wasVisible = tooltipForm.Visible
@@ -2891,7 +2862,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     member this.removeTab tab =
         if previewTab = Some tab then dismissPreview()
-        if !pendingTooltipTab = Some(Choice1Of2 tab) || shownTooltipTab = Some tab then
+        if !pendingTooltipTab = Some tab || shownTooltipTab = Some tab then
             tooltipTimer.Stop()
             pendingTooltipTab := None
             lastToolTipTab := None

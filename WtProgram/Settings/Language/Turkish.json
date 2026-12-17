@@ -49,7 +49,6 @@
   "GroupMenuHeader": "({0}) sekmeli grup",
 
   "AddTabButton": "Sekme ekle düğmesini göster",
-  "AddTabTooltip": "Yeni sekme : {0} başlat",
   "AddTabLaunchProgramHeader": "Programı yeni bir sekme olarak başlat",
   "AddTabOtherGroupPrograms": "Diğer sekme gruplarındaki programlar",
   "CloseAllTabsButtonBehavior": "Tüm sekmeleri kapat düğmesinin davranışı",

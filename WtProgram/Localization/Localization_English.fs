@@ -71,7 +71,6 @@ module Localization_English =
         ("GroupMenuHeader", "Group of ({0}) tabs")
 
         ("AddTabButton", "Show the add-tab button")
-        ("AddTabTooltip", "New tab : Launch {0}")
         ("AddTabLaunchProgramHeader", "Launch a program as a new tab")
         ("AddTabOtherGroupPrograms", "Programs in other tab groups")
         ("CloseAllTabsButtonBehavior", "Close-all-tabs button behavior")

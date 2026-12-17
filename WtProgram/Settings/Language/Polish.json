@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Grupa ({0}) kart",
 
   "AddTabButton": "Pokaż przycisk dodawania karty",
-  "AddTabTooltip": "Nowa karta : Uruchom {0}",
   "AddTabLaunchProgramHeader": "Uruchom program jako nową kartę",
   "AddTabOtherGroupPrograms": "Programy w innych grupach kart",
   "CloseAllTabsButtonBehavior": "Działanie przycisku zamykania wszystkich kart",

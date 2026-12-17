@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Groep van ({0}) tabbladen",
 
   "AddTabButton": "Knop voor nieuw tabblad weergeven",
-  "AddTabTooltip": "Nieuw tabblad : {0} starten",
   "AddTabLaunchProgramHeader": "Een programma als nieuw tabblad starten",
   "AddTabOtherGroupPrograms": "Programma's in andere tabbladgroepen",
   "CloseAllTabsButtonBehavior": "Gedrag van de knop om alle tabbladen te sluiten",

@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Grupp med ({0}) flikar",
 
   "AddTabButton": "Visa knappen för att lägga till flik",
-  "AddTabTooltip": "Ny flik : Starta {0}",
   "AddTabLaunchProgramHeader": "Starta ett program som en ny flik",
   "AddTabOtherGroupPrograms": "Program i andra flikgrupper",
   "CloseAllTabsButtonBehavior": "Beteende för knappen som stänger alla flikar",

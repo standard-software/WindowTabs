@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Grup de file ({0})",
 
   "AddTabButton": "Afișează butonul de adăugare a unei file",
-  "AddTabTooltip": "Filă nouă : Lansează {0}",
   "AddTabLaunchProgramHeader": "Lansează un program ca filă nouă",
   "AddTabOtherGroupPrograms": "Programe din alte grupuri de file",
   "CloseAllTabsButtonBehavior": "Comportamentul butonului de închidere a tuturor filelor",

@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Група з ({0}) вкладок",
 
   "AddTabButton": "Показувати кнопку додавання вкладки",
-  "AddTabTooltip": "Нова вкладка : Запустити {0}",
   "AddTabLaunchProgramHeader": "Запустити програму як нову вкладку",
   "AddTabOtherGroupPrograms": "Програми в інших групах вкладок",
   "CloseAllTabsButtonBehavior": "Поведінка кнопки закриття всіх вкладок",

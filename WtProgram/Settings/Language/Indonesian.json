@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Grup berisi ({0}) tab",
 
   "AddTabButton": "Tampilkan tombol tambah tab",
-  "AddTabTooltip": "Tab baru : Jalankan {0}",
   "AddTabLaunchProgramHeader": "Jalankan program sebagai tab baru",
   "AddTabOtherGroupPrograms": "Program di grup tab lain",
   "CloseAllTabsButtonBehavior": "Perilaku tombol tutup semua tab",

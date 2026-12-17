@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Група от ({0}) раздела",
 
   "AddTabButton": "Показване на бутона за добавяне на раздел",
-  "AddTabTooltip": "Нов раздел : Стартиране на {0}",
   "AddTabLaunchProgramHeader": "Стартиране на програма като нов раздел",
   "AddTabOtherGroupPrograms": "Програми в други групи раздели",
   "CloseAllTabsButtonBehavior": "Поведение на бутона за затваряне на всички раздели",

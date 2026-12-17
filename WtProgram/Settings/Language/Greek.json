@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Ομάδα καρτελών ({0})",
 
   "AddTabButton": "Εμφάνιση κουμπιού προσθήκης καρτέλας",
-  "AddTabTooltip": "Νέα καρτέλα : Εκκίνηση {0}",
   "AddTabLaunchProgramHeader": "Εκκίνηση προγράμματος ως νέα καρτέλα",
   "AddTabOtherGroupPrograms": "Προγράμματα σε άλλες ομάδες καρτελών",
   "CloseAllTabsButtonBehavior": "Συμπεριφορά κουμπιού κλεισίματος όλων των καρτελών",

@@ -49,7 +49,6 @@
   "GroupMenuHeader": "Skupina zavihkov ({0})",
 
   "AddTabButton": "Pokaži gumb za dodajanje zavihka",
-  "AddTabTooltip": "Nov zavihek : Zaženi {0}",
   "AddTabLaunchProgramHeader": "Zaženi program kot nov zavihek",
   "AddTabOtherGroupPrograms": "Programi v drugih skupinah zavihkov",
   "CloseAllTabsButtonBehavior": "Vedenje gumba za zapiranje vseh zavihkov",

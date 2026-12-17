@@ -49,7 +49,6 @@
   "GroupMenuHeader": "包含 ({0}) 個分頁的群組",
 
   "AddTabButton": "顯示新增分頁按鈕",
-  "AddTabTooltip": "新增分頁 : 啟動 {0}",
   "AddTabLaunchProgramHeader": "在新分頁中啟動程式",
   "AddTabOtherGroupPrograms": "其他分頁群組的程式",
   "CloseAllTabsButtonBehavior": "關閉所有分頁按鈕的動作",
