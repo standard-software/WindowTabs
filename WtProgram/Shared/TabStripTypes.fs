@@ -40,6 +40,8 @@ and TabDragInfo = {
     // Restore dimensions include the external frame before dragExit parks the window.
     sourceFrameMargins: Map<IntPtr, int -> int * int * int * int>
     sourceRestoreSize: Sz
+    sourceSnapMonitor: IntPtr
+    sourceSnapGeometry: SnapGeometry.DropSnapSource option
     sourceWindowGeometry: Map<IntPtr, TabEdges.DragWindowGeometry>
     sourceSnapTabMarginMode: string
     //   sourceLockWindowPosition: the source group's per-group lock. A tab

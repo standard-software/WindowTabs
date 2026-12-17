@@ -2554,8 +2554,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         ?ofGroup: bool,
         ?detachedEdges: TabEdges.Edge list,
         ?destinationScale: float) : (int * int * int * int) =
-        // Keep-size menu geometry, also used for the drag staging position.
-        // Variant B uses the percentage helper below for its final rectangle.
+        // Keep-size menu geometry shares its retained-axis rule with drag drops.
         let workArea = this.adjustWorkAreaForTabHeight(workArea, defaultArg ofGroup false, ?detachedEdges = detachedEdges, ?scale = destinationScale)
         let scale = Dpi.scaleForRect(Rect(Pt(workArea.X, workArea.Y), Sz(workArea.Width, workArea.Height)))
         let result = SnapGeometry.snapBoundsAtScale scale snapDirection (workArea.X, workArea.Y, workArea.Width, workArea.Height) currentWidth currentHeight
@@ -5777,6 +5776,24 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                         maximized = window.isMaximized
                                         minimized = window.isMinimized }
                                     h, geometry) |> Map.ofList
+                            // Use the visible source group, before any drag parking or restore.
+                            let sourceSnapMonitor, sourceSnapGeometry =
+                                try
+                                    let sourceWindow = os.windowFromHwnd(group.topWindow)
+                                    let sourceScreen = this.getCurrentScreenForWindow(sourceWindow.hwnd)
+                                    let sourceArea = sourceScreen.WorkingArea
+                                    let sourceReserved = this.adjustWorkAreaForTabHeight(sourceArea, ofGroup = true)
+                                    let sourceMargin = group.capturePlacementMargin(sourceWindow.hwnd)
+                                    let sourceVisible = FramePlacement.readSnap sourceWindow.hwnd sourceMargin sourceWindow.bounds
+                                    let geometry : SnapGeometry.DropSnapSource = {
+                                        size = sourceVisible.width, sourceVisible.height
+                                        workSize = sourceArea.Width, sourceArea.Height
+                                        reservedSize = sourceReserved.Width, sourceReserved.Height
+                                        scale = Dpi.scaleForMonitorHandle sourceScreen.Mon.hMonitor }
+                                    sourceScreen.Mon.hMonitor, Some geometry
+                                with _ ->
+                                    // Keep dragging available; preview and drop use the original half snap.
+                                    IntPtr.Zero, None
                             let parking = DragWindowParking()
                             let dragInfo =
                                 box({ tab = tab
@@ -5794,6 +5811,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                           if TabEdges.isTopOnly this.ts.allowedEdges then []
                                           else this.ts.visualOrder.list |> List.filter (fun (Tab h) -> h = hwnd || List.contains h selectedSnapshot)
                                       sourceWindowGeometry = sourceGeometry
+                                      sourceSnapMonitor = sourceSnapMonitor
+                                      sourceSnapGeometry = sourceSnapGeometry
                                       sourceRestoreSize =
                                           let window = os.windowFromHwnd(hwnd)
                                           let restored = FramePlacement.restoredBounds window

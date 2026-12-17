@@ -265,6 +265,26 @@ module SnapGeometry =
     let dropBounds workArea reservedArea point =
         calculateSnapBoundsWithPercent (directionForPoint workArea point) 50 reservedArea
 
+    // Capture visible geometry before dragging can park or restore any member.
+    type DropSnapSource = {
+        size: int * int
+        workSize: int * int
+        reservedSize: int * int
+        scale: float
+    }
+
+    // Screen snaps map work-area proportions, not the monitor DPI ratio.
+    // Promote full reserved source extents before mapping to retain half snaps.
+    let dropKeepSizeBounds sameScreen targetScale source workArea reservedArea point =
+        let w, h = screenSnapSize source.scale source.workSize source.reservedSize source.size
+        let width, height =
+            if sameScreen then w, h
+            else
+                let sw, sh = source.workSize
+                let _, _, tw, th = workArea
+                int (float tw * (float w / float sw)), int (float th * (float h / float sh))
+        snapBoundsAtScale targetScale (directionForPoint workArea point) reservedArea width height
+
     // Drawing-only inset: shared boundaries inside the work area stay aligned.
     let previewInset gap (workX, workY, workWidth, workHeight) (x, y, width, height) =
         let gap = max 0 gap

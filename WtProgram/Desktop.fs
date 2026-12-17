@@ -388,11 +388,18 @@ type Desktop(notify:IDesktopNotification) as this =
     member private this.dropSnapBounds(mon, pt, dragInfo, edges, ?previewRoot) =
         let _, area = this.dropSnapArea(mon, pt, dragInfo, edges, ?previewRoot = previewRoot)
         let work = mon.workRect
-        let x, y, width, height = SnapGeometry.dropBounds (work.x, work.y, work.width, work.height) area (pt.x, pt.y)
+        let x, y, width, height =
+            match dragInfo.sourceSnapGeometry with
+            | Some source ->
+                SnapGeometry.dropKeepSizeBounds (mon.hMonitor = dragInfo.sourceSnapMonitor)
+                    (Dpi.scaleForMonitorHandle mon.hMonitor) source
+                    (work.x, work.y, work.width, work.height) area (pt.x, pt.y)
+            | None ->
+                SnapGeometry.dropBounds (work.x, work.y, work.width, work.height) area (pt.x, pt.y)
         Rect(Pt(x, y), Sz(width, height))
 
-    // Variant B uses the menu's 50-percent geometry. Group creation continues
-    // only after the position-first DPI transition, without blocking the UI.
+    // Group creation continues after the position-first DPI transition,
+    // using the same captured source geometry as the drag preview.
     member private this.snapDroppedWindow(window: Window, mon: Mon, pt: Pt, dragInfo: TabDragInfo, edges: Map<IntPtr, TabEdges.Edge>, complete: Set<TabEdges.Edge> -> unit) =
         let hwnd = window.hwnd
         let margin = dragInfo.sourceFrameMargins.[hwnd]
@@ -401,8 +408,8 @@ type Desktop(notify:IDesktopNotification) as this =
         let finish() =
             try
                 if window.isWindow then
-                    // Final dimensions are computed after DPI settles. Unlike A,
-                    // B's 50 percent does not depend on the restored window size.
+                    // Read destination margins after DPI settles, while retaining
+                    // the visible source size captured before the drag.
                     let baseBounds = this.dropSnapBounds(mon, pt, dragInfo, edges)
                     let x, y, width, height = baseBounds.x, baseBounds.y, baseBounds.width, baseBounds.height
                     FramePlacement.moveDetachedSnap window margin baseBounds
@@ -446,7 +453,7 @@ type Desktop(notify:IDesktopNotification) as this =
                 WinUserApi.GetAwarenessFromDpiAwarenessContext(WinUserApi.GetWindowDpiAwarenessContext(hwnd)) = 2
             with _ -> false
         // The captured restore size is the staging geometry input, never the
-        // size of the off-screen (or maximized) rectangle. B's final size is 50%.
+        // size of the off-screen (or maximized) rectangle.
         let size = dragInfo.sourceRestoreSize
         let x, y = SnapGeometry.snapStagingPosition snapDirection area size.width size.height
         window.setPositionOnly x y
