@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.16_next16
+
+- An installed WindowTabs no longer restarts itself during an MSI update
+  or uninstall; it saves and exits
+
 ## version ss_2026.12.16_next15
 
 - WindowTabs closes at once when the MSI installer asks it to
