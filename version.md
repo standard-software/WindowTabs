@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.16_next14
+
+- Menus always open at the corner of the tab or button
+  - The setting to choose this is removed
+
 ## version ss_2026.12.16_next13
 
 - Toolbar position: edges that are turned off cannot be chosen
