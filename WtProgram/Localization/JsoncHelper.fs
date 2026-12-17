@@ -70,7 +70,7 @@ module RemovedSettings =
     let isRemovedKey key =
         [ "combineIconsInTaskbar"; "replaceAltTab"; "groupWindowsInSwitcher"; "RunAtStartup"; "SnapTabMarginPreferredMode"
           "WheelSwitchTabCtrl"; "WheelSwitchTabShift"; "WheelSwitchTabAlt"
-          "CloseAllTabsButtonPosition" ]
+          "CloseAllTabsButtonPosition"; "AnchorTabMenus" ]
         |> List.exists (fun removed ->
             System.String.Equals(key, removed, System.StringComparison.OrdinalIgnoreCase))
 

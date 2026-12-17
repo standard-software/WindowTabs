@@ -114,6 +114,17 @@ check "cleanup preserves caller" (not (isNull original.["RunAtStartup"]))
 check "cleanup preserves nested schema" (not (isNull cleaned.["nested"].["RunAtStartup"]))
 check "obsolete key is case insensitive" (RemovedSettings.isRemovedKey "runatstartup")
 
+for key in ["AnchorTabMenus"; "anchortabmenus"; "ANCHORTABMENUS"] do
+    for value in ["true"; "false"; "null"; "{}"] do
+        let original = Newtonsoft.Json.Linq.JObject.Parse(
+            sprintf """{"%s":%s,"Keep":42,"nested":{"AnchorTabMenus":false}}""" key value)
+        let cleaned = RemovedSettings.remove original
+        check "retired menu setting removed regardless of value or case" (isNull cleaned.[key])
+        check "unrelated setting preserved" (string cleaned.["Keep"] = "42")
+        check "nested setting preserved" (not (isNull cleaned.["nested"].["AnchorTabMenus"]))
+        check "parsed settings cache unchanged" (not (isNull original.[key]))
+        check "cleanup is idempotent" (Object.ReferenceEquals(cleaned, RemovedSettings.remove cleaned))
+
 let testShortcuts() =
     let folder = Path.Combine(Path.GetTempPath(), "startup-test-" + Guid.NewGuid().ToString("N"))
     Directory.CreateDirectory(folder) |> ignore

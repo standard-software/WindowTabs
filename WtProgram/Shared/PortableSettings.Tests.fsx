@@ -200,18 +200,25 @@ finally
 
 let keys = Localization_English.strings.Keys |> Seq.filter (fun key -> key = "System" || key = "SettingsMigrationFailed" || key.StartsWith("Portable")) |> Seq.toArray
 let languageDir = Path.Combine(__SOURCE_DIRECTORY__, "..", "Settings", "Language")
+let listedLanguages =
+    Newtonsoft.Json.Linq.JArray.Parse(File.ReadAllText(Path.Combine(languageDir, "FileList.json")))
+    |> Seq.map (fun entry -> string entry.["fileName"])
+    |> Set.ofSeq
 let mutable languages = 0
 for file in Directory.GetFiles(languageDir, "*.json") do
     let parsed = Newtonsoft.Json.Linq.JToken.Parse(removeJsoncComments(File.ReadAllText(file)))
     if Path.GetFileName(file) <> "FileList.json" then
+        check "Language is listed" (listedLanguages.Contains(Path.GetFileName(file)))
+        check "Retired menu caption removed" (isNull parsed.["AnchorTabMenus"])
         languages <- languages + 1
         for key in keys do
             check "Translated key exists" (not (isNull parsed.[key]) && parsed.[key].ToString().Length > 0)
-check "All shipped languages checked" (languages = 16 && keys.Length = 16)
+check "All shipped languages checked" (languages = listedLanguages.Count && languages > 0 && keys.Length = 16)
 for json, expected in ["{\"value\":\"https://example.invalid/a\"}", "https://example.invalid/a"; "{ /* comment */ \"value\":\"/* literal */\"}", "/* literal */"] do
     let parsed = Newtonsoft.Json.Linq.JObject.Parse(removeJsoncComments(json))
     check "JSONC preserves string contents" (parsed.["value"].ToString() = expected)
 fails "Invalid JSON rejected" (fun () -> Newtonsoft.Json.Linq.JObject.Parse(removeJsoncComments("{invalid")) |> ignore)
-printfn "PASS: all 16 language files, 16 keys, English fallback, and JSONC regression cases."
+check "Retired English fallback removed" (not (Localization_English.strings.ContainsKey "AnchorTabMenus"))
+printfn "PASS: all %d language files, 16 keys, English fallback, and JSONC regression cases." languages
 
 printfn "PASS: %d assertions." checks

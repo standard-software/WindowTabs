@@ -161,8 +161,6 @@ type InteractionView() =
 
         let lockPositionCheckbox = settingsCheckbox "lockWindowPosition"
         let fields = List2([
-            ("AnchorTabMenus", settingsCheckbox "anchorTabMenus")
-            ("", new Panel() :> Control)
             ("SnapDetectionMode", snapMarginControls)
             ("ChangeTabPositionOnSnap", snapChangeTabPositionChoice)
             ("SnapTabMarginMode", snapMarginEnabled)
@@ -193,7 +191,7 @@ type InteractionView() =
             formPanel.RowStyles.[row].Height <- float32 UIHelper.settingsRowHeightPx
 
         // Empty half-row gaps use the same layout as the System page.
-        for gapRow in [1; 6; 10] do
+        for gapRow in [4; 8] do
             for column in 0 .. 1 do
                 let control = formPanel.GetControlFromPosition(column, gapRow)
                 formPanel.Controls.Remove(control)

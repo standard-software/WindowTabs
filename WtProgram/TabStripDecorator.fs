@@ -1434,9 +1434,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 reraise()
 
     member private this.menuAnchor(getRect: unit -> Rect option) =
-        if Services.settings.getValue("anchorTabMenus").cast<bool>() then
-            try getRect() with _ -> None
-        else None
+        try getRect() with _ -> None
 
     member private this.menuScale(anchor: Rect option, point: Pt) =
         match anchor with Some rect -> Dpi.scaleForRect rect | None -> Dpi.scaleForPoint point
