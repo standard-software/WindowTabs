@@ -802,6 +802,9 @@ type ToolButtonCheckList(rows: ToolButtonListRow list) as this =
     let tips = ThemedTooltip.createForTabs ()
     let rowHeight () = max (SettingsDpi.px 28) (this.Font.Height + SettingsDpi.px 8)
     let separatorHeight index = if (let _,_,_,separator = items.[index] in separator) then SettingsDpi.px 8 else 0
+    let visibleHeight () =
+        let count = min 4 items.Length
+        count * rowHeight() + ([0 .. count - 1] |> List.sumBy separatorHeight) + 2
     let contentRect index =
         let bounds = this.GetItemRectangle index
         let gap = separatorHeight index
@@ -820,7 +823,7 @@ type ToolButtonCheckList(rows: ToolButtonListRow list) as this =
         this.SelectionMode <- SelectionMode.One
         this.HorizontalScrollbar <- false
         this.Margin <- Padding(0, 4, 0, 4)
-        this.Height <- items.Length * rowHeight() + SettingsDpi.px 8 + 2
+        this.Height <- visibleHeight()
         for index,(_,key,check,_) in items |> Array.indexed do
             this.Items.Add(Localization.getString key) |> ignore
             check.CheckedChanged.Add(fun _ -> this.notifyChecked(index))
@@ -906,12 +909,13 @@ type ToolButtonCheckList(rows: ToolButtonListRow list) as this =
             override root.GetSelected() = root.GetChild(this.SelectedIndex) }
     member private _.refreshMeasurements() =
         this.RefreshItems()
+        this.Height <- visibleHeight()
         this.Invalidate()
     member _.choiceBounds index = contentRect index
     member _.choiceChecked index = let _,_,check,_ = items.[index] in check.Checked
     member _.choiceEnabled index = this.Enabled && (let _,_,check,_ = items.[index] in check.Enabled)
     override _.GetPreferredSize(proposedSize) =
-        Size(proposedSize.Width, items.Length * rowHeight() + (items |> Array.mapi (fun i _ -> separatorHeight i) |> Array.sum) + 2)
+        Size(proposedSize.Width, visibleHeight())
     override _.WndProc(message: Message byref) =
         // Block the separator before the native list can select its following item.
         if message.Msg = 0x0201 || message.Msg = 0x0203 then
@@ -921,7 +925,10 @@ type ToolButtonCheckList(rows: ToolButtonListRow list) as this =
                 mouseEntering <- true
                 try base.WndProc(&message)
                 finally mouseEntering <- false
-        else base.WndProc(&message)
+        else
+            base.WndProc(&message)
+            // Re-measure after the parent has applied a monitor DPI change.
+            if message.Msg = 0x02E3 then this.refreshMeasurements()
     override _.OnEnter(e) =
         base.OnEnter(e)
         keyboardSelection <- not mouseEntering
@@ -950,11 +957,64 @@ type ToolButtonCheckList(rows: ToolButtonListRow list) as this =
             e.SuppressKeyPress <- true
         else base.OnKeyDown(e)
 
+/// A direction list that rejects disabled edges before notifying settings listeners.
+type ToolbarPositionComboBox() as this =
+    inherit ComboBox()
+    let mutable previousIndex = -1
+    let mutable reverting = false
+    let mutable allowed = TabEdgeSettings.allowedOf Services.settings.root
+    let enabled index =
+        index >= 0 && index < TabEdgeSettings.toolButtonPositions.Length &&
+        TabEdgeSettings.toolButtonPositionEnabled allowed TabEdgeSettings.toolButtonPositions.[index]
+    do
+        this.AutoSize <- true
+        this.DropDownStyle <- ComboBoxStyle.DropDownList
+        this.DrawMode <- DrawMode.OwnerDrawFixed
+        SettingsField.apply this
+        for key in ["ToolButtonsNone"; "ToolButtonsFirst"; "ToolButtonsTop"; "ToolButtonsLeft"; "ToolButtonsRight"; "ToolButtonsBottom"] do
+            this.Items.Add(Localization.getString key) |> ignore
+        this.Anchor <- AnchorStyles.Left ||| AnchorStyles.Right
+        this.Margin <- Padding(0, EdgeRows.marginPx, 0, EdgeRows.marginPx)
+    override _.GetPreferredSize(proposedSize) =
+        let preferred = base.GetPreferredSize(proposedSize)
+        Size(preferred.Width, max preferred.Height this.Height)
+    member _.SetAllowedEdges(value) =
+        allowed <- value
+        this.Invalidate()
+    override _.OnDrawItem(e) =
+        if e.Index >= 0 && e.Index < this.Items.Count then
+            let dark = DarkMode.darkModeEnabled
+            let itemEnabled = enabled e.Index && this.Enabled
+            let selected = itemEnabled && (e.State &&& DrawItemState.Selected) <> DrawItemState.None
+            let background = if selected then (if dark then DarkMode.darkAccent else SystemColors.Highlight) elif dark then DarkMode.darkPanel else this.BackColor
+            let foreground = if not itemEnabled then (if dark then Color.FromArgb(160, 160, 160) else SystemColors.GrayText) elif selected && not dark then SystemColors.HighlightText elif dark then DarkMode.darkText else this.ForeColor
+            use brush = new SolidBrush(background)
+            e.Graphics.FillRectangle(brush, e.Bounds)
+            TextRenderer.DrawText(e.Graphics, this.GetItemText(this.Items.[e.Index]), this.Font,
+                Rectangle(e.Bounds.X + 1, e.Bounds.Y, e.Bounds.Width - 2, e.Bounds.Height), foreground,
+                TextFormatFlags.Left ||| TextFormatFlags.VerticalCenter ||| TextFormatFlags.NoPrefix ||| TextFormatFlags.EndEllipsis)
+            e.DrawFocusRectangle()
+    override _.OnSelectedIndexChanged(e) =
+        if not reverting then
+            if enabled this.SelectedIndex then
+                previousIndex <- this.SelectedIndex
+                base.OnSelectedIndexChanged(e)
+            else
+                reverting <- true
+                try this.SelectedIndex <- if enabled previousIndex then previousIndex else 1
+                finally reverting <- false
+    override _.OnKeyDown(e) =
+        if not e.Alt && (e.KeyCode = Keys.Up || e.KeyCode = Keys.Down) then
+            this.SelectedIndex <- TabEdgeSettings.nextToolButtonPositionIndex allowed this.SelectedIndex (if e.KeyCode = Keys.Up then -1 else 1)
+            e.Handled <- true
+            e.SuppressKeyPress <- true
+        else base.OnKeyDown(e)
+
 /// Shared tool-button preferences use the existing settings page controls.
 type TabGroupCommonPanel() =
     let mutable refreshing = false
     let text = Localization.getString
-    let position = EdgeRows.choice (["ToolButtonsNone"; "ToolButtonsFirst"; "ToolButtonsTop"; "ToolButtonsLeft"; "ToolButtonsRight"; "ToolButtonsBottom"] |> List.map text)
+    let position = new ToolbarPositionComboBox()
     let check caption =
         let control = new SettingsCheckBox(Text = caption, Anchor = AnchorStyles.Left)
         // Match the edge add-button row; an empty caption must not shrink the glyph.
@@ -992,7 +1052,7 @@ type TabGroupCommonPanel() =
     let table =
         let fields = List2([
             "ToolButtonsDisplay", position :> Control
-            "", choices :> Control
+            "ToolButtons", choices :> Control
             "HideGroupItemsInTabMenu", hide :> Control
             "CloseAllTabsButtonBehavior", mode :> Control
             "SnapButtonMoveCursor", moveCursor :> Control
@@ -1005,9 +1065,12 @@ type TabGroupCommonPanel() =
         grid.AutoScroll <- false
         grid.Margin <- Padding(0)
         EdgeRows.alignRowCaptions grid
-        // The list stays in the control column; its caption cell is left empty.
+        // Align the list caption with the first visible choice.
         choices.Dock <- DockStyle.Fill
         choices.Margin <- Padding(0)
+        let choicesLabel = grid.GetControlFromPosition(0, 1)
+        choicesLabel.Anchor <- AnchorStyles.Top ||| AnchorStyles.Left
+        choicesLabel.Margin <- Padding(0)
         for row in [0; 2; 3; 6; 7] do
             let label = grid.GetControlFromPosition(0, row)
             label.MinimumSize <- Size(0, UIHelper.settingsRowHeightPx)
@@ -1027,11 +1090,13 @@ type TabGroupCommonPanel() =
         try
             let root = Services.settings.root
             let settings = TabEdgeSettings.toolButtons root
+            position.SetAllowedEdges(TabEdgeSettings.allowedOf root)
             position.SelectedIndex <- TabEdgeSettings.toolButtonPositions |> List.findIndex ((=) settings.position)
             let checks = [menu; settingsButton; snapLeft; snapRight; close]
             let enabled = TabEdgeSettings.toolButtonChecksEnabled (settings.position <> "none") [settings.groupMenu; settings.settingsButton; settings.snapLeftButton; settings.snapRightButton; settings.closeAll]
             List.iter2 (fun (check: SettingsCheckBox) isEnabled -> check.Enabled <- isEnabled) checks enabled
             choices.Enabled <- settings.position <> "none"
+            table.GetControlFromPosition(0, 1).Enabled <- choices.Enabled
             settingsButton.Checked <- settings.settingsButton
             snapLeft.Checked <- settings.snapLeftButton
             snapRight.Checked <- settings.snapRightButton

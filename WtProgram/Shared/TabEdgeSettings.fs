@@ -262,6 +262,25 @@ module TabEdgeSettings =
     }
 
     let toolButtonPositions = [ "none"; "first"; "Top"; "Left"; "Right"; "Bottom" ]
+    /// Non-directional choices remain available regardless of the enabled edges.
+    let toolButtonPositionEnabled allowed position =
+        match parseEdgeName position with
+        | Some edge -> TabEdges.isAllowed allowed edge
+        | None -> String.Equals(position, "none", StringComparison.OrdinalIgnoreCase) ||
+                  String.Equals(position, "first", StringComparison.OrdinalIgnoreCase)
+
+    let normalizeToolButtonPosition allowed position =
+        if toolButtonPositionEnabled allowed position then position else "first"
+
+    /// Move through enabled choices without wrapping at the ends of the list.
+    let nextToolButtonPositionIndex allowed current direction =
+        let step = if direction < 0 then -1 else 1
+        let rec find index =
+            if index < 0 || index >= toolButtonPositions.Length then current
+            elif toolButtonPositionEnabled allowed toolButtonPositions.[index] then index
+            else find (index + step)
+        find (current + step)
+
     /// Keep the final checked choice selected; support any number of choices.
     let toolButtonChecksEnabled visible checks =
         let checkedCount = checks |> List.filter id |> List.length
@@ -300,7 +319,7 @@ module TabEdgeSettings =
             else fallback
         let closeDefault = inherited "ToolButtonsCloseAll" legacyClose
         let menu = item "GroupMenu" (inherited "ToolButtonsGroupMenu" false)
-        { position = position; groupMenu = menu
+        { position = normalizeToolButtonPosition allowed position; groupMenu = menu
           settingsButton = item "Settings" true
           snapLeftButton = item "SnapLeft" true
           snapRightButton = item "SnapRight" true
@@ -435,14 +454,16 @@ module TabEdgeSettings =
         removeOldToolButtonItems root
 
     let writeToolButtons (root: JObject) settings =
-        put root "ToolButtonsPosition" (JValue(settings.position))
+        put root "ToolButtonsPosition" (JValue(normalizeToolButtonPosition (allowedOf root) settings.position))
         writeToolButtonItems root settings
         put root "HideGroupItemsInTabMenu" (JValue(settings.hideGroupItems))
 
     /// Materialize migration in memory; preserve unrelated stored preferences.
     let migrateToolButtons (root: JObject) =
         let settings = toolButtons root
-        if propertyOf root "ToolButtonsPosition" |> Option.isNone then
+        if propertyOf root "ToolButtonsPosition" |> Option.isNone ||
+           (stringIn root "ToolButtonsPosition" |> Option.bind parseEdgeName
+            |> Option.exists (fun edge -> not (TabEdges.isAllowed (allowedOf root) edge))) then
             put root "ToolButtonsPosition" (JValue(settings.position))
         if propertyOf root toolButtonItemsKey |> Option.isNone then
             writeToolButtonItems root settings
@@ -452,6 +473,10 @@ module TabEdgeSettings =
     let writeListed (root: JObject) (edges: Edge list) =
         let names = priority |> List.filter (fun e -> List.contains e edges) |> List.map edgeName
         put root allowedKey (JArray(names |> List.map (fun n -> JValue(n) :> obj) |> Array.ofList))
+        match stringIn root "ToolButtonsPosition" |> Option.bind parseEdgeName with
+        | Some edge when not (TabEdges.isAllowed (allowedOf root) edge) ->
+            put root "ToolButtonsPosition" (JValue("first"))
+        | _ -> ()
 
     let writeSnapButtonMoveCursor (root: JObject) enabled =
         put root snapButtonMoveCursorKey (JValue(enabled: bool))

@@ -619,6 +619,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // Its place is reserved outside the tab layout on the selected edge.
 
     member this.setToolButtons(settings: TabEdgeSettings.ToolButtons) =
+        let settings = { settings with position = TabEdgeSettings.normalizeToolButtonPosition this.allowedEdges settings.position }
         this.batch (fun () ->
             let next = TabEdgeSettings.toolButtonOverrideAfterChange toolButtonsCell.value.position settings.position toolButtonOverrideCell.value
             if toolButtonOverrideCell.value <> next then toolButtonOverrideCell.set(next)
@@ -627,12 +628,13 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member this.toolButtonsPositionThreadSafe = toolButtonOverrideSnapshot.value
     member this.toolButtonsOverride = toolButtonOverrideCell.value
     member this.setToolButtonsOverride(position: string option) =
-        toolButtonOverrideCell.set(TabEdgeSettings.inheritToolButtonOverride position)
+        toolButtonOverrideCell.set(TabEdgeSettings.inheritToolButtonOverride position
+            |> Option.map (TabEdgeSettings.normalizeToolButtonPosition this.allowedEdges))
 
     member this.toolButtonsPosition = this.effectiveToolButtons.position
 
     member this.setToolButtonsPosition(position: string) =
-        if List.contains position TabEdgeSettings.toolButtonPositions then
+        if TabEdgeSettings.toolButtonPositionEnabled this.allowedEdges position then
             toolButtonOverrideCell.set(Some position)
 
     member private this.effectiveToolButtons : TabEdgeSettings.ToolButtons =
@@ -786,7 +788,14 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     /// made, and again when the settings dialog changes them (then
     /// moveOffUnchecked takes the tabs off the edges no longer allowed).
     member this.setAllowedEdges(allowed: TabEdges.Allowed) =
-        if allowed <> allowedEdgesCell.value then allowedEdgesCell.set(allowed)
+        this.batch (fun () ->
+            let normalize = TabEdgeSettings.normalizeToolButtonPosition allowed
+            let settings = toolButtonsCell.value
+            let normalized = { settings with position = normalize settings.position }
+            let overridePosition = toolButtonOverrideCell.value |> Option.map normalize
+            if toolButtonOverrideCell.value <> overridePosition then toolButtonOverrideCell.set(overridePosition)
+            if settings <> normalized then toolButtonsCell.set(normalized)
+            if allowed <> allowedEdgesCell.value then allowedEdgesCell.set(allowed))
 
     /// The edges that show a thin strip to drop on now: only while a tab is
     /// dragged, never while the top edge is the only one.

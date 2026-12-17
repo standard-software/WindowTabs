@@ -4634,7 +4634,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 image = None
                 items = List2(List.zip TabEdgeSettings.toolButtonPositions captions |> List.map (fun (position, caption) ->
                     CmiRegular({ text = Localization.getString caption; image = None
-                                 flags = checked(this.ts.toolButtonsPosition = position)
+                                 flags = List2([ if this.ts.toolButtonsPosition = position then yield MenuFlags.MF_CHECKED
+                                                 if not (TabEdgeSettings.toolButtonPositionEnabled this.ts.allowedEdges position) then yield MenuFlags.MF_GRAYED ])
                                  click = fun () -> this.ts.setToolButtonsPosition(position) })))
                 flags = List2()
             })
