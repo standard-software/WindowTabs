@@ -2,6 +2,8 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.12.19_next1
+
 ## version ss_2026.12.19
 
 - タスクバーボタンの並び替え: 位置順 を選べるように対応
