@@ -3445,7 +3445,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             hereItems @ (if parents.IsEmpty then [] else CmiSeparator :: parents)
         linkGroupItemsWith
 
-    member private  this.contextMenu(hwnd, menuScale: float, groupOnly: bool) =
+    member private  this.contextMenu(hwnd, menuScale: float, groupOnly: bool, ?positionMoveOnly: bool) =
         let showGroupItems = not this.ts.groupMenuAvailable || not (TabEdgeSettings.toolButtons Services.settings.root).hideGroupItems
         let checked(isChecked) = if isChecked then List2([MenuFlags.MF_CHECKED]) else List2()
         let grayed(isGrayed) = if isGrayed then List2([MenuFlags.MF_GRAYED]) else List2()
@@ -3566,6 +3566,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         // show). The submenus are meant to be spliced into the parent menu in
         // place of the old single "<menuTextPrefix>" item.
         let buildPerDisplayPositionItems preview
+                (includeCurrentScreen: bool)
                 (includeSize: bool)
                 (contextHwnd: IntPtr)
                 (menuTextPrefix: string)
@@ -3578,6 +3579,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 (screenSnapPercentFn: MonitorScreen -> string -> int -> unit) : ContextMenuItem list =
             let currentScreen = this.getCurrentScreenForWindow(contextHwnd)
             this.getAllScreensSorted()
+            |> Array.filter (fun screen -> includeCurrentScreen || not (screen.Equals(currentScreen)))
             |> Array.map (fun screen ->
                 let isCurrentScreen = screen.Equals(currentScreen)
                 let menuText =
@@ -3708,7 +3710,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             let snapPercentFn = (fun dir pct -> launchStandaloneThen (fun d h -> d.moveTabGroupToSnapWithPercent(h, dir, pct)))
             if this.getAllScreensSorted().Length > 1 then
                 // Multi-monitor: flattened "New window (position) <display>" items
-                buildPerDisplayPositionItems noPreview false hwnd (Localization.getString("NewWindowPositionMenu")) currentScreenExtraItems
+                buildPerDisplayPositionItems noPreview true false hwnd (Localization.getString("NewWindowPositionMenu")) currentScreenExtraItems
                     moveFn snapFn snapPercentFn
                     (fun s pos -> launchStandaloneThen (fun d h -> d.moveTabGroupToScreen(h, s, pos)))
                     (fun s dir -> launchStandaloneThen (fun d h -> d.moveTabGroupToScreenSnap(h, s, dir)))
@@ -4459,7 +4461,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 }) ]
             elif this.getAllScreensSorted().Length > 1 then
                 // Multi-monitor: flattened "<detach position move> <display>" items
-                buildPerDisplayPositionItems (preview true) false hwnd detachMoveText currentScreenExtraItems
+                buildPerDisplayPositionItems (preview true) true false hwnd detachMoveText currentScreenExtraItems
                     moveFn snapFn snapPercentFn
                     (fun s pos -> this.detachOrSplitToScreen(hwnd, s, pos))
                     (fun s dir -> this.detachOrSplitToScreenSnap(hwnd, s, dir))
@@ -4478,12 +4480,19 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         // Single monitor: one "Position Move" submenu. Multiple monitors: one
         // top-level "Position Move <display>" submenu per display (the display
         // the window is on is marked with a localized "(here)" suffix).
+        let positionMoveInnerItems () =
+            buildPositionMoveInnerItems ((preview false) None) true
+                (fun pos -> this.moveTabGroupToPosition(hwnd, pos))
+                (fun dir -> this.moveTabGroupToSnap(hwnd, dir))
+                (fun dir pct -> this.moveTabGroupToSnapWithPercent(hwnd, dir, pct))
+            @ [buildSizeSubMenu (this.getCurrentScreenForWindow(group.topWindow))]
+
         let positionMoveMenuItems =
             let moveFn = (fun pos -> this.moveTabGroupToPosition(hwnd, pos))
             let snapFn = (fun dir -> this.moveTabGroupToSnap(hwnd, dir))
             let snapPercentFn = (fun dir pct -> this.moveTabGroupToSnapWithPercent(hwnd, dir, pct))
             if this.getAllScreensSorted().Length > 1 then
-                buildPerDisplayPositionItems (preview false) true hwnd (Localization.getString("PositionMoveMenu")) []
+                buildPerDisplayPositionItems (preview false) (not (defaultArg positionMoveOnly false)) true hwnd (Localization.getString("PositionMoveMenu")) []
                     moveFn snapFn snapPercentFn
                     (fun s pos -> this.moveTabGroupToScreen(hwnd, s, pos))
                     (fun s dir -> this.moveTabGroupToScreenSnap(hwnd, s, dir))
@@ -4492,8 +4501,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 [ CmiPopUp({
                     text = Localization.getString("PositionMoveMenu")
                     image = None
-                    items = List2(buildPositionMoveInnerItems ((preview false) None) true moveFn snapFn snapPercentFn
-                                  @ [buildSizeSubMenu (this.getCurrentScreenForWindow(group.topWindow))])
+                    items = List2(positionMoveInnerItems())
                     flags = List2()
                 }) ]
 
@@ -4593,7 +4601,11 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 flags = List2()
             })
 
-        if groupOnly then
+        if defaultArg positionMoveOnly false then
+            // Show current-display actions directly, retaining the display destinations.
+            let displays = if this.getAllScreensSorted().Length > 1 then CmiSeparator :: positionMoveMenuItems else []
+            List2(positionMoveInnerItems() @ displays)
+        elif groupOnly then
             let header = CmiRegular({ text = String.Format(Localization.getString("GroupMenuHeader"), this.ts.visualOrder.count);
                                      image = None; flags = List2([MenuFlags.MF_GRAYED]); click = fun() -> () })
             List2([header; CmiSeparator] @
@@ -5502,6 +5514,19 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     for img in owned do img.bitmap.Dispose()
         | _ -> ()
 
+    member private this.showSnapButtonMenu(edge, slot, point) =
+        match group.tryTopWindow with
+        | None -> ()
+        | Some hwnd ->
+            let anchor = this.menuAnchor(fun () -> this.ts.toolButtonRect(edge, slot))
+            let scale = this.menuScale(anchor, point)
+            let darkMode = Services.settings.root.getBool("EnableDarkMode").def(false)
+            group.bb.write("contextMenuVisible", true)
+            try
+                Win32Menu.showAnchored anchor group.hwnd point scale
+                    (this.contextMenu(hwnd, scale, true, positionMoveOnly = true)) darkMode
+            finally group.bb.write("contextMenuVisible", false)
+
     member private this.stepSnap(direction, cursorFollow) =
         match group.tryTopWindow with
         | None -> ()
@@ -5568,11 +5593,12 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 #else
             ignore slot
 #endif
-        member x.toolButtonClick(edge, slot) =
-            match slot with
-            | AddTabButton.Settings -> Services.managerView.toggle()
-            | AddTabButton.SnapLeft -> this.stepSnap(SnapGeometry.snapLeft, Some(edge, slot))
-            | AddTabButton.SnapRight -> this.stepSnap(SnapGeometry.snapRight, Some(edge, slot))
+        member x.toolButtonClick(edge, slot, button, point) =
+            match slot, button with
+            | AddTabButton.Settings, _ -> Services.managerView.toggle()
+            | (AddTabButton.SnapLeft | AddTabButton.SnapRight), MouseRight -> this.showSnapButtonMenu(edge, slot, point)
+            | AddTabButton.SnapLeft, MouseLeft -> this.stepSnap(SnapGeometry.snapLeft, Some(edge, slot))
+            | AddTabButton.SnapRight, MouseLeft -> this.stepSnap(SnapGeometry.snapRight, Some(edge, slot))
             | _ -> ()
         member x.groupMenuClick(point) =
             if not this.ts.visualOrder.isEmpty then
