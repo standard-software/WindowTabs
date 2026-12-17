@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.16_next13
+
+- Toolbar position: edges that are turned off cannot be chosen
+  - Turning off the chosen edge switches to the first edge with tabs
+
 ## version ss_2026.12.16_next12
 
 - The close-all panel opens from the button's left corner, like the menu
