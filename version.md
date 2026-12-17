@@ -2,6 +2,10 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.16_next12
+
+- The close-all panel opens from the button's left corner, like the menu
+
 ## version ss_2026.12.16_next11
 
 - Snapping a detached tab where it is dropped keeps the width or height
