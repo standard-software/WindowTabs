@@ -2,6 +2,10 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.16_next9
+
+- A right click on the snap tool buttons opens the position move menu
+
 ## version ss_2026.12.16_next8
 
 - Fix: the taskbar order of a group stopped when one of its windows
