@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.16_next8
+
+- Fix: the taskbar order of a group stopped when one of its windows
+  was shown on all desktops
+
 ## version ss_2026.12.16_next7
 
 - Fix: a tab tooltip could stay or appear over a tool button
