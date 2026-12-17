@@ -2,6 +2,11 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.12.16_next15
+
+- MSI インストーラーが閉じるよう求めたとき、すぐに終了する
+- インストーラーの画面のタイトルに WindowTabs の版を表示する
+
 ## version ss_2026.12.16_next14
 
 - メニューを常にタブやボタンの角に合わせて表示する

@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.16_next15
+
+- WindowTabs closes at once when the MSI installer asks it to
+- The installer shows the WindowTabs version in its window titles
+
 ## version ss_2026.12.16_next14
 
 - Menus always open at the corner of the tab or button
