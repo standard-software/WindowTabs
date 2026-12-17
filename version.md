@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.16_next10
+
+- The close-all list opens as a panel below the close-all button
+  instead of a dialog
+
 ## version ss_2026.12.16_next9
 
 - A right click on the snap tool buttons opens the position move menu
