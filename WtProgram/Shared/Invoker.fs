@@ -7,11 +7,29 @@ open System.Windows.Forms
 module ForceExitState =
     let mutable isForceExiting = false
 
+// Keep dispatch windows alive until their owning thread finishes cleanup.
+// Closing a secondary invoker during installer enumeration would strand work.
+type private InvokerForm() =
+    inherit Form()
+    let mutable requestShutdown = fun () -> ()
+
+    member this.SetShutdownHandler(shutdown) =
+        requestShutdown <- shutdown
+
+    override this.WndProc(message: byref<Message>) =
+        match InstallerShutdown.classify message.Msg with
+        | InstallerShutdown.Close ->
+            // Return from this WM_CLOSE before saving and cleanup.
+            this.BeginInvoke(MethodInvoker(fun () -> requestShutdown())) |> ignore
+            message.Result <- IntPtr.Zero
+        | InstallerShutdown.Default ->
+            base.WndProc(&message)
+
 type InvokeDelegate<'a> = delegate of unit -> 'a
 [<AllowNullLiteral>]
 type Invoker() as this =
     let form =
-        let f = new Form()
+        let f = new InvokerForm()
         f.Handle.ignore
         f
 
@@ -19,6 +37,10 @@ type Invoker() as this =
 
     do
         printfn "Invoker for %d" (System.Threading.Thread.CurrentThread.ManagedThreadId)
+
+    // Only the main invoker owns application shutdown.
+    member this.setShutdownHandler(shutdown) =
+        form.SetShutdownHandler(shutdown)
 
     member this.invokeRequired = form.InvokeRequired
 

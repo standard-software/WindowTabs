@@ -801,6 +801,7 @@ type Program() as this =
                     desktopPassTimer.Stop()
                     periodicSaveTimer.Stop()
             with _ -> ()
+        invoker.setShutdownHandler(fun () -> (this :> IProgram).shutdown())
         titleSyncTimer.Tick.Add <| fun _ ->
             try
                 if inShutdown.value.not then
