@@ -79,6 +79,77 @@ module TaskbarOrderPolicy =
     let positionButtonCanAttempt notification failures =
         notification || failures <= positionRetryLimit
 
+    /// Only an observed readiness transition replenishes the budget.
+    /// Repeated requests while blocked or continuously ready remain bounded.
+    let positionReadyAttempts previous ready attempts =
+        if previous = Some false && ready then 0 else attempts
+
+    /// Reordering, merging or removing a blocked member must retain the observation.
+    let positionPreviousReady previous members =
+        let overlapping = previous |> List.filter (fun (old, _) -> not (Set.isEmpty (Set.intersect old members)))
+        if overlapping.IsEmpty then None else Some(overlapping |> List.forall snd)
+
+    type OrderRebuildState = OrderRebuild | OrderRestorePin | OrderPreserve | OrderPending
+
+    let orderRebuildState position owned windowPinned ordinary canRestore =
+        if ordinary then OrderRebuild
+        elif position && not owned && windowPinned then
+            if canRestore then OrderRestorePin else OrderPreserve
+        else OrderPending
+
+    /// Restore the user's setting independently of order cancellation, at most twice.
+    let restoreOrderPin sameWindow apply read =
+        let mutable restored = sameWindow () && (try read () with _ -> false)
+        let mutable attempts = 0
+        while not restored && attempts < 2 && sameWindow () do
+            attempts <- attempts + 1
+            try apply () |> ignore with _ -> ()
+            restored <- sameWindow () && (try read () with _ -> false)
+        restored
+
+    /// Only exhausted, newly ready buttons spend the allowance between successes.
+    let positionRecoveryAttempts changed refills attempts =
+        if changed && refills < 2 && attempts > positionRetryLimit then 0, refills + 1
+        else attempts, refills
+
+    let orderPinIdentity expectedPid (expectedStarted: int64 option) expectedCookie alive pid started cookie =
+        alive && expectedPid <> 0u && pid = expectedPid &&
+        expectedStarted.IsSome && started = expectedStarted &&
+        expectedCookie <> 0 && cookie = expectedCookie
+
+    let positionRecoveryReady previous ready settling notified =
+        not notified && not settling && previous = Some false && ready
+
+    let positionRecoveryRefills succeeded refills = if succeeded then 0 else refills
+
+    let orderPinStartupRecovery journal marked = journal || marked
+
+    /// Missing, legacy, future and older-than-ten-minute marks cannot restore pins.
+    let orderPinRecoverable (now: int64) markedAt =
+        markedAt > 0L && markedAt <= now && now - markedAt <= 600L
+
+    /// Cleanup never applies a pin. Re-read after removal, retrying transient failures.
+    let clearOrderPinMarker same invalidate remove =
+        for attempt in 1 .. 2 do
+            if same () then
+                invalidate ()
+                remove ()
+        not (same ())
+
+    type OrderPinStatus = PinPending | PinRestored | PinExpired
+
+    let orderPinStatus pinned attempts =
+        if pinned then PinRestored
+        elif attempts >= 6 then PinExpired
+        else PinPending
+
+    /// Shutdown may expedite a pending attempt, never revive an expired one.
+    let orderPinRetryDelay attempts =
+        if attempts >= 6 then None else Some(min 4000 (1000 * (1 <<< max 0 (attempts - 1))))
+
+    let orderPinDue final now at attempts =
+        orderPinRetryDelay attempts |> Option.exists (fun delay -> final || uint32 (now - at) >= uint32 delay)
+
     type PositionPeer = Eligible | Excluded | Pending
 
     /// Only positive evidence of a different button excludes a member.

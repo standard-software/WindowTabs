@@ -39,8 +39,10 @@ module TaskbarAppId =
 
     // Numbers, HRESULTs and fixed names only: no titles, paths or property values.
     let private trace (hwnd: IntPtr) (action: string) (reason: string) (hr: int) (detail: string) =
-#if DEBUG
-        try
+#if !DEBUG
+        if action.StartsWith("order-pin", StringComparison.Ordinal) && hr < 0 then
+#endif
+          try
             let directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WindowTabs")
             Directory.CreateDirectory(directory) |> ignore
             let line =
@@ -48,10 +50,7 @@ module TaskbarAppId =
                     (DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff")) runId (int64 hwnd) action reason hr
                     (if detail = "" then "" else " " + detail)
             lock traceGate (fun () -> File.AppendAllText(Path.Combine(directory, "taskbar_trace.log"), line))
-        with _ -> ()
-#else
-        ()
-#endif
+          with _ -> ()
 
     // --------------------------------------------------------------- native --
 
@@ -684,7 +683,11 @@ module TaskbarAppId =
     let private positionIds = System.Collections.Generic.Dictionary<IntPtr, string option option>()
     let private positionPids = System.Collections.Generic.Dictionary<IntPtr, uint32>()
     let private positionRelations = System.Collections.Generic.Dictionary<IntPtr * IntPtr, bool option>()
+    let private positionDesktops = Collections.Generic.Dictionary<IntPtr, Guid option>()
+    let private positionPins = Collections.Generic.Dictionary<IntPtr, bool option>()
     let private clearPositionReads () =
+        positionDesktops.Clear()
+        positionPins.Clear()
         positionIds.Clear()
         positionPids.Clear()
         positionRelations.Clear()
@@ -710,18 +713,163 @@ module TaskbarAppId =
     let private positionReadId hwnd = cachedRead positionIds readId hwnd
     let private positionProcessOf hwnd = cachedRead positionPids processOf hwnd
 
+    let private changePin hwnd pin =
+#if DEBUG
+        use metric = Bemo.Win32.ShellCallTrace.Measure(11)
+#endif
+        withPinnedView hwnd (fun pins view ->
+            let hr = if pin then pins.PinView(view) else pins.UnpinView(view)
+            trace hwnd "pin" (if pin then "apply" else "return") hr ""
+            hr >= 0)
+
+    let private readPinResult hwnd =
+        let mutable result = None
+        let mutable hr = 0
+        withPinnedViewError hwnd (fun failure -> hr <- failure) (fun pins view ->
+            let mutable pinned = 0
+            hr <- pins.IsView(view, &pinned)
+            if hr >= 0 then result <- Some(pinned <> 0)
+            result.IsSome) |> ignore
+        result, hr
+
+    let private readPin hwnd = readPinResult hwnd |> fst
+
+    type private OrderPinPending = {
+        pid: uint32
+        started: int64 option
+        cookie: int
+        cleanup: bool
+        attempts: int
+        at: int }
+
+    // Independent of request tokens and registration retry budgets. A separate
+    // window property detects handle reuse even within the original process.
+    let private orderPinMarker = "WindowTabs.OrderPin.Pending"
+    // UTC seconds since 2020 fit a property on both 32-bit and 64-bit builds.
+    let private orderPinTimeMarker = "WindowTabs.OrderPin.PendingUtc"
+    let private orderPinUtc () = int64 (DateTime.UtcNow - DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds
+    let private hasOrderPinMarkers () =
+        let mutable hwnd = FindWindowEx(IntPtr.Zero, IntPtr.Zero, null, null)
+        let mutable found = false
+        while hwnd <> IntPtr.Zero && not found do
+            found <- GetProp(hwnd, orderPinMarker) <> IntPtr.Zero
+            hwnd <- FindWindowEx(IntPtr.Zero, hwnd, null, null)
+        found
+    let mutable private orderPins: Map<IntPtr, OrderPinPending> = Map.empty
+    let private freshOrderPinIdentity hwnd (entry: OrderPinPending) =
+        let alive = IsWindow(hwnd)
+        let pid = if alive then processOf hwnd else 0u
+        TaskbarOrderPolicy.orderPinIdentity entry.pid entry.started entry.cookie alive pid
+            (if pid = entry.pid then startedOf pid else None) (int (GetProp(hwnd, orderPinMarker)))
+
+    let private clearOrderPin hwnd entry =
+        let same () = IsWindow(hwnd) && processOf hwnd = entry.pid && GetProp(hwnd, orderPinMarker) = nativeint entry.cookie
+        // Invalidate the persisted time first: a leftover cookie must not restore a pin.
+        let cleared = TaskbarOrderPolicy.clearOrderPinMarker same
+                          (fun () -> RemoveProp(hwnd, orderPinTimeMarker) |> ignore)
+                          (fun () -> RemoveProp(hwnd, orderPinMarker) |> ignore)
+        if cleared || entry.cleanup && entry.attempts >= 6 then
+            orderPins <- orderPins.Remove(hwnd)
+        else
+            orderPins <- orderPins.Add(hwnd, { entry with cleanup = true; attempts = (if entry.cleanup then entry.attempts + 1 else 1); at = Environment.TickCount })
+        if not cleared then trace hwnd "order-pin-cleanup" "remove-failed" -1 ""
+
+    let private finishOrderPin hwnd entry pinned =
+        match TaskbarOrderPolicy.orderPinStatus pinned entry.attempts with
+        | TaskbarOrderPolicy.PinPending -> false
+        | status ->
+            clearOrderPin hwnd entry
+            if status = TaskbarOrderPolicy.PinExpired then
+                trace hwnd "order-pin-abandoned" "retry-limit" -1 ""
+            true
+
+    let private restorePendingOrderPin hwnd entry =
+        let same () = freshOrderPinIdentity hwnd entry
+        let mutable observed = false
+        let read () =
+            let pin = readPin hwnd
+            if not observed then
+                observed <- true
+                trace hwnd "order-pin-observed" "after-registration" 0 (sprintf "pin=%A" pin)
+            pin = Some true
+        let restored = TaskbarOrderPolicy.restoreOrderPin same (fun () -> changePin hwnd true) read
+        let next = { entry with attempts = entry.attempts + 1; at = Environment.TickCount }
+        if not (finishOrderPin hwnd next restored) then orderPins <- orderPins.Add(hwnd, next)
+        trace hwnd "order-pin-restore" "position" (if restored then 0 else -1)
+            (sprintf "success=%b attempt=%d" restored next.attempts)
+#if DEBUG
+        TaskbarOrderTrace.write orderTraceGroup "pin-restore"
+            (sprintf "request=%d button=%X hwnd=%X success=%b" orderTraceRequest (int64 orderTraceButton) (int64 hwnd) restored)
+#endif
+        restored
+
+    let private positionDesktopOf hwnd = cachedRead positionDesktops desktopOf hwnd
+    let private positionReadPin hwnd = cachedRead positionPins readPin hwnd
+
+    let private observeOrderPin hwnd entry =
+        let pinned = positionDesktopOf hwnd = Some windowPinnedDesktop || positionReadPin hwnd = Some true
+        not entry.cleanup && freshOrderPinIdentity hwnd entry && finishOrderPin hwnd entry pinned
+
+    let private retryOrderPins final =
+        for KeyValue(hwnd, entry) in orderPins do
+            if not (IsWindow(hwnd)) || processOf hwnd <> entry.pid || GetProp(hwnd, orderPinMarker) <> nativeint entry.cookie then
+                orderPins <- orderPins.Remove(hwnd)
+                trace hwnd "order-pin-abandoned" "identity-changed" -1 ""
+            elif entry.cleanup then
+                if TaskbarOrderPolicy.orderPinDue final Environment.TickCount entry.at (min 5 entry.attempts) then clearOrderPin hwnd entry
+            elif not (observeOrderPin hwnd entry) && TaskbarOrderPolicy.orderPinDue final Environment.TickCount entry.at entry.attempts then
+                restorePendingOrderPin hwnd entry |> ignore
+
+    // Window properties survive our process, but not destruction of the marked window.
+    // Scan once at startup, including windows outside the current tab groups.
+    let private recoverOrderPins () =
+        let mutable hwnd = FindWindowEx(IntPtr.Zero, IntPtr.Zero, null, null)
+        while hwnd <> IntPtr.Zero do
+            let cookie = int (GetProp(hwnd, orderPinMarker))
+            if cookie <> 0 then
+                let pid = processOf hwnd
+                let entry = { pid = pid; started = startedOf pid; cookie = cookie; cleanup = false; attempts = 0; at = Environment.TickCount }
+                let markedAt = GetProp(hwnd, orderPinTimeMarker).ToInt64()
+                if TaskbarOrderPolicy.orderPinRecoverable (orderPinUtc ()) markedAt then
+                    orderPins <- orderPins.Add(hwnd, entry)
+                    restorePendingOrderPin hwnd entry |> ignore
+                else clearOrderPin hwnd entry
+            hwnd <- FindWindowEx(IntPtr.Zero, hwnd, null, null)
+
+    let private orderPinWait () =
+        orderPins |> Map.toSeq |> Seq.choose (fun (_, entry) ->
+            TaskbarOrderPolicy.orderPinRetryDelay (if entry.cleanup then min 5 entry.attempts else entry.attempts) |> Option.map (fun delay ->
+                max 0 (delay - int (min (uint32 delay) (uint32 (Environment.TickCount - entry.at))))))
+        |> Seq.fold (fun wait delay -> Some(min delay (defaultArg wait delay))) None
+
+    let private orderRebuildState position hwnd =
+        let owned = held.TryFind hwnd |> Option.exists (fun h -> h.entry.pin)
+        let desktop = if position then positionDesktopOf hwnd else desktopOf hwnd
+        let windowPinned = desktop = Some windowPinnedDesktop
+        let restorable = position && not owned && windowPinned && positionReadPin hwnd = Some true
+        orderPins.TryFind hwnd |> Option.iter (fun entry -> observeOrderPin hwnd entry |> ignore)
+        if orderPins.ContainsKey hwnd then TaskbarOrderPolicy.OrderPending
+        else TaskbarOrderPolicy.orderRebuildState position owned windowPinned (canRebuild owned desktop) restorable
+
+    let private orderWindowReady hwnd =
+        IsWindow(hwnd) && hasButton hwnd && onCurrentDesktop hwnd &&
+        GetWindowLong(hwnd, -20) &&& (0x80 ||| 0x08000000) = 0 &&
+        GetWindowLong(hwnd, -16) &&& 0x40000000 = 0
+
     // Registration order is not exposed by ITaskbarList. Keep the front
     // registered and move only its peers to the end; never hide a window.
     let private prepareActiveOrder position (token: CancellationToken) members =
+        let freshProcessOf = processOf
+        let freshDesktopOf = desktopOf
+        let desktopOf = if position then positionDesktopOf else desktopOf
         let readId = if position then positionReadId else readId
         let processOf = if position then positionProcessOf else processOf
         let orderButtonRelation = orderButtonRelationWith readId processOf
         let ready hwnd =
             not token.IsCancellationRequested && (not position || not (positionMoving members)) &&
-            IsWindow(hwnd) && hasButton hwnd && onCurrentDesktop hwnd &&
-            canRebuild (held.TryFind hwnd |> Option.exists (fun h -> h.entry.pin)) (desktopOf hwnd) &&
-            GetWindowLong(hwnd, -20) &&& (0x80 ||| 0x08000000) = 0 &&
-            GetWindowLong(hwnd, -16) &&& 0x40000000 = 0
+            orderWindowReady hwnd &&
+            (let state = orderRebuildState position hwnd
+             state = TaskbarOrderPolicy.OrderRebuild || state = TaskbarOrderPolicy.OrderRestorePin)
         match members with
         | front :: rest when not rest.IsEmpty && ready front ->
             let identity = readId front
@@ -820,11 +968,32 @@ module TaskbarAppId =
                         let started = startedOf pid
                         let desktop = desktopOf hwnd
                         let canRetry () =
-                            IsWindow(hwnd) && processOf hwnd = pid && startedOf pid = started &&
-                            onCurrentDesktop hwnd && desktopOf hwnd = desktop
+                            IsWindow(hwnd) && freshProcessOf hwnd = pid && started.IsSome && startedOf pid = started &&
+                            onCurrentDesktop hwnd && freshDesktopOf hwnd = desktop
                         lastOrderRebuild <- Some Environment.TickCount
                         let result =
-                            try rebuildWith TaskbarOrderPolicy.addAttempts canRetry "active-order" hwnd
+                            try
+                                // Capture the user's pin immediately before deletion. Restoration
+                                // must run even after cancellation or a failed registration.
+                                let state = orderRebuildState position hwnd
+                                if state = TaskbarOrderPolicy.OrderRestorePin then
+                                    // Re-read immediately before mutation; never restore from stale planning evidence.
+                                    let entry = { pid = freshProcessOf hwnd; started = started; cookie = random.Next(1, Int32.MaxValue); cleanup = false; attempts = 0; at = Environment.TickCount }
+                                    if entry.pid <> pid || started.IsNone || freshDesktopOf hwnd <> Some windowPinnedDesktop ||
+                                       readPin hwnd <> Some true || not (SetProp(hwnd, orderPinMarker, nativeint entry.cookie)) then Failed
+                                    elif not (SetProp(hwnd, orderPinTimeMarker, nativeint (orderPinUtc ()))) || not (freshOrderPinIdentity hwnd entry) then
+                                        clearOrderPin hwnd entry
+                                        Failed
+                                    else
+                                        orderPins <- orderPins.Add(hwnd, entry)
+                                        let mutable restored = false
+                                        let rebuilt =
+                                            try rebuildWith TaskbarOrderPolicy.addAttempts canRetry "active-order" hwnd
+                                            finally restored <- restorePendingOrderPin hwnd entry
+                                        if restored then rebuilt else Failed
+                                elif state = TaskbarOrderPolicy.OrderRebuild then
+                                    rebuildWith TaskbarOrderPolicy.addAttempts canRetry "active-order" hwnd
+                                else Failed
                             finally
                                 let now = Environment.TickCount
                                 lastOrderRebuild <- Some now
@@ -856,6 +1025,8 @@ module TaskbarAppId =
     type PositionProgress() =
         let mutable completed: (IntPtr list * (unit -> bool)) list = []
         let attempts = System.Collections.Generic.Dictionary<IntPtr list, int>()
+        let readiness = System.Collections.Generic.Dictionary<Set<IntPtr>, bool>()
+        let refills = Collections.Generic.Dictionary<IntPtr, int>()
         let invalidationGate = obj()
         let mutable invalidated: Set<IntPtr> = Set.empty
         let mutable notified = 0
@@ -881,9 +1052,14 @@ module TaskbarAppId =
                 changed)
             completed <- completed |> List.filter (fun (ordered, _) -> not (ordered |> List.exists changed.Contains))
             nextDelay <- None
+            for hwnd in refills.Keys |> Seq.toList do
+                if not (IsWindow hwnd) then
+                    refills.Remove(hwnd) |> ignore
             for key in attempts.Keys |> Seq.toList do
                 if key |> List.exists (fun hwnd -> not (IsWindow hwnd)) then attempts.Remove(key) |> ignore
             Interlocked.Exchange(&notified, 0) <> 0, changed
+        member internal this.Refills = refills
+        member internal this.Readiness = readiness
         member internal this.Attempts = attempts
         member internal this.NextDelay
             with get() = nextDelay
@@ -932,10 +1108,33 @@ module TaskbarAppId =
                 progress.Attempts.Remove(old) |> ignore
         let attempts ordered =
             match progress.Attempts.TryGetValue ordered with true, count -> count | _ -> 0
+        let previousReadiness = progress.Readiness |> Seq.map (fun pair -> pair.Key, pair.Value) |> Seq.toList
+        progress.Readiness.Clear()
         for button in buttons do
-            let wasUncertain = progress.Uncertain |> Set.exists (fun old -> old |> List.exists (fun h -> List.contains h button.members))
+            let key = Set.ofList button.members
+            let states = button.members |> List.map (fun hwnd -> hwnd, orderRebuildState true hwnd)
+            let ready = button.certain && (states |> List.forall (fun (hwnd, state) ->
+                orderWindowReady hwnd && (state = TaskbarOrderPolicy.OrderRebuild || state = TaskbarOrderPolicy.OrderRestorePin)))
+            let previous = TaskbarOrderPolicy.positionPreviousReady previousReadiness key
+            let settling = button.members |> List.exists (fun hwnd ->
+                orderRebuiltAt.TryFind hwnd |> Option.exists (fun at -> not (settled Environment.TickCount at)))
+            let wasUncertain = progress.Uncertain |> Set.exists (fun old -> old |> List.exists key.Contains)
+            let notified = TaskbarOrderPolicy.positionButtonNotified desktopNotification changed button.members
+            let changedCause = TaskbarOrderPolicy.positionRecoveryReady previous ready settling notified
+            let refills = button.members |> List.fold (fun count hwnd ->
+                match progress.Refills.TryGetValue hwnd with true, spent -> max count spent | _ -> count) 0
             let count = TaskbarOrderPolicy.positionResolvedAttempts wasUncertain button.certain (attempts button.members)
-            if count = 0 then progress.Attempts.Remove(button.members) |> ignore
+            progress.Attempts.[button.members] <- count
+            let recovered, spent = TaskbarOrderPolicy.positionRecoveryAttempts changedCause refills count
+            for hwnd, _ in states do
+                progress.Refills.[hwnd] <- spent
+            progress.Readiness.[key] <- if settling then defaultArg previous ready else ready
+            if recovered <> count then
+                progress.Attempts.[button.members] <- recovered
+#if DEBUG
+                TaskbarOrderTrace.write orderTraceGroup "button-recovered"
+                    (sprintf "request=%d button=%X failures=%d refills=%d reason=ready" orderTraceRequest (int64 button.members.Head) count spent)
+#endif
         progress.Uncertain <- buttons |> List.filter (fun b -> not b.certain) |> List.map (fun b -> b.members) |> Set.ofList
         let pending = TaskbarOrderPolicy.pendingPositionButtons (completed ()) buttons
         let mutable remaining = pending |> List.filter (fun button -> TaskbarOrderPolicy.positionButtonCanAttempt (TaskbarOrderPolicy.positionButtonNotified desktopNotification changed button.members) (attempts button.members))
@@ -987,6 +1186,9 @@ module TaskbarAppId =
                 Some(TaskbarOrderPolicy.positionButtonsComplete (completed ()) buttons)
             else None
         let recordResult (ordered: IntPtr list) succeeded =
+            for hwnd in ordered do
+                let spent = match progress.Refills.TryGetValue hwnd with true, value -> value | _ -> 0
+                progress.Refills.[hwnd] <- TaskbarOrderPolicy.positionRecoveryRefills succeeded spent
             if TaskbarOrderPolicy.positionCountFailure token.IsCancellationRequested (interrupted ordered) succeeded then
                 let count = attempts ordered
                 progress.Attempts.[ordered] <- count + 1
@@ -1056,8 +1258,19 @@ module TaskbarAppId =
 #endif
                         try
                             // Retain identity evidence, never the transient ready result.
-                            let valid = capture ordered
-                            match prepareActiveOrder true token ordered with
+                            let identityValid = capture ordered
+                            let excluded = ordered |> List.filter (fun hwnd -> orderRebuildState true hwnd = TaskbarOrderPolicy.OrderPreserve)
+                            let eligible = ordered |> List.filter (fun hwnd -> not (List.contains hwnd excluded))
+                            let valid () = identityValid () && (ordered |> List.filter (fun hwnd -> orderRebuildState true hwnd = TaskbarOrderPolicy.OrderPreserve)) = excluded
+#if DEBUG
+                            if not excluded.IsEmpty then
+                                TaskbarOrderTrace.write orderTraceGroup "pin-preserved"
+                                    (sprintf "request=%d button=%X count=%d reason=pin-service-unavailable" orderTraceRequest (int64 ordered.Head) excluded.Length)
+#endif
+                            let prepared =
+                                if eligible.Length < 2 then Some(fun () -> Some(valid ()))
+                                else prepareActiveOrder true token eligible
+                            match prepared with
                             | Some next ->
                                 current <- Some(ordered, valid, next)
                                 step ()
@@ -1072,27 +1285,6 @@ module TaskbarAppId =
                             recordResult ordered false
                             finish ()
         Some step
-
-    let private changePin hwnd pin =
-#if DEBUG
-        use metric = Bemo.Win32.ShellCallTrace.Measure(11)
-#endif
-        withPinnedView hwnd (fun pins view ->
-            let hr = if pin then pins.PinView(view) else pins.UnpinView(view)
-            trace hwnd "pin" (if pin then "apply" else "return") hr ""
-            hr >= 0)
-
-    let private readPinResult hwnd =
-        let mutable result = None
-        let mutable hr = 0
-        withPinnedViewError hwnd (fun failure -> hr <- failure) (fun pins view ->
-            let mutable pinned = 0
-            hr <- pins.IsView(view, &pinned)
-            if hr >= 0 then result <- Some(pinned <> 0)
-            result.IsSome) |> ignore
-        result, hr
-
-    let private readPin hwnd = readPinResult hwnd |> fst
 
     /// Left as it is; listed for the next start, never touched again in this run.
     let private keep reason hwnd (entry: Written) =
@@ -1308,6 +1500,7 @@ module TaskbarAppId =
     /// windows that an earlier run left with an ID of ours get their own value
     /// back; windows it gave back are checked. What cannot be decided is kept.
     let private recover off =
+        recoverOrderPins ()
         let text =
             try
                 if File.Exists(recoveryPath) then Some(File.ReadAllText(recoveryPath, Encoding.ASCII)) else None
@@ -1997,10 +2190,10 @@ module TaskbarAppId =
         mutable seq: int64 }
     let private gate = obj()
     let private inbox = { orders = []; recover = false; release = None; snapshot = None; stop = false; seq = 0L }
-    // Created with the first worker: off and untouched, not even this handle exists.
+    // Created with the first worker: off with no journal or pin marks needs no handle.
     let private signal = lazy (new AutoResetEvent(false))
     let mutable private worker: Thread = null
-    // A recovery file was found at start; it is handled with the first hand-over.
+    // A journal or pending pin mark was found; handle it with the first hand-over.
     let mutable private recoveryPending = false
 
     // One registration per loop. The existing signal wakes paced work early
@@ -2032,6 +2225,7 @@ module TaskbarAppId =
                 clearPositionReads ()
                 orderBusy <- pending |> List.collect (fun (_, _, progress, members, _, _) ->
                     match progress with Some p -> p.progress.Busy | None -> members) |> Set.ofList
+                retryOrderPins final
                 if recoverNow || releaseNow.IsSome || snapshot.IsSome then
                     try
                         cleanupClosedOff ()
@@ -2108,13 +2302,17 @@ module TaskbarAppId =
                     | [] -> ()
                 let wait = lock gate (fun () ->
                     if not inbox.orders.IsEmpty || inbox.recover || inbox.release.IsSome || inbox.snapshot.IsSome then Some 0
+                    elif inbox.stop && not final then Some 0
                     elif inbox.stop then
                         pending <- []
                         orderBusy <- Set.empty
                         worker <- null
                         None
-                    elif not pending.IsEmpty then Some(TaskbarOrderPolicy.paceRemaining Environment.TickCount lastOrderRebuild)
-                    elif isHolding () then Some Timeout.Infinite
+                    elif not pending.IsEmpty then
+                        let pace = TaskbarOrderPolicy.paceRemaining Environment.TickCount lastOrderRebuild
+                        Some(min pace (defaultArg (orderPinWait ()) pace))
+                    elif (orderPinWait ()).IsSome then orderPinWait ()
+                    elif isHolding () || not orderPins.IsEmpty then Some Timeout.Infinite
                     else
                         orderBusy <- Set.empty
                         worker <- null
@@ -2190,8 +2388,8 @@ module TaskbarAppId =
         lastPosted <- None
         if isHolding () || running () then post true (fun inbox -> inbox.release <- Some reason; inbox.snapshot <- None)
 
-    /// Exit: give everything back and wait for it, at most `timeoutMs`. What
-    /// does not finish stays in the recovery file for the next start.
+    /// Exit: attempt pending user pins too, and wait at most `timeoutMs`.
+    /// AppID recovery is journaled; pending user pins carry a fixed window property.
     let releaseAndWait reason (timeoutMs: int) =
         lastPosted <- None
         lock gate (fun () -> inbox.stop <- true)
@@ -2200,12 +2398,10 @@ module TaskbarAppId =
         let thread = lock gate (fun () -> worker)
         if not (isNull thread) then thread.Join(timeoutMs) |> ignore
 
-    /// Startup, whatever the setting: one file check. When an earlier run left
-    /// a list, the first desktop pass hands it over - after the startup
-    /// restore, which holds the desktop passes back - whatever the setting.
+    /// Only a journal or pending window property requires startup worker recovery.
+    /// The marker probe uses no COM and does not create the worker or its signal.
     let startRecovery () =
-        let pending = try File.Exists(recoveryPath) with _ -> false
-        if pending then
+        if TaskbarOrderPolicy.orderPinStartupRecovery (File.Exists(recoveryPath)) (hasOrderPinMarkers ()) then
             lock gate (fun () -> recoveryPending <- true)
             Volatile.Write(&holding, true)
 
