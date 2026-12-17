@@ -73,7 +73,7 @@ If you have any feedback, I'd love to hear it on GitHub Issues.
 ## Download
 
 Supported: Windows 10 / Windows 11  
-Latest version: ss_2026.12.16_next17 · [Release notes version.md](version.md)
+Latest version: ss_2026.12.19 · [Release notes version.md](version.md)
 
 <a href="https://github.com/standard-software/WindowTabs/releases">![GitHub Downloads (all assets, all releases)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstandard-software%2FWindowTabs%2Fbadge-data%2Fdownloads.json)</a>
 
@@ -152,7 +152,7 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 ![Right-click menu of the close-all-tabs button](README_Image/ShotCloseAllMenu.png)
 
 - Show a close-all-tabs button [x] after the last tab.
-- Left-click: close all tabs after a confirmation. With several tabs selected, only the selected tabs are checked in the confirmation dialog.
+- Left-click: close all tabs after a confirmation in a panel that opens from the button. With several tabs selected, only the selected tabs are checked in the panel. Other windows stay usable while the panel is open, and pressing the button again closes it.
 - Right-click: close all tabs, the selected tabs, or the unselected tabs, for the whole group or for one edge, without a confirmation.
 
 ![Menu of the group menu button](README_Image/ShotGroupMenu.png)
@@ -161,7 +161,7 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 - Click: open a menu for the whole group, such as moving the tab group, joining it with another group, and its behavior settings.
 
 - Settings button: open the settings.
-- Left and right snap buttons: snap the tab group to the left or right of the display. After a press, the mouse cursor follows the button (can be turned off in the settings).
+- Left and right snap buttons: snap the tab group to the left or right of the display. After a press, the mouse cursor follows the button (can be turned off in the settings). A right-click opens the position move menu.
 
 - These are tool buttons, shown together on one edge of the group.
 

@@ -2,84 +2,33 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
-## version ss_2026.12.16_next17
+## version ss_2026.12.19
 
-- The add-tab buttons no longer show a tooltip either
-
-## version ss_2026.12.16_next16
-
-- An installed WindowTabs no longer restarts itself during an MSI update
-  or uninstall; it saves and exits
-
-## version ss_2026.12.16_next15
-
-- WindowTabs closes at once when the MSI installer asks it to
-- The installer shows the WindowTabs version in its window titles
-
-## version ss_2026.12.16_next14
-
-- Menus always open at the corner of the tab or button
-  - The setting to choose this is removed
-
-## version ss_2026.12.16_next13
-
-- Toolbar position: edges that are turned off cannot be chosen
-  - Turning off the chosen edge switches to the first edge with tabs
-
-## version ss_2026.12.16_next12
-
-- The close-all panel opens from the button's left corner, like the menu
-
-## version ss_2026.12.16_next11
-
-- Snapping a detached tab where it is dropped keeps the width or height
-  the window had, like the snap buttons
-
-## version ss_2026.12.16_next10
-
-- The close-all list opens as a panel below the close-all button
-  instead of a dialog
-
-## version ss_2026.12.16_next9
-
-- A right click on the snap tool buttons opens the position move menu
-
-## version ss_2026.12.16_next8
-
-- Fix: the taskbar order of a group stopped when one of its windows
-  was shown on all desktops
-
-## version ss_2026.12.16_next7
-
-- Fix: a tab tooltip could stay or appear over a tool button
-
-## version ss_2026.12.16_next6
-
-- Tool buttons no longer show a tooltip (the add-tab buttons still do)
-
-## version ss_2026.12.16_next5
-
-- Close all tabs dialog: no longer blocks other windows;
-  pressing the close-all tool button again closes it
-
-## version ss_2026.12.16_next4
-
-- Tool buttons: the settings and snap left/right buttons are turned on
-  once for everyone (group menu and close buttons keep their settings)
-
-## version ss_2026.12.16_next3
-
-- Fix: a window spread across two displays side by side
-  put its tabs inside the window
-
-## version ss_2026.12.16_next2
-
-- Taskbar button order: choose none, active tab first, or by position
+- Taskbar button order: "by position" can now be chosen
   - By position orders every taskbar button across tab groups:
     group centre left to right (display by display), then tab order
   - On by default; settings with active tab first on keep that
-
-## version ss_2026.12.16_next1
+- Fix: a window spread across two displays side by side
+  put its tabs inside the window
+- Tool buttons: the settings and snap left/right buttons are turned on
+  once for everyone (group menu and close buttons keep their settings)
+- Tool buttons no longer show a tooltip
+- Fix: a tab tooltip could stay or appear over a tool button
+- A right click on the snap tool buttons opens the position move menu
+- The close-all list opens as a panel from the button instead of a dialog
+  - Like the menus, it opens from the button's corner
+  - Other windows stay usable; pressing the button again closes it
+- Snapping a detached tab where it is dropped keeps the width or height
+  the window had, like the snap buttons
+- Toolbar position: edges that are turned off cannot be chosen
+  - Turning off the chosen edge switches to the first edge with tabs
+- Menus always open at the corner of the tab or button
+  - The setting to choose this is removed
+- MSI update and uninstall
+  - WindowTabs saves and exits at once when the installer asks it to close
+  - An installed WindowTabs no longer restarts itself during it
+  - The installer shows the WindowTabs version in its window titles
+- The update check offers a same-day fix release (ss_YYYY.MM.DD.1 etc.)
 
 ## version ss_2026.12.16
 

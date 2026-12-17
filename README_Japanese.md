@@ -73,7 +73,7 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 ## ダウンロード
 
 対応: Windows 10 / Windows 11  
-最新バージョン: ss_2026.12.16_next17 · [変更履歴 version_Japanese.md](version_Japanese.md)
+最新バージョン: ss_2026.12.19 · [変更履歴 version_Japanese.md](version_Japanese.md)
 
 <a href="https://github.com/standard-software/WindowTabs/releases">![GitHub Downloads (all assets, all releases)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstandard-software%2FWindowTabs%2Fbadge-data%2Fdownloads.json)</a>
 
@@ -152,7 +152,7 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 ![すべてのタブを閉じるボタンの右クリックメニュー](README_Image/ShotCloseAllMenu_Japanese.png)
 
 - タブの末尾に、すべてのタブを閉じるボタン [x] を表示できます。
-- 左クリック: 確認のあと、すべてのタブを閉じます。複数選択しているときは、確認ダイアログで選択中のタブだけにチェックが付きます。
+- 左クリック: ボタンから出るパネルで確認したあと、すべてのタブを閉じます。複数選択しているときは、パネルで選択中のタブだけにチェックが付きます。パネルを出している間もほかのウィンドウを操作でき、ボタンをもう一度押すとパネルを閉じます。
 - 右クリック: グループ全体か辺ごとに、すべてのタブ・選択しているタブ・選択していないタブを、確認なしで閉じます。
 
 ![グループメニューボタンのメニュー](README_Image/ShotGroupMenu_Japanese.png)
@@ -161,7 +161,7 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 - クリック: タブグループの位置移動・連結・動作の設定など、グループ全体の操作のメニューを開きます。
 
 - 設定ボタン: 設定画面を開きます。
-- 左スナップボタン・右スナップボタン: タブグループをディスプレイの左右へスナップします。押したあと、マウスカーソルがボタンに付いて動きます（設定でオフにできます）。
+- 左スナップボタン・右スナップボタン: タブグループをディスプレイの左右へスナップします。押したあと、マウスカーソルがボタンに付いて動きます（設定でオフにできます）。右クリックで、位置移動のメニューを開きます。
 
 - これらはツールボタンとして、グループの 1 つの辺にまとめて表示します。
 
