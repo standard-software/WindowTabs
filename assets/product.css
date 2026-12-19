@@ -203,8 +203,14 @@ html[lang=de] .hero-intro,html[lang=de] .feature-copy>p{hyphens:auto}
 
 /* The tray photograph is tall because its language submenu is open.
    Keep Settings and the tray commands visible next to the first step. */
-.shot-tray-menu .image-link{display:block;height:260px;overflow:hidden}
-.shot-tray-menu .image-link img{width:100%;height:260px;object-fit:cover;object-position:bottom}
+.shot-tray-menu .image-link{display:block;height:180px;overflow:hidden}
+.chapter .shot-tray-menu .image-link img{width:100%;height:180px;object-fit:cover;object-position:left bottom}
 /* CJK headings must wrap within narrow screens, including parenthetical dialects. */
 html[lang^=zh] h1,html[lang^=zh] h2,html[lang^=zh] h3{word-break:normal;overflow-wrap:anywhere}
 .hero-product h1 .phrase,.feature-copy h2 .phrase{max-width:100%;overflow-wrap:anywhere}
+
+/* Compare the same destination in both modes; keep every panel control visible. */
+.snap-mode-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-block:24px 36px;align-items:start}
+.chapter .snap-mode-comparison>.shot{margin:0;min-width:0}
+.snap-mode-comparison .product-shot .image-link img{height:auto;max-height:none;object-fit:contain}
+@media(max-width:760px){.snap-mode-comparison{grid-template-columns:1fr;gap:24px}}
