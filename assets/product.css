@@ -277,4 +277,10 @@ html[lang^=zh] h1,html[lang^=zh] h2,html[lang^=zh] h3{word-break:normal;overflow
 
 /* Keep the document preview legible without enlarging the supplied capture. */
 .shot-tab-preview-content.focused-shot{max-width:800px}
+.capture-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-block:24px 36px;align-items:start}
+.chapter .capture-comparison>.shot{margin:0;min-width:0;width:100%}
+.snap-position-comparison .image-link{display:block;border:6px solid var(--line);border-radius:10px;overflow:hidden}
+.snap-position-comparison .image-link img{display:block;width:100%;height:auto;border:0;border-radius:0}
+.shot-tab-shapes{max-width:784px}
+@media(max-width:760px){.capture-comparison{grid-template-columns:1fr;gap:24px}}
 .tabs-feature>.shot-tab-preview-content{grid-column:1/-1;margin:0}
