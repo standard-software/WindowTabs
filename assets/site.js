@@ -89,6 +89,15 @@
     }));
   });
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  // Deep links reveal their reference topic as well as scrolling to it.
+  function revealReference() {
+    const target=document.getElementById(location.hash.slice(1));
+    if (!target || !target.matches('details.reference-topic')) return;
+    target.open=true;
+    requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
+  }
+  window.addEventListener('hashchange',revealReference);
+  revealReference();
   const contents=document.querySelector('.guide-contents');
   if(contents){
     const compact=matchMedia('(max-width: 760px)');
@@ -147,9 +156,9 @@
   close.addEventListener('click',()=>viewer.close());
   viewer.addEventListener('close',()=>{if(imageOpener)imageOpener.focus();});
   viewer.addEventListener('click',e=>{if(e.target===viewer)viewer.close();});
-  document.querySelectorAll('.image-link').forEach(link=>link.addEventListener('click',e=>{
-    e.preventDefault();imageOpener=link;const source=link.querySelector('img');enlarged.src=link.href;enlarged.alt=source.alt;
-    enlarged.width=Number(source.getAttribute('width'));enlarged.height=Number(source.getAttribute('height'));
+  document.querySelectorAll('.image-link, .photo-zoom').forEach(link=>link.addEventListener('click',e=>{
+    e.preventDefault();imageOpener=link;const source=link.dataset.image?document.getElementById(link.dataset.image):link.closest('figure').querySelector('img');enlarged.src=(source.currentSrc||source.src).replace(/\.webp$/,'.png');enlarged.alt=source.alt;
+    enlarged.width=source.naturalWidth;enlarged.height=source.naturalHeight;
     viewer.showModal();viewport.scrollTop=0;viewport.scrollLeft=0;close.focus();
   }));
   const enable=scope=>scope.querySelectorAll('[data-enable]').forEach(el=>{el.disabled=false;el.removeAttribute('data-enable');});
