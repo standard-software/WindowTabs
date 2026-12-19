@@ -43,6 +43,7 @@
     box.style.maxWidth=a.getAttribute('width')+'px';
     box.querySelector('.compare-images').style.aspectRatio=a.getAttribute('width')+'/'+a.getAttribute('height');
     const control=box.querySelector('.compare-control');control.hidden=false;box.classList.add('comparison-ready');
+    box.style.setProperty('--reveal',control.querySelector('input').value+'%');
     control.querySelector('input').addEventListener('input',e=>box.style.setProperty('--reveal',e.target.value+'%'));
   });
   document.querySelectorAll('[data-close-example]').forEach(box=>{
@@ -52,7 +53,7 @@
     list.addEventListener('change',update);
     toggle.addEventListener('click',()=>{popover.hidden=!popover.hidden;toggle.setAttribute('aria-expanded',String(!popover.hidden));});
     box.querySelector('[data-add]').addEventListener('click',()=>{
-      if(!list.querySelector('input[value="Mail"]')){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.value='Mail';label.append(check,document.createTextNode('Mail'));list.append(label);}
+      if(!list.querySelector('input[value="Browser 2"]')){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.value='Browser 2';label.append(check,document.createTextNode('Browser 2'));list.append(label);}
       popover.hidden=false;toggle.setAttribute('aria-expanded','true');update();
     });
     confirm.addEventListener('click',()=>{const names=[...list.querySelectorAll('input:checked')].map(c=>c.value);list.querySelectorAll('input:checked').forEach(c=>c.closest('label').remove());feedback.textContent=confirm.textContent+': '+names.join(', ');update();});
