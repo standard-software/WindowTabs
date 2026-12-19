@@ -49,8 +49,12 @@
   document.querySelectorAll('[data-close-example]').forEach(box=>{
     const list=box.querySelector('.close-list'),initial=list.innerHTML,popover=box.querySelector('.close-popover'),toggle=box.querySelector('[data-close-toggle]');
     const confirm=box.querySelector('[data-confirm-close]'),feedback=box.querySelector('.close-feedback');
-    const update=()=>{confirm.disabled=!list.querySelector('input:checked');box.querySelector('.mini-toolbar>span').textContent=[...list.querySelectorAll('input')].map(i=>i.value).join('  ');};
+    const update=()=>{const inputs=[...list.querySelectorAll('input')],count=inputs.filter(i=>i.checked).length;box.querySelector('[data-close-message]').textContent=(count===inputs.length?box.dataset.closeAllMessage:box.dataset.closeMessage).replace('{0}',count);box.querySelector('[data-select-all]').checked=inputs.length>0&&count===inputs.length;confirm.disabled=!count;box.querySelector('.mini-toolbar>span').textContent=[...list.querySelectorAll('input')].map(i=>i.value).join('  ');};
     list.addEventListener('change',update);
+    box.querySelector('[data-select-all]').addEventListener('change',e=>{list.querySelectorAll('input').forEach(i=>i.checked=e.target.checked);update();});
+    box.querySelector('[data-selected-only]').addEventListener('click',()=>{list.querySelectorAll('input').forEach(i=>i.checked=['Notes','Browser'].includes(i.value));update();});
+    box.querySelector('[data-cancel-close]').addEventListener('click',()=>{popover.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();});
+    update();
     toggle.addEventListener('click',()=>{popover.hidden=!popover.hidden;toggle.setAttribute('aria-expanded',String(!popover.hidden));});
     box.querySelector('[data-add]').addEventListener('click',()=>{
       if(!list.querySelector('input[value="Browser 2"]')){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.value='Browser 2';label.append(check,document.createTextNode('Browser 2'));list.append(label);}
@@ -135,8 +139,8 @@
     reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches)document.getAnimations().forEach(animation=>animation.finish());});
   }
   // Original-image links also work without scripts. The modal retains native pixels.
-  const viewer=document.createElement('dialog');viewer.className='image-viewer';
-  const close=document.createElement('button');close.type='button';close.textContent='× '+document.body.dataset.closeImage;
+  const viewer=document.createElement('dialog');viewer.className='image-viewer';viewer.setAttribute('aria-label',document.body.dataset.zoom);
+  const close=document.createElement('button');close.type='button';close.textContent='× '+document.body.dataset.closeImage;close.setAttribute('aria-label',document.body.dataset.closeImage);
   const viewport=document.createElement('div');viewport.className='image-viewport';
   const enlarged=document.createElement('img');enlarged.alt='';viewport.append(enlarged);viewer.append(close,viewport);document.body.append(viewer);
   let imageOpener;
