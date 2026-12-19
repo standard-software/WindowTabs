@@ -214,3 +214,23 @@ html[lang^=zh] h1,html[lang^=zh] h2,html[lang^=zh] h3{word-break:normal;overflow
 .chapter .snap-mode-comparison>.shot{margin:0;min-width:0}
 .snap-mode-comparison .product-shot .image-link img{height:auto;max-height:none;object-fit:contain}
 @media(max-width:760px){.snap-mode-comparison{grid-template-columns:1fr;gap:24px}}
+
+/* Supplied tab captures: focus on the upper tab row and retain the full menu. */
+.product-shot:is(.shot-multi-select,.shot-rename) picture{height:130px}
+.product-shot:is(.shot-multi-select,.shot-rename,.shot-selection-menu) .image-link img{height:720px;max-height:none;object-fit:cover;object-position:left top;transform:translateY(-112px)}
+.product-shot.shot-selection-menu picture{height:430px}
+.multi-feature .shot-multi-select{margin-block:24px}
+.multi-feature .shot-multi-select .image-link img{height:450px;transform:translateY(-70px)}
+@media(max-width:760px){
+  .product-shot:is(.shot-multi-select,.shot-rename) picture{height:100px}
+  .product-shot:is(.shot-multi-select,.shot-rename) .image-link img{height:360px;transform:translateY(-56px)}
+  .product-shot.shot-selection-menu picture{height:270px}
+  .product-shot.shot-selection-menu .image-link img{height:450px;object-position:22% top;transform:translateY(-72px)}
+}
+/* Keep the same subjects inside the narrower two-column guide layout. */
+@media(min-width:761px) and (max-width:1000px){
+  .chapter .product-shot:is(.shot-multi-select,.shot-rename) picture{height:100px}
+  .chapter .product-shot:is(.shot-multi-select,.shot-rename) .image-link img{height:450px;transform:translateY(-70px)}
+  .chapter .product-shot.shot-selection-menu picture{height:325px}
+  .chapter .product-shot.shot-selection-menu .image-link img{height:540px;object-position:22% top;transform:translateY(-84px)}
+}
