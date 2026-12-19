@@ -179,7 +179,7 @@ html[lang=de] .hero-intro,html[lang=de] .feature-copy>p{hyphens:auto}
 .product-shot.shot-tab-preview picture{height:360px}
 .product-shot.shot-tab-preview .image-link img{height:620px;object-fit:cover;object-position:23% top;transform:translateY(-42px)}
 .product-shot.shot-snap-panel-result .image-link img{height:280px;object-fit:cover;object-position:left top}
-.shot-tray-menu{max-width:360px}
+.shot-tray-menu,.shot-close-confirm{width:100%;max-width:var(--image-width)}
 .chapter .shot{margin-block:20px 36px}
 .tabs-feature .feature-copy{grid-column:1/-1;max-width:800px}
 .tabs-feature .concept{max-width:640px}
@@ -201,10 +201,6 @@ html[lang=de] .hero-intro,html[lang=de] .feature-copy>p{hyphens:auto}
   .snap-panel .layout-picker button,.snap-panel .snap-widget .snap-modes button{min-height:44px}
 }
 
-/* The tray photograph is tall because its language submenu is open.
-   Keep Settings and the tray commands visible next to the first step. */
-.shot-tray-menu .image-link{display:block;height:180px;overflow:hidden}
-.chapter .shot-tray-menu .image-link img{width:100%;height:180px;object-fit:cover;object-position:left bottom}
 /* CJK headings must wrap within narrow screens, including parenthetical dialects. */
 html[lang^=zh] h1,html[lang^=zh] h2,html[lang^=zh] h3{word-break:normal;overflow-wrap:anywhere}
 .hero-product h1 .phrase,.feature-copy h2 .phrase{max-width:100%;overflow-wrap:anywhere}
@@ -278,3 +274,7 @@ html[lang^=zh] h1,html[lang^=zh] h2,html[lang^=zh] h3{word-break:normal;overflow
   .map-display .monitor-title,.snap-panel .map-display .monitor-title{top:0;left:28%;transform:translateX(-50%);color:var(--ink);background:var(--surface);line-height:16px;padding:0 3px}
   .hero-product .sample-tab .app-dot{display:none}
 }
+
+/* Keep the document preview legible without enlarging the supplied capture. */
+.shot-tab-preview-content.focused-shot{max-width:800px}
+.tabs-feature>.shot-tab-preview-content{grid-column:1/-1;margin:0}
