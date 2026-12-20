@@ -191,6 +191,29 @@ let sameKeyDifferentStorage =
 let keptExt, droppedExt = dedupe sameKeyDifferentStorage
 check "EXT-only differences deduplicate" (keptExt |> List.map (fun b -> b.name) = ["first";"third"] && droppedExt.Head.name="second")
 
+// Snap maximize shares the snap binding order, but has no default or repeat.
+check "snap maximize setting name" (snapMaximizeKey = "snapMaximize")
+check "snap maximize defaults to None" (defaultCode snapMaximizeKey = noKey)
+check "snap maximize never repeats" (not (allowsRepeat snapMaximizeKey))
+check "unassigned snap maximize is not registered"
+    (bindings CustomNumbers defaultCode |> List.forall (fun b -> b.action <> SnapMaximize))
+let maximizeCode = pack (HOTKEYF_CONTROL ||| HOTKEYF_SHIFT) 0x4D
+let maximizeBindings code = bindings CustomNumbers (fun key -> if key = snapMaximizeKey then code else noKey)
+check "assigned snap maximize keeps its stored code and action"
+    (maximizeBindings maximizeCode = [{ name = snapMaximizeKey; code = maximizeCode; action = SnapMaximize }])
+check "clearing snap maximize releases its registration"
+    (plan (maximizeBindings maximizeCode) (maximizeBindings noKey) =
+        { release = maximizeBindings maximizeCode; acquire = [] })
+let snapActions =
+    [stepSnapLeftKey, StepSnapLeft; stepSnapRightKey, StepSnapRight;
+     stepSnapUpKey, StepSnapUp; stepSnapDownKey, StepSnapDown;
+     snapTopLeftKey, SnapTopLeft; snapTopRightKey, SnapTopRight;
+     snapBottomLeftKey, SnapBottomLeft; snapBottomRightKey, SnapBottomRight;
+     snapMaximizeKey, SnapMaximize]
+check "snap bindings follow tool button order with maximize after corners"
+    (bindings CustomNumbers (fun key -> if snapActions |> List.exists (fun (name, _) -> name = key) then maximizeCode else noKey)
+     |> List.map (fun b -> b.name, b.action) = snapActions)
+
 // ------------------------------------------------------------------- done --
 
 printfn ""

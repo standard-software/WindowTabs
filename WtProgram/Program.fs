@@ -2975,6 +2975,7 @@ type Program() as this =
             | HotKeyPolicy.SnapTopRight -> TabStripDecorator.stepSnapGroup(group.hwnd, "snaptopright")
             | HotKeyPolicy.SnapBottomLeft -> TabStripDecorator.stepSnapGroup(group.hwnd, "snapbottomleft")
             | HotKeyPolicy.SnapBottomRight -> TabStripDecorator.stepSnapGroup(group.hwnd, "snapbottomright")
+            | HotKeyPolicy.SnapMaximize -> TabStripDecorator.stepSnapGroup(group.hwnd, "snapmaximizedisplay")
             | HotKeyPolicy.CloseAllTabs -> TabStripDecorator.closeAllTabs(group.hwnd)
             | HotKeyPolicy.NewTabRight ->
                 // The tab menu's "New tab : right of this tab", from the

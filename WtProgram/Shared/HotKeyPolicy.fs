@@ -93,6 +93,7 @@ module HotKeyPolicy =
     let snapTopRightKey = "snapTopRight"
     let snapBottomLeftKey = "snapBottomLeft"
     let snapBottomRightKey = "snapBottomRight"
+    let snapMaximizeKey = "snapMaximize"
 
     let allowsRepeat name = name = stepSnapLeftKey || name = stepSnapRightKey || name = stepSnapUpKey || name = stepSnapDownKey
 
@@ -169,6 +170,7 @@ module HotKeyPolicy =
         | SnapTopRight
         | SnapBottomLeft
         | SnapBottomRight
+        | SnapMaximize
 
     /// One key to hold: its settings name, its packed code, its action.
     type Binding = {
@@ -205,6 +207,7 @@ module HotKeyPolicy =
               { name = snapTopRightKey; code = stored snapTopRightKey; action = SnapTopRight }
               { name = snapBottomLeftKey; code = stored snapBottomLeftKey; action = SnapBottomLeft }
               { name = snapBottomRightKey; code = stored snapBottomRightKey; action = SnapBottomRight }
+              { name = snapMaximizeKey; code = stored snapMaximizeKey; action = SnapMaximize }
             ]
         numberBindings @ others |> List.filter (fun b -> isSet b.code)
 

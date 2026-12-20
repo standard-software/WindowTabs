@@ -421,6 +421,10 @@ type SystemView() =
                         with _ -> showFailure()
                 refreshState())
         operations.Controls.Add(reason)
+        // Use the same vertical margins as ordinary stacked settings rows.
+        for control in operations.Controls do
+            control.Margin <- Padding(control.Margin.Left, UIHelper.settingsRowMarginPx,
+                                      control.Margin.Right, UIHelper.settingsRowMarginPx)
     let table =
         let panel = UIHelper.form (List2([
             "PortableAppData", folder (Path.GetDirectoryName(PortableSettings.appDataPath()))

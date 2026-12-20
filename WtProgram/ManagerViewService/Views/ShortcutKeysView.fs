@@ -9,8 +9,7 @@ open Bemo.Win32.Forms
 //
 // One form in the layout the other tabs use (UIHelper.form: 250-px caption
 // column, input column). Rows, top to bottom: "Activate Tab" with the 3 x 3
-// grid of number fields and the two mode check boxes under it; Next Tab;
-// Previous Tab; "Add a new tab to the right of the active tab";
+// grid of number fields and the two mode check boxes under it; Previous / Next; "Add a new tab to the right of the active tab";
 // "Close all tabs of the group". Every field
 // is a HotKeyEditor. Next / Previous retain their settings keys
 // on the Shortcut Keys page, so nobody's setting is lost.
@@ -33,6 +32,7 @@ type ShortcutKeysView() =
 
     let hotKeyEditor key =
         let editor = HotKeyEditor() :> IPropEditor
+        editor.control.Name <- key
         editor.control.Margin <- Padding(0, UIHelper.settingsRowMarginPx, 0, UIHelper.settingsRowMarginPx)
         let defaultValue = HotKeyPolicy.defaultCode key
         let caption =
@@ -202,23 +202,63 @@ type ShortcutKeysView() =
     let snapTopRightEditor = boundEditor HotKeyPolicy.snapTopRightKey
     let snapBottomLeftEditor = boundEditor HotKeyPolicy.snapBottomLeftKey
     let snapBottomRightEditor = boundEditor HotKeyPolicy.snapBottomRightKey
+    let snapMaximizeEditor = boundEditor HotKeyPolicy.snapMaximizeKey
+
+    // All paired groups share label widths so their key boxes align.
+    let pairedGroups =
+        [ "ShortcutSwitchTabs", ["ShortcutPrevious", prevTabEditor; "ShortcutNext", nextTabEditor]
+          "NewTabRightOfActive", ["", newTabRightEditor]
+          "CloseAllTabsOfGroup", ["", closeAllTabsEditor]
+          "ShortcutSnap", ["ShortcutLeft", stepSnapLeftEditor; "ShortcutRight", stepSnapRightEditor;
+                           "ShortcutTop", stepSnapUpEditor; "ShortcutBottom", stepSnapDownEditor;
+                           "ShortcutMaximize", snapMaximizeEditor]
+          "ShortcutMove", ["ShortcutTopLeft", snapTopLeftEditor; "ShortcutTopRight", snapTopRightEditor;
+                           "ShortcutBottomLeft", snapBottomLeftEditor; "ShortcutBottomRight", snapBottomRightEditor] ]
+
+    let pairLabelWidth =
+        pairedGroups |> List.collect snd |> List.map (fun (caption, _) ->
+            use label = UIHelper.label ((if caption = "" then "" else Localization.getString caption))
+            label.GetPreferredSize(Size.Empty).Width) |> List.max
+
+    let pairedPanel fields =
+        let table = SettingsTableLayoutPanel()
+        table.AutoSize <- true
+        table.AutoSizeMode <- AutoSizeMode.GrowAndShrink
+        table.Margin <- Padding(0)
+        table.ColumnCount <- 4
+        table.RowCount <- (List.length fields + 1) / 2
+        for _ in 1 .. 2 do
+            table.ColumnStyles.Add(ColumnStyle(SizeType.Absolute, float32 (pairLabelWidth + UIHelper.settingsRowMarginPx))) |> ignore
+            table.ColumnStyles.Add(ColumnStyle(SizeType.Percent, 50.0f)) |> ignore
+        let rowHeight = max UIHelper.settingsRowHeightPx (SettingsField.heightPx + 2 * UIHelper.settingsRowMarginPx)
+        for _ in 1 .. table.RowCount do
+            table.RowStyles.Add(RowStyle(SizeType.Absolute, float32 rowHeight)) |> ignore
+        fields |> List.iteri (fun index (caption, editor: IPropEditor) ->
+            let column = (index % 2) * 2
+            let label = UIHelper.label ((if caption = "" then "" else Localization.getString caption))
+            label.Anchor <- AnchorStyles.Left
+            label.Margin <- Padding(0, UIHelper.settingsRowMarginPx, UIHelper.settingsRowMarginPx, UIHelper.settingsRowMarginPx)
+            editor.control.Anchor <- AnchorStyles.Left ||| AnchorStyles.Right
+            editor.control.Margin <- Padding(0, UIHelper.settingsRowMarginPx,
+                (if column = 0 then UIHelper.settingsRowMarginPx * 2 else 0), UIHelper.settingsRowMarginPx)
+            table.Controls.Add(label, column, index / 2)
+            table.Controls.Add(editor.control, column + 1, index / 2))
+        table
+
+    let groupedPanels = pairedGroups |> List.map (fun (caption, fields) -> caption, pairedPanel fields)
 
     let panel =
+        let group caption = groupedPanels |> List.find (fun (key, _) -> key = caption) |> snd :> Control
         let form = UIHelper.form (List2([
             ("ActivateTab", activateTabPanel :> Control)
-            ("NextTab", nextTabEditor.control)
-            ("PrevTab", prevTabEditor.control)
-            ("NewTabRightOfActive", newTabRightEditor.control)
-            ("CloseAllTabsOfGroup", closeAllTabsEditor.control)
-            ("StepSnapLeft", stepSnapLeftEditor.control)
-            ("StepSnapRight", stepSnapRightEditor.control)
-            ("StepSnapUp", stepSnapUpEditor.control)
-            ("StepSnapDown", stepSnapDownEditor.control)
-            ("SnapTopLeft", snapTopLeftEditor.control)
-            ("SnapTopRight", snapTopRightEditor.control)
-            ("SnapBottomLeft", snapBottomLeftEditor.control)
-            ("SnapBottomRight", snapBottomRightEditor.control)
+            ("ShortcutSwitchTabs", group "ShortcutSwitchTabs")
+            ("NewTabRightOfActive", group "NewTabRightOfActive")
+            ("CloseAllTabsOfGroup", group "CloseAllTabsOfGroup")
+            ("ShortcutSnap", group "ShortcutSnap")
+            ("ShortcutMove", group "ShortcutMove")
             ]))
+        // Each nested row already includes the shared vertical margins.
+        for _, table in groupedPanels do table.Margin <- Padding(0)
         // The nested table itself owns five complete 35-px rows. An additional
         // outer margin would make the following shortcut start off-grid.
         // Half a settings row of space before Next Tab.
@@ -251,7 +291,8 @@ type ShortcutKeysView() =
                                 HotKeyPolicy.snapTopLeftKey, snapTopLeftEditor;
                                 HotKeyPolicy.snapTopRightKey, snapTopRightEditor;
                                 HotKeyPolicy.snapBottomLeftKey, snapBottomLeftEditor;
-                                HotKeyPolicy.snapBottomRightKey, snapBottomRightEditor] do
+                                HotKeyPolicy.snapBottomRightKey, snapBottomRightEditor;
+                                HotKeyPolicy.snapMaximizeKey, snapMaximizeEditor] do
                 editor.value <- box(Services.program.getHotKey(key))
             applyMode()
         finally

@@ -783,68 +783,48 @@ type EdgeSettingsPanel(edge: TabEdges.Edge, check: CheckBox, copied: unit -> uni
             EdgeRows.setNumber inside.second (snd layout.insideDistance)
         finally refreshing <- previous
 
-/// A separator belongs to the following item's geometry, never to its selection.
+/// A selectable tool button with its caption and checked state.
 type ToolButtonListRow =
     | ToolButtonChoice of AddTabButton.Slot * string * SettingsCheckBox
-    | ToolButtonSeparator
 
 /// Fixed choices, with native list navigation and the settings preview artwork.
 type ToolButtonCheckList(rows: ToolButtonListRow list) as this =
     inherit ListBox()
-    let items =
-        rows |> List.fold (fun (items, separator) row ->
-            match row with
-            | ToolButtonSeparator -> items, true
-            | ToolButtonChoice(slot, key, check) -> (slot, key, check, separator) :: items, false) ([], false)
-        |> fst |> List.rev |> List.toArray
+    let items = rows |> List.map (fun (ToolButtonChoice(slot, key, check)) -> slot, key, check) |> List.toArray
     let mutable keyboardSelection = false
     let mutable mouseEntering = false
     let tips = ThemedTooltip.createForTabs ()
     let rowHeight () = max (SettingsDpi.px 28) (this.Font.Height + SettingsDpi.px 8)
-    let separatorHeight index = if (let _,_,_,separator = items.[index] in separator) then SettingsDpi.px 8 else 0
-    let visibleHeight () =
-        let count = min 4 items.Length
-        count * rowHeight() + ([0 .. count - 1] |> List.sumBy separatorHeight) + 2
-    let contentRect index =
-        let bounds = this.GetItemRectangle index
-        let gap = separatorHeight index
-        Rectangle(bounds.X, bounds.Y + gap, bounds.Width, bounds.Height - gap)
+    let visibleHeight () = min 4 items.Length * rowHeight() + 2
+    let contentRect index = this.GetItemRectangle index
     let hit (point: Point) =
         let index = this.IndexFromPoint point
         if index >= 0 && index < items.Length && (contentRect index).Contains point then Some index else None
     let toggle index =
         if this.Enabled && index >= 0 && index < items.Length then
-            let _,_,check,_ = items.[index]
+            let _,_,check = items.[index]
             if check.Enabled then check.Checked <- not check.Checked
     do
-        this.DrawMode <- DrawMode.OwnerDrawVariable
+        this.DrawMode <- DrawMode.OwnerDrawFixed
         this.IntegralHeight <- false
         this.BorderStyle <- BorderStyle.FixedSingle
         this.SelectionMode <- SelectionMode.One
         this.HorizontalScrollbar <- false
         this.Margin <- Padding(0, 4, 0, 4)
+        this.ItemHeight <- rowHeight()
         this.Height <- visibleHeight()
-        for index,(_,key,check,_) in items |> Array.indexed do
+        for index,(_,key,check) in items |> Array.indexed do
             this.Items.Add(Localization.getString key) |> ignore
             check.CheckedChanged.Add(fun _ -> this.notifyChecked(index))
             check.EnabledChanged.Add(fun _ -> this.Invalidate())
-        this.MeasureItem.Add(fun e ->
-            if e.Index >= 0 && e.Index < items.Length then e.ItemHeight <- rowHeight() + separatorHeight e.Index)
         this.FontChanged.Add(fun _ -> this.refreshMeasurements())
         this.DrawItem.Add(fun e ->
             if e.Index >= 0 && e.Index < items.Length then
-                let slot,key,check,_ = items.[e.Index]
+                let slot,key,check = items.[e.Index]
                 let dark = DarkMode.darkModeEnabled
                 let selected = keyboardSelection && (e.State &&& DrawItemState.Selected) <> DrawItemState.None
                 let background = if dark then DarkMode.darkPanel else this.BackColor
-                use surface = new SolidBrush(background)
-                e.Graphics.FillRectangle(surface, e.Bounds)
-                let gap = separatorHeight e.Index
-                if gap > 0 then
-                    use pen = new Pen(if dark then DarkMode.darkBorder else SystemColors.ControlDark)
-                    let y = e.Bounds.Top + gap / 2
-                    e.Graphics.DrawLine(pen, e.Bounds.Left + SettingsDpi.px 4, y, e.Bounds.Right - SettingsDpi.px 4, y)
-                let r = Rectangle(e.Bounds.X, e.Bounds.Y + gap, e.Bounds.Width, e.Bounds.Height - gap)
+                let r = e.Bounds
                 let bg = if selected then (if dark then DarkMode.darkAccent else SystemColors.Highlight) else background
                 use brush = new SolidBrush(bg)
                 e.Graphics.FillRectangle(brush, r)
@@ -875,12 +855,12 @@ type ToolButtonCheckList(rows: ToolButtonListRow list) as this =
                     TextFormatFlags.Left ||| TextFormatFlags.VerticalCenter ||| TextFormatFlags.SingleLine ||| TextFormatFlags.NoPrefix)
                 if selected && this.Focused then ControlPaint.DrawFocusRectangle(e.Graphics, r, fg, bg))
         this.MouseMove.Add(fun e ->
-            let caption = hit e.Location |> Option.map (fun index -> let _,key,_,_ = items.[index] in Localization.getString key) |> Option.defaultValue ""
+            let caption = hit e.Location |> Option.map (fun index -> let _,key,_ = items.[index] in Localization.getString key) |> Option.defaultValue ""
             if tips.GetToolTip(this) <> caption then tips.SetToolTip(this, caption))
         this.MouseLeave.Add(fun _ -> tips.SetToolTip(this, ""))
         this.Disposed.Add(fun _ ->
             tips.Dispose()
-            for _,_,check,_ in items do check.Dispose())
+            for _,_,check in items do check.Dispose())
     member private _.notifyChecked(index) =
         this.Invalidate()
         this.AccessibilityNotifyClients(AccessibleEvents.StateChange, index)
@@ -891,7 +871,7 @@ type ToolButtonCheckList(rows: ToolButtonListRow list) as this =
             override _.GetChild(index) =
                 if index < 0 || index >= items.Length then null
                 else
-                    let _,key,check,_ = items.[index]
+                    let _,key,check = items.[index]
                     { new AccessibleObject() with
                         override _.Name with get() = Localization.getString key and set _ = ()
                         override _.Role = AccessibleRole.CheckButton
@@ -908,23 +888,27 @@ type ToolButtonCheckList(rows: ToolButtonListRow list) as this =
             override root.GetFocused() = if this.Focused then root.GetChild(this.SelectedIndex) else null
             override root.GetSelected() = root.GetChild(this.SelectedIndex) }
     member private _.refreshMeasurements() =
-        this.RefreshItems()
+        this.ItemHeight <- rowHeight()
         this.Height <- visibleHeight()
         this.Invalidate()
+    override _.ScaleControl(factor, specified) =
+        base.ScaleControl(factor, specified)
+        // Recompute after scaling: the font handler already uses device pixels.
+        this.refreshMeasurements()
+    override _.OnHandleCreated(e) =
+        base.OnHandleCreated(e)
+        this.refreshMeasurements()
     member _.choiceBounds index = contentRect index
-    member _.choiceChecked index = let _,_,check,_ = items.[index] in check.Checked
-    member _.choiceEnabled index = this.Enabled && (let _,_,check,_ = items.[index] in check.Enabled)
+    member _.choiceChecked index = let _,_,check = items.[index] in check.Checked
+    member _.choiceEnabled index = this.Enabled && (let _,_,check = items.[index] in check.Enabled)
     override _.GetPreferredSize(proposedSize) =
         Size(proposedSize.Width, visibleHeight())
     override _.WndProc(message: Message byref) =
-        // Block the separator before the native list can select its following item.
+        // Preserve the distinction between mouse focus and keyboard entry.
         if message.Msg = 0x0201 || message.Msg = 0x0203 then
-            let packed = message.LParam.ToInt64()
-            let point = Point(int (int16 (packed &&& 0xffffL)), int (int16 ((packed >>> 16) &&& 0xffffL)))
-            if hit point |> Option.isSome then
-                mouseEntering <- true
-                try base.WndProc(&message)
-                finally mouseEntering <- false
+            mouseEntering <- true
+            try base.WndProc(&message)
+            finally mouseEntering <- false
         else
             base.WndProc(&message)
             // Re-measure after the parent has applied a monitor DPI change.
@@ -933,7 +917,7 @@ type ToolButtonCheckList(rows: ToolButtonListRow list) as this =
         base.OnEnter(e)
         keyboardSelection <- not mouseEntering
         if keyboardSelection then
-            this.SelectedIndex <- items |> Array.tryFindIndex (fun (_,_,check,_) -> check.Enabled) |> Option.defaultValue -1
+            this.SelectedIndex <- items |> Array.tryFindIndex (fun (_,_,check) -> check.Enabled) |> Option.defaultValue -1
         this.Invalidate()
     override _.OnLostFocus(e) =
         base.OnLostFocus(e)
@@ -949,7 +933,7 @@ type ToolButtonCheckList(rows: ToolButtonListRow list) as this =
     override _.OnKeyDown(e) =
         keyboardSelection <- true
         if this.SelectedIndex < 0 then
-            this.SelectedIndex <- items |> Array.tryFindIndex (fun (_,_,check,_) -> check.Enabled) |> Option.defaultValue -1
+            this.SelectedIndex <- items |> Array.tryFindIndex (fun (_,_,check) -> check.Enabled) |> Option.defaultValue -1
         this.Invalidate()
         if e.KeyCode = Keys.Space then
             toggle this.SelectedIndex
@@ -1034,7 +1018,6 @@ type TabGroupCommonPanel() =
         ToolButtonChoice(AddTabButton.SnapBottomLeft, "ToolButtonsSnapBottomLeft", check "")
         ToolButtonChoice(AddTabButton.SnapBottomRight, "ToolButtonsSnapBottomRight", check "")
         ToolButtonChoice(AddTabButton.SnapMaximize, "ToolButtonsSnapMaximize", check "")
-        ToolButtonSeparator
         ToolButtonChoice(AddTabButton.CloseAll false, "ToolButtonsCloseAll", check "") ]
     let choice slot = rows |> List.pick (function ToolButtonChoice(s,_,check) when s = slot -> Some check | _ -> None)
     let menu = choice AddTabButton.GroupMenu
@@ -1079,13 +1062,13 @@ type TabGroupCommonPanel() =
         grid.AutoScroll <- false
         grid.Margin <- Padding(0)
         EdgeRows.alignRowCaptions grid
-        // Align the list caption with the first visible choice.
-        choices.Dock <- DockStyle.Fill
-        choices.Margin <- Padding(0)
+        // Keep the caption on the row grid; match the ordinary field gap below.
+        choices.Anchor <- AnchorStyles.Top ||| AnchorStyles.Left ||| AnchorStyles.Right
+        choices.Margin <- Padding(0, (UIHelper.settingsRowHeightPx - SettingsField.heightPx) / 2, 0, 0)
         let choicesLabel = grid.GetControlFromPosition(0, 1)
         choicesLabel.Anchor <- AnchorStyles.Top ||| AnchorStyles.Left
         choicesLabel.Margin <- Padding(0)
-        for row in [0; 2; 3; 6; 7] do
+        for row in [0; 2; 3; 4; 6; 7] do
             let label = grid.GetControlFromPosition(0, row)
             label.MinimumSize <- Size(0, UIHelper.settingsRowHeightPx)
             label.Margin <- Padding(0)
@@ -1097,6 +1080,20 @@ type TabGroupCommonPanel() =
         // Allow the existing long cursor caption to wrap in the label column.
         moveCursor.Anchor <- AnchorStyles.Left
         UIHelper.settingsHalfRowGap grid 5
+        // Use laid-out bounds, because native combo borders and DPI rounding
+        // do not scale in exactly the same way as the row's minimum height.
+        let mutable aligningList = false
+        grid.Layout.Add(fun _ ->
+            if not aligningList then
+                let close = grid.GetControlFromPosition(1, 6)
+                let pin = grid.GetControlFromPosition(1, 7)
+                let rowTop = grid.DisplayRectangle.Top + grid.GetRowHeights().[0]
+                let gap = pin.Top - close.Bottom
+                let inset = max 0 (gap - (rowTop - position.Bottom))
+                if choices.Margin.Top <> inset || choices.Margin.Bottom <> inset then
+                    aligningList <- true
+                    try choices.Margin <- Padding(0, inset, 0, inset)
+                    finally aligningList <- false)
         grid
     let refreshControls () =
         let previousRefreshing = refreshing

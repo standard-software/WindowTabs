@@ -191,12 +191,21 @@ for dark in [false; true] do
     list.TopIndex <- 9
     let last = list.choiceBounds 11
     let previous = list.choiceBounds 10
-    check "separator has its own space" (last.Top-previous.Bottom=SettingsDpi.px 8)
-    let beforeSeparator = root.ToString()
-    let selected = list.SelectedIndex
-    let separatorY = previous.Bottom+SettingsDpi.px 4
-    Bemo.WinUserApi.SendMessage(list.Handle,0x0201,IntPtr(1),IntPtr((separatorY <<< 16) ||| 10)) |> ignore
-    check "separator cannot select or toggle" (root.ToString()=beforeSeparator && list.SelectedIndex=selected)
+    check "close all follows the previous item without a gap" (last.Top=previous.Bottom)
+    check "bottom has four complete choices and no empty strip"
+        (list.TopIndex=8 && (list.choiceBounds 8).Top=0 && last.Bottom=list.ClientSize.Height)
+    let referenceGap = content.GetControlFromPosition(1,7).Top - content.GetControlFromPosition(1,6).Bottom
+    check "checklist matches stacked combo gap"
+        (list.Top-content.GetControlFromPosition(1,0).Bottom=referenceGap)
+    let fixedHeight = list.Height
+    for index in 0..11 do
+        list.TopIndex <- index
+        check "scrolling preserves the four-row height" (list.Height=fixedHeight && list.ClientSize.Height=4*list.GetItemHeight(0))
+        check "every item has the same height" (list.GetItemHeight(index)=list.GetItemHeight(0))
+        let first = list.TopIndex
+        check "four complete choices at every scroll position"
+            ((list.choiceBounds first).Top=0 && (list.choiceBounds (first+3)).Bottom=list.ClientSize.Height)
+    list.TopIndex <- 9
     // Tab-style entry selects the first enabled row; Space acts immediately.
     list.SelectedIndex <- -1
     typeof<ToolButtonCheckList>.GetMethod("OnEnter", flags ||| BindingFlags.Public).Invoke(list,[|box EventArgs.Empty|]) |> ignore
@@ -217,9 +226,9 @@ for dark in [false; true] do
     check "space toggles right snap" (TabEdgeSettings.toolButtons root).snapRightButton
     list.SelectedIndex <- 10
     Bemo.WinUserApi.SendMessage(list.Handle,0x100,IntPtr(int Keys.Down),IntPtr.Zero) |> ignore
-    check "down crosses separator to close item" (list.SelectedIndex=11)
+    check "down reaches close item" (list.SelectedIndex=11)
     Bemo.WinUserApi.SendMessage(list.Handle,0x100,IntPtr(int Keys.Up),IntPtr.Zero) |> ignore
-    check "up crosses separator to maximize snap item" (list.SelectedIndex=10)
+    check "up reaches maximize snap item" (list.SelectedIndex=10)
     // All twelve options obey the same minimum-one rule and persist independently.
     for keep in 0..11 do
         if not (list.choiceChecked keep) then clickRow list keep
@@ -333,18 +342,59 @@ for managed in [false;true] do
      SettingsField.reassert form
      form.PerformLayout()
      check "opening the page preserves old settings" (root.ToString() = original)
-     for row, key, caption in [5, HotKeyPolicy.stepSnapLeftKey, "StepSnapLeft"; 6, HotKeyPolicy.stepSnapRightKey, "StepSnapRight"; 7, HotKeyPolicy.stepSnapUpKey, "StepSnapUp"; 8, HotKeyPolicy.stepSnapDownKey, "StepSnapDown"; 9, HotKeyPolicy.snapTopLeftKey, "SnapTopLeft"; 10, HotKeyPolicy.snapTopRightKey, "SnapTopRight"; 11, HotKeyPolicy.snapBottomLeftKey, "SnapBottomLeft"; 12, HotKeyPolicy.snapBottomRightKey, "SnapBottomRight"] do
-         let label = panel.GetControlFromPosition(0,row)
-         let editor = panel.GetControlFromPosition(1,row) :?> Bemo.Win32.HotKeyControl
-         check "localized step snap caption" (label.Text = Localization.getString caption)
-         check "caption fits" (label.Width >= label.GetPreferredSize(Size.Empty).Width && label.Height >= label.GetPreferredSize(Size.Empty).Height)
-         check "scroll extent includes every complete row"
-             (scroll.AutoScroll && panel.Height <= scroll.DisplayRectangle.Height &&
-              label.Bottom <= panel.ClientSize.Height && editor.Bottom <= panel.ClientSize.Height && editor.Right <= panel.ClientSize.Width)
+     let groupAt row = panel.GetControlFromPosition(1,row) :?> TableLayoutPanel
+     let switchGroup, snapGroup, moveGroup = groupAt 1, groupAt 4, groupAt 5
+     let fields =
+         [for n in 1..9 -> HotKeyPolicy.activateTabKey n, descendants panel |> Seq.find (fun c -> c.Name = HotKeyPolicy.activateTabKey n)] @
+         [for key in [HotKeyPolicy.prevTabKey; HotKeyPolicy.nextTabKey; HotKeyPolicy.newTabRightKey; HotKeyPolicy.closeAllTabsKey;
+                      HotKeyPolicy.stepSnapLeftKey; HotKeyPolicy.stepSnapRightKey; HotKeyPolicy.stepSnapUpKey; HotKeyPolicy.stepSnapDownKey;
+                      HotKeyPolicy.snapMaximizeKey; HotKeyPolicy.snapTopLeftKey; HotKeyPolicy.snapTopRightKey;
+                      HotKeyPolicy.snapBottomLeftKey; HotKeyPolicy.snapBottomRightKey] ->
+              key, descendants panel |> Seq.find (fun c -> c.Name = key)]
+     let expectedGroups =
+         [1, "ShortcutSwitchTabs", switchGroup, [HotKeyPolicy.prevTabKey; HotKeyPolicy.nextTabKey]
+          2, "NewTabRightOfActive", groupAt 2, [HotKeyPolicy.newTabRightKey]
+          3, "CloseAllTabsOfGroup", groupAt 3, [HotKeyPolicy.closeAllTabsKey]
+          4, "ShortcutSnap", snapGroup, [HotKeyPolicy.stepSnapLeftKey; HotKeyPolicy.stepSnapRightKey;
+                                       HotKeyPolicy.stepSnapUpKey; HotKeyPolicy.stepSnapDownKey; HotKeyPolicy.snapMaximizeKey]
+          5, "ShortcutMove", moveGroup, [HotKeyPolicy.snapTopLeftKey; HotKeyPolicy.snapTopRightKey;
+                                       HotKeyPolicy.snapBottomLeftKey; HotKeyPolicy.snapBottomRightKey]]
+     let referenceLeft = switchGroup.GetControlFromPosition(1,0).Left
+     let referenceRight = switchGroup.GetControlFromPosition(3,0).Left
+     let rowPitch = SettingsDpi.pxFor panel (max UIHelper.settingsRowHeightPx (SettingsField.heightPx + 2 * UIHelper.settingsRowMarginPx))
+     for row, caption, group, keys in expectedGroups do
+         check "one localized caption per group" (panel.GetControlFromPosition(0,row).Text = Localization.getString caption)
+         check "nested groups use the standard row pitch" (group.GetRowHeights() |> Array.forall (fun h -> abs(h-rowPitch) <= 1))
+         for index,key in List.indexed keys do
+             let column, line = (index % 2)*2, index/2
+             let editor = group.GetControlFromPosition(column+1,line)
+             let label = group.GetControlFromPosition(column,line)
+             check "paired shortcut order" (editor.Name = key)
+             check "key columns align across all groups" (editor.Left = (if column=0 then referenceLeft else referenceRight))
+             check "short label precedes its key box" (label.Right <= editor.Left)
+             check "short label fits" (label.Width >= label.GetPreferredSize(Size.Empty).Width && label.Height >= label.GetPreferredSize(Size.Empty).Height)
+             check "key box stays inside group" (editor.Right <= group.ClientSize.Width && editor.Bottom <= group.ClientSize.Height)
+         check "group fits in page scroll extent" (group.Bottom <= panel.ClientSize.Height && panel.Height <= scroll.DisplayRectangle.Height)
+     let firstBox (group: TableLayoutPanel) =
+         let editor = group.GetControlFromPosition(1,0)
+         group.Left + editor.Left, editor.Width
+     let reference = firstBox switchGroup
+     check "previous and left boxes have identical x and width" (firstBox snapGroup = reference)
+     for row in [2;3] do
+         let group = groupAt row
+         check "single shortcut uses an empty short label" (group.GetControlFromPosition(0,0).Text = "")
+         check "single shortcut leaves the second pair empty"
+             (group.GetControlFromPosition(2,0) = null && group.GetControlFromPosition(3,0) = null)
+         check "single shortcut x and width exactly match previous and left" (firstBox group = reference)
+     let x, width = reference
+     printfn "MEASURE: %s %g%% managed=%b previous/left/add/close x=%d width=%d px" language (scale*100.0) managed x width
+     check "maximize occupies the last snap row alone" (snapGroup.GetControlFromPosition(3,2) = null)
+     for key, control in fields |> List.skip 9 do
+         let editor = control :?> Bemo.Win32.HotKeyControl
          check "missing key uses default" (editor.HotKey = HotKeyPolicy.defaultCode key)
-         if row <= 8 then check "Win modifier is displayed" (editor.Text.Contains("Win"))
+         if HotKeyPolicy.allowsRepeat key then check "Win modifier is displayed" (editor.Text.Contains("Win"))
          check "native and policy Win flags agree" (HotKeyPolicy.HOTKEYF_WIN=HotKeyConstants.HOTKEYF_WIN && HotKeyPolicy.MOD_WIN=HotKeyConstants.MOD_WIN)
-         let assigned = HotKeyPolicy.pack HotKeyPolicy.HOTKEYF_CONTROL (if row=5 then 0x25 else 0x27)
+         let assigned = HotKeyPolicy.pack HotKeyPolicy.HOTKEYF_CONTROL (if key=HotKeyPolicy.stepSnapLeftKey then 0x25 else 0x27)
          editor.HotKey <- assigned
          typeof<Bemo.Win32.HotKeyControl>.GetMethod("OnTextChanged", flags).Invoke(editor, [| box EventArgs.Empty |]) |> ignore
          check "editor writes its own key" (root.getObject("HotKeys").Value.getInt32(key) = Some assigned)
@@ -360,13 +410,10 @@ for managed in [false;true] do
          root <- settings.settingsJson
          view.refresh()
          check "cleared key survives reload" (editor.HotKey = HotKeyPolicy.noKey)
-         check "existing shortcut preserved" (root.getObject("HotKeys").Value.getInt32("nextTab") = Some 3623)
+         if key <> HotKeyPolicy.nextTabKey then check "other shortcut preserved" (root.getObject("HotKeys").Value.getInt32("nextTab") = Some 3623)
+         root.getObject("HotKeys").Value.setInt32("nextTab", 3623)
          check "cursor preference preserved" (TabEdgeSettings.snapButtonMoveCursor root)
      // Every shortcut field has the same reset menu, including unassigned defaults.
-     let numbers = panel.GetControlFromPosition(1,0) :?> TableLayoutPanel
-     let fields =
-         [for n in 1..9 -> HotKeyPolicy.activateTabKey n, numbers.GetControlFromPosition(((n-1)%3)*2+1,(n-1)/3)] @
-         [for row,key in [1,HotKeyPolicy.nextTabKey;2,HotKeyPolicy.prevTabKey;3,HotKeyPolicy.newTabRightKey;4,HotKeyPolicy.closeAllTabsKey;5,HotKeyPolicy.stepSnapLeftKey;6,HotKeyPolicy.stepSnapRightKey;7,HotKeyPolicy.stepSnapUpKey;8,HotKeyPolicy.stepSnapDownKey;9,HotKeyPolicy.snapTopLeftKey;10,HotKeyPolicy.snapTopRightKey;11,HotKeyPolicy.snapBottomLeftKey;12,HotKeyPolicy.snapBottomRightKey] -> key,panel.GetControlFromPosition(1,row)]
      for key,control in fields do
          let editor = control :?> Bemo.Win32.HotKeyControl
          let expected = HotKeyPolicy.defaultCode key
@@ -380,6 +427,27 @@ for managed in [false;true] do
          root <- Newtonsoft.Json.Linq.JObject.Parse(root.ToString())
          view.refresh()
          check "reset value survives reload" (editor.HotKey=expected)
+     if managed && (language = "English" || language = "Japanese") then
+         match Environment.GetEnvironmentVariable("WT_SHORTCUT_LAYOUT_IMAGES") with
+         | null | "" -> ()
+         | outputDirectory ->
+             // Restore defaults after the persistence checks for representative previews.
+             root <- Newtonsoft.Json.Linq.JObject.Parse("{}")
+             view.refresh()
+             use bitmap = new Bitmap(panel.Width, panel.Height)
+             use graphics = Graphics.FromImage bitmap
+             graphics.Clear panel.BackColor
+             let rec draw (parent: Control) (origin: Point) =
+                 for child in parent.Controls |> Seq.cast<Control> do
+                     let at = Point(origin.X + child.Left, origin.Y + child.Top)
+                     if child.Width > 0 && child.Height > 0 then
+                         use tile = new Bitmap(child.Width, child.Height)
+                         child.DrawToBitmap(tile, Rectangle(Point.Empty, tile.Size))
+                         graphics.DrawImageUnscaled(tile, at)
+                         draw child at
+             draw panel Point.Empty
+             Directory.CreateDirectory(outputDirectory) |> ignore
+             bitmap.Save(Path.Combine(outputDirectory, sprintf "v2-shortcut-%s-%d.png" language (int (scale*100.0))), Imaging.ImageFormat.Png)
      check "host never shown" (not form.Visible)
      printfn "PASS: %s %g%% step defaults, explicit None, and all shortcut reset menus" language (scale*100.0)
 
