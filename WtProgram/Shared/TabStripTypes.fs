@@ -31,6 +31,9 @@ and TabDragInfo = {
     sourceGroupHwnd: IntPtr
     selectedHwnds: List<IntPtr>
     transferOrder: Tab list
+    // Source display order within the pivot's pin/alignment/edge band only;
+    // independent of transferOrder's activation policy and carried selection.
+    sourceSelectionOrder: Tab list
     // Snap on drag-detach (Desktop.dragDrop): what the source group knew at
     // drag start. dragExit removes the tabs from the source before the drop,
     // and a source whose tabs all left may already be gone by then.

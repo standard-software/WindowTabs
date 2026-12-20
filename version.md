@@ -4,6 +4,9 @@
 
 ## version ss_2026.12.19_next4
 
+- Fix: multi-selected tabs dropped on another group kept apart (#48)
+  - Now land together in their original order
+
 ## version ss_2026.12.19_next3
 
 - Snaps halve a window that fills over 95% of the area

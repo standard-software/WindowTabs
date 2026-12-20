@@ -5123,12 +5123,16 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 // Several tabs arriving from another group slide along the
                 // strip and land together, at the point they are dropped at,
                 // as a block dragged within its own group does. (The group
-                // the drag started in has its block from dragBegin.) With the
-                // top edge alone, today's drop, which places the dragged tab
-                // only, is left as it is.
+                // the drag started in has its block from dragBegin.)
                 if (!mouseDownTab).IsNone && arriving.Length > 1 then
                     this.ts.prepareEdgeDragBlock(dragInfo.transferOrder |> List.filter (fun t -> List.contains t arriving))
                 this.updateTsPlacement()
+
+            if TabEdges.isTopOnly this.ts.allowedEdges then
+                let moving =
+                    TabOrder.foreignDropBlock (dragInfo.sourceGroupHwnd = this.ts.hwnd)
+                        dragInfo.sourceSelectionOrder (fun t -> List.contains t arriving)
+                if not moving.IsEmpty then this.ts.prepareEdgeDragBlock(moving)
 
             this.updateTsSlide()
             foreignDragFront |> Option.iter (fun (front, _) ->
@@ -5850,6 +5854,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                       sourceGroupHwnd = group.hwnd
                                       selectedHwnds = selectedSnapshot
                                       sourceFrameMargins = frameMargins
+                                      sourceSelectionOrder =
+                                          TabOrder.dragSelectionBandOrder tab (selectedSnapshot |> List.map Tab)
+                                              (fun t -> this.ts.isPinned t, this.ts.getTabAlign t, this.ts.edgeOf t)
+                                              this.ts.visualOrder.list
                                       transferOrder =
                                           if TabEdges.isTopOnly this.ts.allowedEdges then []
                                           else this.ts.visualOrder.list |> List.filter (fun (Tab h) -> h = hwnd || List.contains h selectedSnapshot)
@@ -6005,7 +6013,14 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                         else
                             this.ts.dragGroup <- []
                     | _ ->
-                        if TabEdges.clearBlockOnBegin this.ts.allowedEdges dragInfoCell.value.IsSome then
+                        // A synchronous foreign enter may precede this queued begin.
+                        // Preserve its prepared top-only block as on the other edges.
+                        let hasForeignTopBlock =
+                            TabEdges.isTopOnly this.ts.allowedEdges &&
+                            (dragInfoCell.value |> Option.exists (fun info ->
+                                not (TabOrder.foreignDropBlock (info.sourceGroupHwnd = this.ts.hwnd)
+                                        info.sourceSelectionOrder this.ts.tabs.contains).IsEmpty))
+                        if not hasForeignTopBlock && TabEdges.clearBlockOnBegin this.ts.allowedEdges dragInfoCell.value.IsSome then
                             this.ts.dragGroup <- []
                 TabEdges.endDrag this.ts.allowedEdges beginDrag this.cleanupEdgeDrag
 

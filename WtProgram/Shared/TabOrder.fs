@@ -86,6 +86,25 @@ module TabOrder =
         let before, rest = List.splitAt (max start (min finish index)) tabs
         before @ [tab] @ rest
 
+    // Capture display order, not selection enumeration or pivot-first order.
+    let dragSelectionOrder pivot selected tabs =
+        tabs |> List.filter (fun tab -> tab = pivot || List.contains tab selected)
+             |> List.distinct
+
+    // Freeze the pivot's source band before arrival changes any tab state.
+    // Selected tabs in other bands still travel, but are added normally.
+    let dragSelectionBandOrder pivot selected bandOf tabs =
+        let band = bandOf pivot
+        dragSelectionOrder pivot selected tabs |> List.filter (fun tab -> bandOf tab = band)
+
+    // Only a foreign multi-tab arrival replaces the destination's drag block.
+    // The source keeps its existing contiguous-selection reorder behavior.
+    let foreignDropBlock isSource sourceOrder isMember =
+        if isSource then []
+        else
+            let moving = sourceOrder |> List.filter isMember |> List.distinct
+            if moving.Length > 1 then moving else []
+
     // Drag snapshots can outlive membership. Choose the carried block before
     // filtering so a departed selection cannot fall back to a departed pivot.
     let dropMembers isMember pivot dragGroup =
