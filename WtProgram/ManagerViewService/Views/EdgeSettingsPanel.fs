@@ -788,7 +788,7 @@ type ToolButtonListRow =
     | ToolButtonChoice of AddTabButton.Slot * string * SettingsCheckBox
     | ToolButtonSeparator
 
-/// Five fixed choices, with native list navigation and the settings preview artwork.
+/// Fixed choices, with native list navigation and the settings preview artwork.
 type ToolButtonCheckList(rows: ToolButtonListRow list) as this =
     inherit ListBox()
     let items =
@@ -1027,6 +1027,13 @@ type TabGroupCommonPanel() =
         ToolButtonChoice(AddTabButton.Settings, "ToolButtonsSettings", check "")
         ToolButtonChoice(AddTabButton.SnapLeft, "ToolButtonsSnapLeft", check "")
         ToolButtonChoice(AddTabButton.SnapRight, "ToolButtonsSnapRight", check "")
+        ToolButtonChoice(AddTabButton.SnapUp, "ToolButtonsSnapUp", check "")
+        ToolButtonChoice(AddTabButton.SnapDown, "ToolButtonsSnapDown", check "")
+        ToolButtonChoice(AddTabButton.SnapTopLeft, "ToolButtonsSnapTopLeft", check "")
+        ToolButtonChoice(AddTabButton.SnapTopRight, "ToolButtonsSnapTopRight", check "")
+        ToolButtonChoice(AddTabButton.SnapBottomLeft, "ToolButtonsSnapBottomLeft", check "")
+        ToolButtonChoice(AddTabButton.SnapBottomRight, "ToolButtonsSnapBottomRight", check "")
+        ToolButtonChoice(AddTabButton.SnapMaximize, "ToolButtonsSnapMaximize", check "")
         ToolButtonSeparator
         ToolButtonChoice(AddTabButton.CloseAll false, "ToolButtonsCloseAll", check "") ]
     let choice slot = rows |> List.pick (function ToolButtonChoice(s,_,check) when s = slot -> Some check | _ -> None)
@@ -1034,6 +1041,13 @@ type TabGroupCommonPanel() =
     let settingsButton = choice AddTabButton.Settings
     let snapLeft = choice AddTabButton.SnapLeft
     let snapRight = choice AddTabButton.SnapRight
+    let snapUp = choice AddTabButton.SnapUp
+    let snapDown = choice AddTabButton.SnapDown
+    let snapTopLeft = choice AddTabButton.SnapTopLeft
+    let snapTopRight = choice AddTabButton.SnapTopRight
+    let snapBottomLeft = choice AddTabButton.SnapBottomLeft
+    let snapBottomRight = choice AddTabButton.SnapBottomRight
+    let snapMaximize = choice AddTabButton.SnapMaximize
     let close = choice (AddTabButton.CloseAll false)
     let choices = new ToolButtonCheckList(rows)
     let hide = check ""
@@ -1092,14 +1106,21 @@ type TabGroupCommonPanel() =
             let settings = TabEdgeSettings.toolButtons root
             position.SetAllowedEdges(TabEdgeSettings.allowedOf root)
             position.SelectedIndex <- TabEdgeSettings.toolButtonPositions |> List.findIndex ((=) settings.position)
-            let checks = [menu; settingsButton; snapLeft; snapRight; close]
-            let enabled = TabEdgeSettings.toolButtonChecksEnabled (settings.position <> "none") [settings.groupMenu; settings.settingsButton; settings.snapLeftButton; settings.snapRightButton; settings.closeAll]
+            let checks = [menu; settingsButton; snapLeft; snapRight; snapUp; snapDown; snapTopLeft; snapTopRight; snapBottomLeft; snapBottomRight; snapMaximize; close]
+            let enabled = TabEdgeSettings.toolButtonChecksEnabled (settings.position <> "none") [settings.groupMenu; settings.settingsButton; settings.snapLeftButton; settings.snapRightButton; settings.snapUpButton; settings.snapDownButton; settings.snapTopLeftButton; settings.snapTopRightButton; settings.snapBottomLeftButton; settings.snapBottomRightButton; settings.snapMaximizeButton; settings.closeAll]
             List.iter2 (fun (check: SettingsCheckBox) isEnabled -> check.Enabled <- isEnabled) checks enabled
             choices.Enabled <- settings.position <> "none"
             table.GetControlFromPosition(0, 1).Enabled <- choices.Enabled
             settingsButton.Checked <- settings.settingsButton
             snapLeft.Checked <- settings.snapLeftButton
             snapRight.Checked <- settings.snapRightButton
+            snapUp.Checked <- settings.snapUpButton
+            snapDown.Checked <- settings.snapDownButton
+            snapTopLeft.Checked <- settings.snapTopLeftButton
+            snapTopRight.Checked <- settings.snapTopRightButton
+            snapBottomLeft.Checked <- settings.snapBottomLeftButton
+            snapBottomRight.Checked <- settings.snapBottomRightButton
+            snapMaximize.Checked <- settings.snapMaximizeButton
             menu.Checked <- settings.groupMenu
             close.Checked <- settings.closeAll
             hide.Enabled <- TabEdgeSettings.menuEnabled settings
@@ -1118,7 +1139,7 @@ type TabGroupCommonPanel() =
             let root = Services.settings.root
             let previous = TabEdgeSettings.toolButtons root
             let requested = { previous with position = TabEdgeSettings.toolButtonPositions.[position.SelectedIndex]
-                                            groupMenu = menu.Checked; settingsButton = settingsButton.Checked; snapLeftButton = snapLeft.Checked; snapRightButton = snapRight.Checked; closeAll = close.Checked; hideGroupItems = hide.Checked }
+                                            groupMenu = menu.Checked; settingsButton = settingsButton.Checked; snapLeftButton = snapLeft.Checked; snapRightButton = snapRight.Checked; snapUpButton = snapUp.Checked; snapDownButton = snapDown.Checked; snapTopLeftButton = snapTopLeft.Checked; snapTopRightButton = snapTopRight.Checked; snapBottomLeftButton = snapBottomLeft.Checked; snapBottomRightButton = snapBottomRight.Checked; snapMaximizeButton = snapMaximize.Checked; closeAll = close.Checked; hideGroupItems = hide.Checked }
             let settings, resetConfirmation = TabEdgeSettings.transitionToolButtons previous requested
             refreshing <- true
             try
@@ -1131,7 +1152,7 @@ type TabGroupCommonPanel() =
     do
         refreshControls()
         position.SelectedIndexChanged.Add(fun _ -> save())
-        for check in [menu; settingsButton; snapLeft; snapRight; close; hide] do check.CheckedChanged.Add(fun _ -> save())
+        for check in [menu; settingsButton; snapLeft; snapRight; snapUp; snapDown; snapTopLeft; snapTopRight; snapBottomLeft; snapBottomRight; snapMaximize; close; hide] do check.CheckedChanged.Add(fun _ -> save())
         mode.SelectedIndexChanged.Add(fun _ ->
             if not refreshing && mode.SelectedIndex >= 0 then
                 let root = Services.settings.root

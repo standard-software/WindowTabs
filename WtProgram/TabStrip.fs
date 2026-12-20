@@ -650,7 +650,14 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             [ if settings.groupMenu then yield AddTabButton.GroupMenu
               if settings.settingsButton then yield AddTabButton.Settings
               if settings.snapLeftButton then yield AddTabButton.SnapLeft
-              if settings.snapRightButton then yield AddTabButton.SnapRight ]
+              if settings.snapRightButton then yield AddTabButton.SnapRight
+              if settings.snapUpButton then yield AddTabButton.SnapUp
+              if settings.snapDownButton then yield AddTabButton.SnapDown
+              if settings.snapTopLeftButton then yield AddTabButton.SnapTopLeft
+              if settings.snapTopRightButton then yield AddTabButton.SnapTopRight
+              if settings.snapBottomLeftButton then yield AddTabButton.SnapBottomLeft
+              if settings.snapBottomRightButton then yield AddTabButton.SnapBottomRight
+              if settings.snapMaximizeButton then yield AddTabButton.SnapMaximize ]
 
     member private this.resolvedCloseAll =
         if toolButtonsCell.value.closeAll then
@@ -1652,7 +1659,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member private this.addTabClicked (edge: TabEdges.Edge, slot: AddTabButton.Slot, btn: MouseButton, pt: Pt) =
         monitor.beforeToolButtonClick(slot, btn)
         match slot with
-        | AddTabButton.Settings | AddTabButton.SnapLeft | AddTabButton.SnapRight -> monitor.toolButtonClick(edge, slot, btn, this.screenPointOn(edge, this.logicalPt edge pt))
+        | AddTabButton.Settings | AddTabButton.SnapLeft | AddTabButton.SnapRight | AddTabButton.SnapUp | AddTabButton.SnapDown | AddTabButton.SnapTopLeft | AddTabButton.SnapTopRight | AddTabButton.SnapBottomLeft | AddTabButton.SnapBottomRight | AddTabButton.SnapMaximize -> monitor.toolButtonClick(edge, slot, btn, this.screenPointOn(edge, this.logicalPt edge pt))
         | AddTabButton.GroupMenu -> monitor.groupMenuClick(this.screenPointOn(edge, this.logicalPt edge pt))
         | AddTabButton.CloseAll _ -> monitor.closeAllClick(btn, this.screenPointOn(edge, this.logicalPt edge pt))
         | _ ->

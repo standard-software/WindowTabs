@@ -4,6 +4,11 @@
 
 ## version ss_2026.12.19_next2
 
+- Snap up/down and corner snaps with shortcuts
+  - Up/down step through displays; tool buttons hidden by default
+  - Snap maximize tool button; center snaps halve like the others
+- Move menus: "Center" keeps the size, also to another display
+
 ## version ss_2026.12.19_next1
 
 - Fix: new windows of an app joined its tabs one place too far

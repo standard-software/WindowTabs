@@ -44,6 +44,11 @@ module SnapGeometry =
     [<Literal>]
     let snapBottom = "snapbottom"
 
+    let isCorner direction =
+        match direction with
+        | "snaptopleft" | "snaptopright" | "snapbottomleft" | "snapbottomright" -> true
+        | _ -> false
+
     // Which of the four triangles cut by the work area's two diagonals contains
     // the point: the right triangle snaps right, the left one left, the top one
     // top and the bottom one bottom.
@@ -110,9 +115,18 @@ module SnapGeometry =
         | "snapleft" -> (areaX, areaY, clampedWidth, areaHeight)
         | "snaptop" -> (areaX, areaY, areaWidth, clampedHeight)
         | "snapbottom" -> (areaX, areaBottom - clampedHeight, areaWidth, clampedHeight)
+        | "snaptopleft" -> (areaX, areaY, clampedWidth, clampedHeight)
+        | "snaptopright" -> (areaRight - clampedWidth, areaY, clampedWidth, clampedHeight)
+        | "snapbottomleft" -> (areaX, areaBottom - clampedHeight, clampedWidth, clampedHeight)
+        | "snapbottomright" -> (areaRight - clampedWidth, areaBottom - clampedHeight, clampedWidth, clampedHeight)
         | _ -> (areaX, areaY, min currentWidth areaWidth, min currentHeight areaHeight)
 
     // Position-only staging keeps the original size, so do not halve its extent.
+    // Pure center move: retain both dimensions, including full and oversized extents.
+    // The caller supplies the work area after reserving tab margins.
+    let moveCenterPosition (x, y, width, height) (windowWidth, windowHeight) =
+        x + max 0 ((width - windowWidth) / 2), y + max 0 ((height - windowHeight) / 2)
+
     let snapStagingPosition direction (x, y, width, height) currentWidth currentHeight =
         match direction with
         | "snapright" -> x + width - min currentWidth width, y
@@ -344,3 +358,51 @@ module SnapGeometry =
                 |> List.minBy (fun (index, order) -> order, (if index = currentIndex then 0 else 1), index)
                 |> fst)
             |> fun index -> Some(index, if direction = snapLeft then snapRight else snapLeft)
+
+    // Order display bounds independently of taskbars and reserved tab margins.
+    let orderedNeighbor vertical forward currentIndex areas =
+        let indices =
+            areas |> List.mapi (fun index ((x, y, _, _), _) ->
+                index, (if vertical then (y, x) else (x, y)))
+            |> List.sortBy (fun (index, position) -> position, index)
+            |> List.map fst
+        let position = indices |> List.findIndex ((=) currentIndex)
+        indices.[(position + (if forward then 1 else indices.Length - 1)) % indices.Length]
+
+    let verticalStep scale tolerance currentIndex (x, y, width, height) areas direction =
+        let near a b = abs (int64 a - int64 b) <= int64 tolerance
+        let _, (ax, ay, aw, ah) = List.item currentIndex areas
+        let aligned =
+            near x ax && near (x + width) (ax + aw) &&
+            (if direction = snapTop then near y ay else near (y + height) (ay + ah)) &&
+            not (fillsSnapLength scale ah height)
+        if not aligned then Some(currentIndex, direction)
+        else
+            let index = orderedNeighbor true (direction = snapBottom) currentIndex areas
+            Some(index, if direction = snapTop then snapBottom else snapTop)
+
+    let cornerStep scale tolerance currentIndex (x, y, width, height) areas direction =
+        let near a b = abs (int64 a - int64 b) <= int64 tolerance
+        let _, (ax, ay, aw, ah) = List.item currentIndex areas
+        let right = direction = "snaptopright" || direction = "snapbottomright"
+        let bottom = direction = "snapbottomleft" || direction = "snapbottomright"
+        let aligned =
+            (if right then near (x + width) (ax + aw) else near x ax) &&
+            (if bottom then near (y + height) (ay + ah) else near y ay) &&
+            not (fillsSnapLength scale aw width) && not (fillsSnapLength scale ah height)
+        if not aligned then Some(currentIndex, direction)
+        else
+            let opposite =
+                match direction with
+                | "snaptopleft" -> "snapbottomright"
+                | "snaptopright" -> "snapbottomleft"
+                | "snapbottomleft" -> "snaptopright"
+                | _ -> "snaptopleft"
+            Some(orderedNeighbor false right currentIndex areas, opposite)
+
+    let step scale tolerance currentIndex bounds areas direction =
+        if direction = snapTop || direction = snapBottom then
+            verticalStep scale tolerance currentIndex bounds areas direction
+        elif isCorner direction then
+            cornerStep scale tolerance currentIndex bounds areas direction
+        else horizontalStep scale tolerance currentIndex bounds areas direction

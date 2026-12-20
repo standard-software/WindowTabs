@@ -13,6 +13,13 @@ let defaults = TabEdgeSettings.toolButtons (JObject())
 check "settings defaults on" true defaults.settingsButton
 check "left defaults on" true defaults.snapLeftButton
 check "right defaults on" true defaults.snapRightButton
+check "up defaults off" false defaults.snapUpButton
+check "down defaults off" false defaults.snapDownButton
+check "TopLeft defaults off" false defaults.snapTopLeftButton
+check "TopRight defaults off" false defaults.snapTopRightButton
+check "BottomLeft defaults off" false defaults.snapBottomLeftButton
+check "BottomRight defaults off" false defaults.snapBottomRightButton
+check "maximize defaults off" false defaults.snapMaximizeButton
 for settingsButton in [false;true] do
  for left in [false;true] do
   for right in [false;true] do
@@ -55,17 +62,17 @@ for enabled in [false;true] do
 check "cursor key is case insensitive" false (TabEdgeSettings.snapButtonMoveCursor (JObject.Parse("{\"snapbuttonmovecursor\":false}")))
 printfn "PASS: cursor preference defaults, validation and persistence"
 
-// The checklist keeps five boolean items in one object, including when hidden.
-for keep in 0..4 do
- let checks = [0..4] |> List.map ((=) keep)
+// The checklist keeps twelve boolean items in one object, including when hidden.
+for keep in 0..11 do
+ let checks = [0..11] |> List.map ((=) keep)
  check "only checked item is protected" (checks |> List.map not) (TabEdgeSettings.toolButtonChecksEnabled true checks)
- let requested = {defaults with position="none"; hideGroupItems=false; groupMenu=checks.[0]; settingsButton=checks.[1]; snapLeftButton=checks.[2]; snapRightButton=checks.[3]; closeAll=checks.[4]}
+ let requested = {defaults with position="none"; hideGroupItems=false; groupMenu=checks.[0]; settingsButton=checks.[1]; snapLeftButton=checks.[2]; snapRightButton=checks.[3]; snapUpButton=checks.[4]; snapDownButton=checks.[5]; snapTopLeftButton=checks.[6]; snapTopRightButton=checks.[7]; snapBottomLeftButton=checks.[8]; snapBottomRightButton=checks.[9]; snapMaximizeButton=checks.[10]; closeAll=checks.[11]}
  let root = JObject()
  TabEdgeSettings.writeToolButtons root requested
  let loaded = TabEdgeSettings.toolButtons (JObject.Parse(root.ToString()))
  check "hidden checklist preserves each selected slot" requested loaded
- check "hidden checklist disables every slot" [false;false;false;false;false] (TabEdgeSettings.toolButtonChecksEnabled false checks)
-printfn "PASS: five checklist slots preserve the minimum-one rule and hidden-state persistence"
+ check "hidden checklist disables every slot" (List.replicate 12 false) (TabEdgeSettings.toolButtonChecksEnabled false checks)
+printfn "PASS: twelve checklist slots preserve the minimum-one rule and hidden-state persistence"
 
 for shown in [false;true] do
  for left in [false;true] do
@@ -85,6 +92,7 @@ let assertNoOldKeys (root: JObject) =
 for close in [false;true] do
  for position in ["none";"Right"] do
   let root = JObject()
+  TabEdgeSettings.writeListed root TabEdges.priority
   for key in oldKeys do root.[key] <- JValue(false)
   root.["ToolButtonsCloseAll"] <- JValue(close)
   root.["ToolButtonsPosition"] <- JValue(position)
@@ -118,3 +126,40 @@ let hidden = TabEdgeSettings.toolButtons legacyHidden
 check "legacy hidden position retained" "none" hidden.position
 check "legacy close default retained" false hidden.closeAll
 printfn "PASS: object migration, legacy close, missing items, cleanup and one-time defaults"
+
+for shown in [false;true] do
+ for up in [false;true] do
+  for down in [false;true] do
+   let requested = {defaults with position=(if shown then "first" else "none"); groupMenu=false; settingsButton=false; snapLeftButton=false; snapRightButton=false; snapUpButton=up; snapDownButton=down; closeAll=false}
+   let root = JObject()
+   TabEdgeSettings.writeToolButtons root requested
+   let actual = TabEdgeSettings.toolButtons (JObject.Parse(root.ToString()))
+   check "up persists independently" up actual.snapUpButton
+   check "down persists independently" down actual.snapDownButton
+   check "vertical buttons satisfy minimum one" (not (up || down)) actual.closeAll
+   check "vertical cursor option enablement" (shown && (up || down)) (TabEdgeSettings.snapCursorEnabled actual)
+printfn "PASS: vertical button persistence, minimum one and cursor setting"
+
+for shown in [false;true] do
+ for mask in 0..15 do
+  let flags = [0..3] |> List.map (fun bit -> mask &&& (1 <<< bit) <> 0)
+  let requested = {defaults with position=(if shown then "first" else "none"); groupMenu=false; settingsButton=false; closeAll=false; snapLeftButton=false; snapRightButton=false; snapUpButton=false; snapDownButton=false;
+                                snapTopLeftButton=flags.[0]; snapTopRightButton=flags.[1]; snapBottomLeftButton=flags.[2]; snapBottomRightButton=flags.[3]}
+  let root = JObject()
+  TabEdgeSettings.writeToolButtons root requested
+  let actual = TabEdgeSettings.toolButtons (JObject.Parse(root.ToString()))
+  check "corner choices persist independently" flags [actual.snapTopLeftButton;actual.snapTopRightButton;actual.snapBottomLeftButton;actual.snapBottomRightButton]
+  check "corners satisfy minimum one" (mask=0) actual.closeAll
+  check "corner cursor option enablement" (shown && mask<>0) (TabEdgeSettings.snapCursorEnabled actual)
+printfn "PASS: corner button persistence, defaults, minimum one and cursor setting"
+
+for shown in [false;true] do
+ for enabled in [false;true] do
+  let requested = {defaults with position=(if shown then "first" else "none"); groupMenu=false; settingsButton=false; closeAll=false; snapLeftButton=false; snapRightButton=false; snapUpButton=false; snapDownButton=false; snapMaximizeButton=enabled}
+  let root = JObject()
+  TabEdgeSettings.writeToolButtons root requested
+  let actual = TabEdgeSettings.toolButtons (JObject.Parse(root.ToString()))
+  check "maximize visibility persists" enabled actual.snapMaximizeButton
+  check "maximize satisfies minimum one" (not enabled) actual.closeAll
+  check "maximize enables cursor setting when shown" (shown && enabled) (TabEdgeSettings.snapCursorEnabled actual)
+printfn "PASS: maximize visibility, minimum one and cursor setting"

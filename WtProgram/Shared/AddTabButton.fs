@@ -65,6 +65,13 @@ module AddTabButton =
         | Settings
         | SnapLeft
         | SnapRight
+        | SnapUp
+        | SnapDown
+        | SnapTopLeft
+        | SnapTopRight
+        | SnapBottomLeft
+        | SnapBottomRight
+        | SnapMaximize
         | CloseAll of atStart: bool
 
     // Tool buttons suppress both visible and pending tooltips.
@@ -130,6 +137,30 @@ module AddTabButton =
                 g.DrawLine(plus, x -1.0f, cy, x 0.25f, cy)
                 g.DrawLine(plus, x -0.35f, cy - half * 0.6f, x 0.25f, cy)
                 g.DrawLine(plus, x -0.35f, cy + half * 0.6f, x 0.25f, cy)
+            elif slot = SnapUp || slot = SnapDown then
+                let direction = if slot = SnapUp then -1.0f else 1.0f
+                let y offset = cy + direction * half * offset
+                g.DrawLine(plus, cx - half, y 1.0f, cx + half, y 1.0f)
+                g.DrawLine(plus, cx - half, y 1.0f, cx - half, y 0.55f)
+                g.DrawLine(plus, cx + half, y 1.0f, cx + half, y 0.55f)
+                g.DrawLine(plus, cx, y -1.0f, cx, y 0.25f)
+                g.DrawLine(plus, cx - half * 0.6f, y -0.35f, cx, y 0.25f)
+                g.DrawLine(plus, cx + half * 0.6f, y -0.35f, cx, y 0.25f)
+            elif slot = SnapTopLeft || slot = SnapTopRight || slot = SnapBottomLeft || slot = SnapBottomRight then
+                // A corner bracket and diagonal arrow share the cardinal glyph proportions.
+                let dx = if slot = SnapTopLeft || slot = SnapBottomLeft then -1.0f else 1.0f
+                let dy = if slot = SnapTopLeft || slot = SnapTopRight then -1.0f else 1.0f
+                let x offset = cx + dx * half * offset
+                let y offset = cy + dy * half * offset
+                g.DrawLine(plus, x -0.3f, y 1.0f, x 1.0f, y 1.0f)
+                g.DrawLine(plus, x 1.0f, y -0.3f, x 1.0f, y 1.0f)
+                g.DrawLine(plus, x -1.0f, y -1.0f, x 0.3f, y 0.3f)
+                g.DrawLine(plus, x -0.4f, y 0.3f, x 0.3f, y 0.3f)
+                g.DrawLine(plus, x 0.3f, y -0.4f, x 0.3f, y 0.3f)
+            elif slot = SnapMaximize then
+                // The full work-area frame distinguishes maximize from corner arrows.
+                g.DrawRectangle(plus, cx - half, cy - half, half * 2.0f, half * 2.0f)
+                g.DrawLine(plus, cx - half, cy - half * 0.55f, cx + half, cy - half * 0.55f)
             elif (match slot with CloseAll _ -> true | _ -> false) then
                 // 10 px across on a 24 px button, with a slightly heavier stroke.
                 let arm = thickness * (5.0f / 24.0f)
@@ -247,7 +278,7 @@ module AddTabButton =
             let area = max 0 area
             slots hasStart hasEnd |> List.choose (fun slot ->
                 match slot with
-                | CloseAll _ | GroupMenu | Settings | SnapLeft | SnapRight -> None
+                | CloseAll _ | GroupMenu | Settings | SnapLeft | SnapRight | SnapUp | SnapDown | SnapTopLeft | SnapTopRight | SnapBottomLeft | SnapBottomRight | SnapMaximize -> None
                 | AtEnd -> Some(AtEnd, area)
                 | AtStart ->
                     let at = max 0 (int (ceil startEnd))

@@ -87,13 +87,22 @@ module HotKeyPolicy =
     let stepSnapLeftKey = "stepSnapLeft"
     let stepSnapRightKey = "stepSnapRight"
 
-    let allowsRepeat name = name = stepSnapLeftKey || name = stepSnapRightKey
+    let stepSnapUpKey = "stepSnapUp"
+    let stepSnapDownKey = "stepSnapDown"
+    let snapTopLeftKey = "snapTopLeft"
+    let snapTopRightKey = "snapTopRight"
+    let snapBottomLeftKey = "snapBottomLeft"
+    let snapBottomRightKey = "snapBottomRight"
+
+    let allowsRepeat name = name = stepSnapLeftKey || name = stepSnapRightKey || name = stepSnapUpKey || name = stepSnapDownKey
 
     let defaultCode key =
         if key = prevTabKey then 3621
         elif key = nextTabKey then 3623
         elif key = stepSnapLeftKey then pack (HOTKEYF_CONTROL ||| HOTKEYF_SHIFT ||| HOTKEYF_WIN ||| HOTKEYF_EXT) 0x25
         elif key = stepSnapRightKey then pack (HOTKEYF_CONTROL ||| HOTKEYF_SHIFT ||| HOTKEYF_WIN ||| HOTKEYF_EXT) 0x27
+        elif key = stepSnapUpKey then pack (HOTKEYF_CONTROL ||| HOTKEYF_SHIFT ||| HOTKEYF_WIN ||| HOTKEYF_EXT) 0x26
+        elif key = stepSnapDownKey then pack (HOTKEYF_CONTROL ||| HOTKEYF_SHIFT ||| HOTKEYF_WIN ||| HOTKEYF_EXT) 0x28
         else noKey
     let activateTabKey (n: int) = sprintf "activateTab%d" n
 
@@ -154,6 +163,12 @@ module HotKeyPolicy =
         | CloseAllTabs
         | StepSnapLeft
         | StepSnapRight
+        | StepSnapUp
+        | StepSnapDown
+        | SnapTopLeft
+        | SnapTopRight
+        | SnapBottomLeft
+        | SnapBottomRight
 
     /// One key to hold: its settings name, its packed code, its action.
     type Binding = {
@@ -183,7 +198,14 @@ module HotKeyPolicy =
               { name = newTabRightKey; code = stored newTabRightKey; action = NewTabRight }
               { name = closeAllTabsKey; code = stored closeAllTabsKey; action = CloseAllTabs }
               { name = stepSnapLeftKey; code = stored stepSnapLeftKey; action = StepSnapLeft }
-              { name = stepSnapRightKey; code = stored stepSnapRightKey; action = StepSnapRight } ]
+              { name = stepSnapRightKey; code = stored stepSnapRightKey; action = StepSnapRight }
+              { name = stepSnapUpKey; code = stored stepSnapUpKey; action = StepSnapUp }
+              { name = stepSnapDownKey; code = stored stepSnapDownKey; action = StepSnapDown }
+              { name = snapTopLeftKey; code = stored snapTopLeftKey; action = SnapTopLeft }
+              { name = snapTopRightKey; code = stored snapTopRightKey; action = SnapTopRight }
+              { name = snapBottomLeftKey; code = stored snapBottomLeftKey; action = SnapBottomLeft }
+              { name = snapBottomRightKey; code = stored snapBottomRightKey; action = SnapBottomRight }
+            ]
         numberBindings @ others |> List.filter (fun b -> isSet b.code)
 
     /// Two fields holding one key. RegisterHotKey would refuse the second

@@ -196,6 +196,12 @@ type ShortcutKeysView() =
     let closeAllTabsEditor = boundEditor HotKeyPolicy.closeAllTabsKey
     let stepSnapLeftEditor = boundEditor HotKeyPolicy.stepSnapLeftKey
     let stepSnapRightEditor = boundEditor HotKeyPolicy.stepSnapRightKey
+    let stepSnapUpEditor = boundEditor HotKeyPolicy.stepSnapUpKey
+    let stepSnapDownEditor = boundEditor HotKeyPolicy.stepSnapDownKey
+    let snapTopLeftEditor = boundEditor HotKeyPolicy.snapTopLeftKey
+    let snapTopRightEditor = boundEditor HotKeyPolicy.snapTopRightKey
+    let snapBottomLeftEditor = boundEditor HotKeyPolicy.snapBottomLeftKey
+    let snapBottomRightEditor = boundEditor HotKeyPolicy.snapBottomRightKey
 
     let panel =
         let form = UIHelper.form (List2([
@@ -206,15 +212,25 @@ type ShortcutKeysView() =
             ("CloseAllTabsOfGroup", closeAllTabsEditor.control)
             ("StepSnapLeft", stepSnapLeftEditor.control)
             ("StepSnapRight", stepSnapRightEditor.control)
+            ("StepSnapUp", stepSnapUpEditor.control)
+            ("StepSnapDown", stepSnapDownEditor.control)
+            ("SnapTopLeft", snapTopLeftEditor.control)
+            ("SnapTopRight", snapTopRightEditor.control)
+            ("SnapBottomLeft", snapBottomLeftEditor.control)
+            ("SnapBottomRight", snapBottomRightEditor.control)
             ]))
         // The nested table itself owns five complete 35-px rows. An additional
         // outer margin would make the following shortcut start off-grid.
         // Half a settings row of space before Next Tab.
         activateTabPanel.Margin <- Padding(0, 0, 0, UIHelper.settingsRowHeightPx / 2)
-        form.Dock <- DockStyle.Fill
+        form.Dock <- DockStyle.Top
+        form.AutoScroll <- false
         // Same padding as the Appearance and Interaction pages.
         form.Padding <- UIHelper.settingsPagePadding
-        form
+        // Let the complete table determine the scroll extent, including its last row.
+        let scroll = new Panel(Dock = DockStyle.Fill, AutoScroll = true)
+        scroll.Controls.Add(form)
+        scroll
 
     member this.refresh() =
         let previous = suppress
@@ -229,7 +245,13 @@ type ShortcutKeysView() =
                                 HotKeyPolicy.newTabRightKey, newTabRightEditor;
                                 HotKeyPolicy.closeAllTabsKey, closeAllTabsEditor;
                                 HotKeyPolicy.stepSnapLeftKey, stepSnapLeftEditor;
-                                HotKeyPolicy.stepSnapRightKey, stepSnapRightEditor] do
+                                HotKeyPolicy.stepSnapRightKey, stepSnapRightEditor;
+                                HotKeyPolicy.stepSnapUpKey, stepSnapUpEditor;
+                                HotKeyPolicy.stepSnapDownKey, stepSnapDownEditor;
+                                HotKeyPolicy.snapTopLeftKey, snapTopLeftEditor;
+                                HotKeyPolicy.snapTopRightKey, snapTopRightEditor;
+                                HotKeyPolicy.snapBottomLeftKey, snapBottomLeftEditor;
+                                HotKeyPolicy.snapBottomRightKey, snapBottomRightEditor] do
                 editor.value <- box(Services.program.getHotKey(key))
             applyMode()
         finally

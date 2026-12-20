@@ -257,6 +257,13 @@ module TabEdgeSettings =
         settingsButton: bool
         snapLeftButton: bool
         snapRightButton: bool
+        snapUpButton: bool
+        snapDownButton: bool
+        snapTopLeftButton: bool
+        snapTopRightButton: bool
+        snapBottomLeftButton: bool
+        snapBottomRightButton: bool
+        snapMaximizeButton: bool
         closeAll: bool
         hideGroupItems: bool
     }
@@ -288,11 +295,11 @@ module TabEdgeSettings =
 
     /// Repair empty content on read without changing position or writing settings.
     let restoreDefaultToolButton settings =
-        if settings.groupMenu || settings.settingsButton || settings.snapLeftButton || settings.snapRightButton || settings.closeAll then settings else { settings with closeAll = true }
+        if settings.groupMenu || settings.settingsButton || settings.snapLeftButton || settings.snapRightButton || settings.snapUpButton || settings.snapDownButton || settings.snapTopLeftButton || settings.snapTopRightButton || settings.snapBottomLeftButton || settings.snapBottomRightButton || settings.snapMaximizeButton || settings.closeAll then settings else { settings with closeAll = true }
     let inheritToolButtonOverride position =
         position |> Option.filter (fun value -> List.contains value toolButtonPositions)
     let snapCursorEnabled settings =
-        settings.position <> "none" && (settings.snapLeftButton || settings.snapRightButton)
+        settings.position <> "none" && (settings.snapLeftButton || settings.snapRightButton || settings.snapUpButton || settings.snapDownButton || settings.snapTopLeftButton || settings.snapTopRightButton || settings.snapBottomLeftButton || settings.snapBottomRightButton || settings.snapMaximizeButton)
 
     let menuEnabled settings = settings.position <> "none" && settings.groupMenu
     let closeEnabled settings = settings.position <> "none" && settings.closeAll
@@ -323,6 +330,13 @@ module TabEdgeSettings =
           settingsButton = item "Settings" true
           snapLeftButton = item "SnapLeft" true
           snapRightButton = item "SnapRight" true
+          snapUpButton = item "SnapUp" false
+          snapDownButton = item "SnapDown" false
+          snapTopLeftButton = item "SnapTopLeft" false
+          snapTopRightButton = item "SnapTopRight" false
+          snapBottomLeftButton = item "SnapBottomLeft" false
+          snapBottomRightButton = item "SnapBottomRight" false
+          snapMaximizeButton = item "SnapMaximize" false
           closeAll = item "CloseAll" closeDefault
           hideGroupItems = position <> "none" && menu && defaultArg (boolIn root "HideGroupItemsInTabMenu") true }
         |> restoreDefaultToolButton
@@ -449,6 +463,13 @@ module TabEdgeSettings =
         put items "Settings" (JValue(settings.settingsButton))
         put items "SnapLeft" (JValue(settings.snapLeftButton))
         put items "SnapRight" (JValue(settings.snapRightButton))
+        put items "SnapUp" (JValue(settings.snapUpButton))
+        put items "SnapDown" (JValue(settings.snapDownButton))
+        put items "SnapTopLeft" (JValue(settings.snapTopLeftButton))
+        put items "SnapTopRight" (JValue(settings.snapTopRightButton))
+        put items "SnapBottomLeft" (JValue(settings.snapBottomLeftButton))
+        put items "SnapBottomRight" (JValue(settings.snapBottomRightButton))
+        put items "SnapMaximize" (JValue(settings.snapMaximizeButton))
         put items "CloseAll" (JValue(settings.closeAll))
         put root toolButtonItemsKey items
         removeOldToolButtonItems root

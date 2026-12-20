@@ -91,7 +91,7 @@ let setLanguage name =
     for p in json.Properties() do dict.[p.Name]<-p.Value.ToString()
     let prop=typeof<AppearanceView>.Assembly.GetType("Bemo.Localization").GetProperty("loadedStrings",BindingFlags.Static ||| BindingFlags.NonPublic ||| BindingFlags.Public)
     prop.SetValue(null,Some(dict :> Collections.Generic.IDictionary<string,string>),null)
-let keys = ["ToolButtonsGroupMenu";"ToolButtonsSettings";"ToolButtonsSnapLeft";"ToolButtonsSnapRight";"ToolButtonsCloseAll"]
+let keys = ["ToolButtonsGroupMenu";"ToolButtonsSettings";"ToolButtonsSnapLeft";"ToolButtonsSnapRight";"ToolButtonsSnapUp";"ToolButtonsSnapDown";"ToolButtonsSnapTopLeft";"ToolButtonsSnapTopRight";"ToolButtonsSnapBottomLeft";"ToolButtonsSnapBottomRight";"ToolButtonsSnapMaximize";"ToolButtonsCloseAll"]
 // Original wording takes precedence over width; only these captions may wrap.
 let wrappingCaptions =
     [ "Bulgarian", ["ToolButtonsDisplay",2; "HideGroupItemsInTabMenu",3; "CloseAllTabsButtonBehavior",3; "SnapButtonMoveCursor",3; "TabCloseButton",2; "TabPinButton",2]
@@ -106,6 +106,7 @@ let pictures = ResizeArray<string * Bitmap>()
 let mouseDown (list: ToolButtonCheckList) (point: Point) =
     typeof<ToolButtonCheckList>.GetMethod("OnMouseDown", flags ||| BindingFlags.Public).Invoke(list, [|box (MouseEventArgs(MouseButtons.Left,1,point.X,point.Y,0))|]) |> ignore
 let clickRow (list: ToolButtonCheckList) index =
+    list.TopIndex <- index
     let r = list.choiceBounds index
     mouseDown list (Point(r.Right-8,r.Top+r.Height/2))
 let space (list: ToolButtonCheckList) =
@@ -178,16 +179,18 @@ for dark in [false; true] do
         content.PerformLayout()
         printfn "PASS: 35 languages, explicit wrapping exceptions and unclipped rows at %g%%" (scale*100.0)
     let list = content.GetControlFromPosition(1,1) :?> ToolButtonCheckList
-    check "one five-choice list in the control column" (list.Items.Count=5 && content.GetColumnSpan(list)=1 && list.Left >= content.GetColumnWidths().[0])
+    check "one twelve-choice list in the control column" (list.Items.Count=12 && content.GetColumnSpan(list)=1 && list.Left >= content.GetColumnWidths().[0])
     check "content fits page" (content.Right <= tabs.SelectedTab.ClientSize.Width && content.Bottom <= tabs.SelectedTab.ClientSize.Height)
-    for index in 0..4 do
+    for index in 0..11 do
+        list.TopIndex <- index
         let r = list.choiceBounds index
-        check "all five choices visible" (r.Top>=0 && r.Bottom<=list.ClientSize.Height)
+        check "each choice is reachable by scrolling" (r.Top>=0 && r.Bottom<=list.ClientSize.Height)
         check "localized item name" (string list.Items.[index]=Localization.getString keys.[index])
         let size = TextRenderer.MeasureText(string list.Items.[index],list.Font)
         check "item text fits without clipping" (size.Width + SettingsDpi.px 64 <= r.Width && size.Height <= r.Height)
-    let last = list.choiceBounds 4
-    let previous = list.choiceBounds 3
+    list.TopIndex <- 9
+    let last = list.choiceBounds 11
+    let previous = list.choiceBounds 10
     check "separator has its own space" (last.Top-previous.Bottom=SettingsDpi.px 8)
     let beforeSeparator = root.ToString()
     let selected = list.SelectedIndex
@@ -197,7 +200,7 @@ for dark in [false; true] do
     // Tab-style entry selects the first enabled row; Space acts immediately.
     list.SelectedIndex <- -1
     typeof<ToolButtonCheckList>.GetMethod("OnEnter", flags ||| BindingFlags.Public).Invoke(list,[|box EventArgs.Empty|]) |> ignore
-    let first = [0..4] |> List.find (fun i -> list.choiceEnabled i)
+    let first = [0..11] |> List.find (fun i -> list.choiceEnabled i)
     check "keyboard entry selects first enabled item" (list.SelectedIndex=first)
     let checkedBefore = list.choiceChecked first
     space list
@@ -212,16 +215,17 @@ for dark in [false; true] do
     list.SelectedIndex <- 3
     space list
     check "space toggles right snap" (TabEdgeSettings.toolButtons root).snapRightButton
+    list.SelectedIndex <- 10
     Bemo.WinUserApi.SendMessage(list.Handle,0x100,IntPtr(int Keys.Down),IntPtr.Zero) |> ignore
-    check "down crosses separator to close item" (list.SelectedIndex=4)
+    check "down crosses separator to close item" (list.SelectedIndex=11)
     Bemo.WinUserApi.SendMessage(list.Handle,0x100,IntPtr(int Keys.Up),IntPtr.Zero) |> ignore
-    check "up crosses separator to right item" (list.SelectedIndex=3)
-    // All five options obey the same minimum-one rule and persist independently.
-    for keep in 0..4 do
+    check "up crosses separator to maximize snap item" (list.SelectedIndex=10)
+    // All twelve options obey the same minimum-one rule and persist independently.
+    for keep in 0..11 do
         if not (list.choiceChecked keep) then clickRow list keep
-        for index in 0..4 do
+        for index in 0..11 do
             if index<>keep && list.choiceChecked index then clickRow list index
-        check "only the last checked option is locked" ([0..4] |> List.forall (fun i -> list.choiceEnabled i = (i<>keep)))
+        check "only the last checked option is locked" ([0..11] |> List.forall (fun i -> list.choiceEnabled i = (i<>keep)))
         let before = root.ToString()
         clickRow list keep
         list.SelectedIndex <- keep
@@ -229,7 +233,7 @@ for dark in [false; true] do
         check "last checked option cannot be cleared" (root.ToString()=before && list.choiceChecked keep)
         root <- Newtonsoft.Json.Linq.JObject.Parse(root.ToString())
         view.refresh()
-        check "five choices reload independently" ([0..4] |> List.forall (fun i -> list.choiceChecked i = (i=keep)))
+        check "twelve choices reload independently" ([0..11] |> List.forall (fun i -> list.choiceChecked i = (i=keep)))
     let position = content.GetControlFromPosition(1,0) :?> ComboBox
     position.SelectedIndex <- 0
     let hidden = root.ToString()
@@ -237,7 +241,7 @@ for dark in [false; true] do
     space list
     check "hidden choices cannot change" (not list.Enabled && root.ToString()=hidden)
     position.SelectedIndex <- 1
-    check "show restores saved selection" (list.choiceChecked 4 && not (list.choiceEnabled 4))
+    check "show restores saved selection" (list.choiceChecked 11 && not (list.choiceEnabled 11))
     let cursor = content.GetControlFromPosition(1,4) :?> CheckBox
     let caption = content.GetControlFromPosition(0,4)
     check "cursor uses normal label and input columns" (cursor.Text="" && caption.Text=Localization.getString "SnapButtonMoveCursor" && content.GetColumnSpan(cursor)=1)
@@ -317,8 +321,9 @@ for managed in [false;true] do
      use page = new TabPage()
      form.Controls.Add tabs
      tabs.TabPages.Add page
-     let panel = (view :> ISettingsView).control :?> TableLayoutPanel
-     page.Controls.Add panel
+     let scroll = (view :> ISettingsView).control :?> Panel
+     let panel = scroll.Controls.[0] :?> TableLayoutPanel
+     page.Controls.Add scroll
      SettingsDpi.captureLayoutDesigns form
      SettingsDpi.applyScale form 1.0 scale
      form.Handle |> ignore
@@ -328,14 +333,16 @@ for managed in [false;true] do
      SettingsField.reassert form
      form.PerformLayout()
      check "opening the page preserves old settings" (root.ToString() = original)
-     for row, key, caption in [5, HotKeyPolicy.stepSnapLeftKey, "StepSnapLeft"; 6, HotKeyPolicy.stepSnapRightKey, "StepSnapRight"] do
+     for row, key, caption in [5, HotKeyPolicy.stepSnapLeftKey, "StepSnapLeft"; 6, HotKeyPolicy.stepSnapRightKey, "StepSnapRight"; 7, HotKeyPolicy.stepSnapUpKey, "StepSnapUp"; 8, HotKeyPolicy.stepSnapDownKey, "StepSnapDown"; 9, HotKeyPolicy.snapTopLeftKey, "SnapTopLeft"; 10, HotKeyPolicy.snapTopRightKey, "SnapTopRight"; 11, HotKeyPolicy.snapBottomLeftKey, "SnapBottomLeft"; 12, HotKeyPolicy.snapBottomRightKey, "SnapBottomRight"] do
          let label = panel.GetControlFromPosition(0,row)
          let editor = panel.GetControlFromPosition(1,row) :?> Bemo.Win32.HotKeyControl
          check "localized step snap caption" (label.Text = Localization.getString caption)
          check "caption fits" (label.Width >= label.GetPreferredSize(Size.Empty).Width && label.Height >= label.GetPreferredSize(Size.Empty).Height)
-         check "new row fits page" (label.Bottom <= panel.ClientSize.Height && editor.Bottom <= panel.ClientSize.Height && editor.Right <= panel.ClientSize.Width)
+         check "scroll extent includes every complete row"
+             (scroll.AutoScroll && panel.Height <= scroll.DisplayRectangle.Height &&
+              label.Bottom <= panel.ClientSize.Height && editor.Bottom <= panel.ClientSize.Height && editor.Right <= panel.ClientSize.Width)
          check "missing key uses default" (editor.HotKey = HotKeyPolicy.defaultCode key)
-         check "Win modifier is displayed" (editor.Text.Contains("Win"))
+         if row <= 8 then check "Win modifier is displayed" (editor.Text.Contains("Win"))
          check "native and policy Win flags agree" (HotKeyPolicy.HOTKEYF_WIN=HotKeyConstants.HOTKEYF_WIN && HotKeyPolicy.MOD_WIN=HotKeyConstants.MOD_WIN)
          let assigned = HotKeyPolicy.pack HotKeyPolicy.HOTKEYF_CONTROL (if row=5 then 0x25 else 0x27)
          editor.HotKey <- assigned
@@ -359,7 +366,7 @@ for managed in [false;true] do
      let numbers = panel.GetControlFromPosition(1,0) :?> TableLayoutPanel
      let fields =
          [for n in 1..9 -> HotKeyPolicy.activateTabKey n, numbers.GetControlFromPosition(((n-1)%3)*2+1,(n-1)/3)] @
-         [for row,key in [1,HotKeyPolicy.nextTabKey;2,HotKeyPolicy.prevTabKey;3,HotKeyPolicy.newTabRightKey;4,HotKeyPolicy.closeAllTabsKey;5,HotKeyPolicy.stepSnapLeftKey;6,HotKeyPolicy.stepSnapRightKey] -> key,panel.GetControlFromPosition(1,row)]
+         [for row,key in [1,HotKeyPolicy.nextTabKey;2,HotKeyPolicy.prevTabKey;3,HotKeyPolicy.newTabRightKey;4,HotKeyPolicy.closeAllTabsKey;5,HotKeyPolicy.stepSnapLeftKey;6,HotKeyPolicy.stepSnapRightKey;7,HotKeyPolicy.stepSnapUpKey;8,HotKeyPolicy.stepSnapDownKey;9,HotKeyPolicy.snapTopLeftKey;10,HotKeyPolicy.snapTopRightKey;11,HotKeyPolicy.snapBottomLeftKey;12,HotKeyPolicy.snapBottomRightKey] -> key,panel.GetControlFromPosition(1,row)]
      for key,control in fields do
          let editor = control :?> Bemo.Win32.HotKeyControl
          let expected = HotKeyPolicy.defaultCode key

@@ -63,7 +63,7 @@ for index in [0; 1] do
         let opposite = if direction = "snapleft" then "snapright" else "snapleft"
         check "equal horizontal centers prefer the current display" (Some(index,opposite))
             (SnapGeometry.horizontalStep 1.0 3 index (x,24+index*900,600,876) stacked direction)
-let slots = [AddTabButton.GroupMenu; AddTabButton.Settings; AddTabButton.SnapLeft; AddTabButton.SnapRight]
+let slots = [AddTabButton.GroupMenu; AddTabButton.Settings; AddTabButton.SnapLeft; AddTabButton.SnapRight; AddTabButton.SnapUp; AddTabButton.SnapDown; AddTabButton.SnapTopLeft; AddTabButton.SnapTopRight; AddTabButton.SnapBottomLeft; AddTabButton.SnapBottomRight; AddTabButton.SnapMaximize]
 for width in [0; 20; 120; 400; 1000] do
  for closeStart in [false; true] do
   for closeEnd in [false; true] do
@@ -84,8 +84,8 @@ printfn "PASS: horizontal snap decisions and tool button layout"
 
 // Hidden intermediate states must not reuse a different button's cached glyph.
 let leadingLayout slots = AddTabButton.layoutWithTools 24 400 true false false false slots (0,0)
-for first in [AddTabButton.GroupMenu; AddTabButton.Settings; AddTabButton.SnapLeft; AddTabButton.SnapRight] do
- for second in [AddTabButton.GroupMenu; AddTabButton.Settings; AddTabButton.SnapLeft; AddTabButton.SnapRight] do
+for first in [AddTabButton.GroupMenu; AddTabButton.Settings; AddTabButton.SnapLeft; AddTabButton.SnapRight; AddTabButton.SnapUp; AddTabButton.SnapDown; AddTabButton.SnapTopLeft; AddTabButton.SnapTopRight; AddTabButton.SnapBottomLeft; AddTabButton.SnapBottomRight; AddTabButton.SnapMaximize] do
+ for second in [AddTabButton.GroupMenu; AddTabButton.Settings; AddTabButton.SnapLeft; AddTabButton.SnapRight; AddTabButton.SnapUp; AddTabButton.SnapDown; AddTabButton.SnapTopLeft; AddTabButton.SnapTopRight; AddTabButton.SnapBottomLeft; AddTabButton.SnapBottomRight; AddTabButton.SnapMaximize] do
     let a, b = leadingLayout [first], leadingLayout [second]
     check "single tool reservations stay equal" a.menuEnds b.menuEnds
     check "cache distinguishes glyphs at identical positions" (first=second)
@@ -116,3 +116,18 @@ request()
 if queued.TryDequeue(&callback) then callback()
 check "next independent press is accepted" 2 executed
 printfn "PASS: bounded cross-thread step requests and reentrancy"
+
+// Corner and maximize buttons have distinct, nonempty glyphs at each scale.
+for size in [16;24;36;48] do
+ let signatures =
+  [AddTabButton.SnapTopLeft;AddTabButton.SnapTopRight;AddTabButton.SnapBottomLeft;AddTabButton.SnapBottomRight;AddTabButton.SnapMaximize]
+  |> List.map (fun slot ->
+   use bitmap = new System.Drawing.Bitmap(size,size)
+   use graphics = System.Drawing.Graphics.FromImage(bitmap)
+   graphics.Clear(System.Drawing.Color.White)
+   AddTabButton.drawGlyph graphics (System.Drawing.Rectangle(0,0,size,size)) (float size/24.0) System.Drawing.Color.Black slot
+   let pixels = [for y in 0..size-1 do for x in 0..size-1 -> bitmap.GetPixel(x,y).ToArgb()]
+   check "corner glyph is visible" true (pixels |> List.exists ((<>) (System.Drawing.Color.White.ToArgb())))
+   pixels)
+ check "corner and maximize glyphs are distinct" 5 (signatures |> List.distinct |> List.length)
+printfn "PASS: distinct corner and maximize button glyphs at four sizes"

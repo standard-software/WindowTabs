@@ -2969,6 +2969,12 @@ type Program() as this =
             | HotKeyPolicy.PrevTab -> group.switchWindow(false, false)
             | HotKeyPolicy.StepSnapLeft -> TabStripDecorator.stepSnapGroup(group.hwnd, SnapGeometry.snapLeft)
             | HotKeyPolicy.StepSnapRight -> TabStripDecorator.stepSnapGroup(group.hwnd, SnapGeometry.snapRight)
+            | HotKeyPolicy.StepSnapUp -> TabStripDecorator.stepSnapGroup(group.hwnd, SnapGeometry.snapTop)
+            | HotKeyPolicy.StepSnapDown -> TabStripDecorator.stepSnapGroup(group.hwnd, SnapGeometry.snapBottom)
+            | HotKeyPolicy.SnapTopLeft -> TabStripDecorator.stepSnapGroup(group.hwnd, "snaptopleft")
+            | HotKeyPolicy.SnapTopRight -> TabStripDecorator.stepSnapGroup(group.hwnd, "snaptopright")
+            | HotKeyPolicy.SnapBottomLeft -> TabStripDecorator.stepSnapGroup(group.hwnd, "snapbottomleft")
+            | HotKeyPolicy.SnapBottomRight -> TabStripDecorator.stepSnapGroup(group.hwnd, "snapbottomright")
             | HotKeyPolicy.CloseAllTabs -> TabStripDecorator.closeAllTabs(group.hwnd)
             | HotKeyPolicy.NewTabRight ->
                 // The tab menu's "New tab : right of this tab", from the
