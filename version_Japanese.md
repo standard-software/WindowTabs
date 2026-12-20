@@ -2,6 +2,8 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.12.19_next5
+
 ## version ss_2026.12.19_next4
 
 - 修正: 複数選択したタブを他のグループに落とすと、触ったタブ以外が末尾に置かれた (#48)

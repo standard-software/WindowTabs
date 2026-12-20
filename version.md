@@ -2,6 +2,8 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.19_next5
+
 ## version ss_2026.12.19_next4
 
 - Fix: multi-selected tabs dropped on another group kept apart (#48)
