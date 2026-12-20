@@ -2570,6 +2570,11 @@ type Program() as this =
             (ExplicitLaunch.active DateTime.Now (explicitWindows.value.tryFind(hwnd))
              |> Option.exists (fun request ->
                  match request.destination with JoinGroup _ | JoinGroupAt _ -> true | _ -> false))
+        // Keep the same exclusions as automatic same-app docking after add.
+        let dockAppPath =
+            if newTabPlace.IsNone && invokerHwnd = IntPtr.Zero && returningState.IsNone && not isNewGroup && not isDropped && (ExplicitLaunch.active DateTime.Now (explicitWindows.value.tryFind(hwnd))).IsNone then
+                Some window.appPath
+            else None
         let restoreTargetHidden = not group.isDesktopShown || pendingLinkedRestores.value.Contains hwnd
         pendingLinkedRestores.map(Set.remove hwnd)
         let restoreInFormerGroup = returningState |> Option.exists (this.isInfoGroup group)
@@ -2644,48 +2649,23 @@ type Program() as this =
                                 if isNewGroup then None
                                 else wg.ts.visualOrder.list |> List.filter (fun t -> wg.ts.edgeOf t = edge) |> List.tryLast |> Option.map wg.ts.getTabAlign)
                     let pinned = returningState |> Option.map (fun info -> info.isPinned)
+                    // Resolve the last same-app peer on the chosen edge before
+                    // adding. The strip plans smart-pin and band placement from
+                    // the resolved initial state, then publishes only that order.
+                    let dockAfter =
+                        dockAppPath |> Option.bind (fun procPath ->
+                            wg.ts.visualOrder.list |> List.tryFindBack (fun (Tab peer as tab) ->
+                                peer <> hwnd && wg.ts.edgeOf tab = edge &&
+                                (try os.windowFromHwnd(peer).appPath = procPath with _ -> false)))
+                        |> Option.map (fun (Tab peer) -> peer)
                     if linked then
                         addLinked(fun () ->
-                            wg.addWindowLinked(hwnd, withDelay, ?alignment=alignment, ?pinned=pinned, ?restoreOrder=restoreOrder, edge=edge))
+                            wg.addWindowLinked(hwnd, withDelay, ?alignment=alignment, ?pinned=pinned, ?restoreOrder=restoreOrder, edge=edge,
+                                               ?dockAfter=dockAfter))
                     else
                         wg.addWindow(hwnd, withDelay, ?alignment=alignment, ?pinned=pinned, ?restoreOrder=restoreOrder,
-                                     edge=edge, replaceHiddenSelection=replaceHiddenSelection))
+                                     edge=edge, replaceHiddenSelection=replaceHiddenSelection, ?dockAfter=dockAfter))
         | _ -> group.addWindow(hwnd, withDelay)
-        // For auto-grouping, position new tab next to same-exe tabs
-        if newTabPlace.IsNone && invokerHwnd = IntPtr.Zero && returningState.IsNone && not isNewGroup && not isDropped && (ExplicitLaunch.active DateTime.Now (explicitWindows.value.tryFind(hwnd))).IsNone then
-            let procPath = window.appPath
-            match group :> obj with
-            | :? GroupInfo as gi ->
-                gi.invokeGroup <| fun() ->
-                    let wg = gi.group
-                    let tabs = wg.ts.visualOrder
-                    let newTab = Tab(hwnd)
-                    // Find the rightmost tab of the same exe (excluding the new tab)
-                    // - on the new tab's own edge: a tab of another strip is
-                    // not beside it.
-                    let newEdge = wg.ts.edgeOf newTab
-                    let mutable lastSameExeIdx = -1
-                    let mutable lastSameExeTab = None
-                    tabs.iteri(fun i t ->
-                        if t <> newTab && wg.ts.edgeOf t = newEdge then
-                            try
-                                let (Tab thwnd) = t
-                                let otherProcPath = os.windowFromHwnd(thwnd).appPath
-                                if otherProcPath = procPath then
-                                    lastSameExeIdx <- i
-                                    lastSameExeTab <- Some t
-                            with _ -> ()
-                    )
-                    if lastSameExeIdx >= 0 then
-                        // The new tab took the alignment of the edge's last tab;
-                        // beside the same-exe tab means in that tab's alignment.
-                        let sameAlign = lastSameExeTab |> Option.map wg.ts.getTabAlign |> Option.defaultValue (wg.ts.getTabAlign newTab)
-                        match tabs.tryFindIndex((=) newTab) with
-                        | Some(curIdx) when curIdx <> lastSameExeIdx + 1 || wg.ts.getTabAlign newTab <> sameAlign ->
-                            wg.ts.moveTab(newTab, lastSameExeIdx + 1, sameAlign)
-                        | _ -> ()
-            | _ -> ()
-
         // Bind the saved group token after reserving this arrival. Its saved
         // tab state and position were already supplied to the insertion above.
         match pendingClosedTabRestores.value.tryFind(hwnd) with

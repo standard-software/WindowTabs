@@ -3803,7 +3803,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 
     member this.addWindow(hwnd, withDelay, ?alignment: TabAlign, ?pinned: bool, ?after: IntPtr,
                           ?restoreOrder: TabOrder.Placed list -> IntPtr list, ?edge: TabEdges.Edge,
-                          ?replaceHiddenSelection: bool) =
+                          ?replaceHiddenSelection: bool, ?dockAfter: IntPtr) =
         let isArrival = not (this.windows.contains(hwnd))
         let replaceHiddenSelection = defaultArg replaceHiddenSelection false
         // Read before the add: what the user had in front decides whether the
@@ -3816,7 +3816,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                      (this.os.windowFromHwnd(entry.neighbor).isMinimized)
              | None -> false)
         this.addWindowPlaced(hwnd, withDelay, true, ?alignment=alignment, ?pinned=pinned,
-                             ?after=after, ?restoreOrder=restoreOrder, ?edge=edge)
+                             ?after=after, ?restoreOrder=restoreOrder, ?edge=edge, ?dockAfter=dockAfter)
         if replaceHiddenSelection && isArrival && this.windows.contains(hwnd) then
             let window = this.os.windowFromHwnd(hwnd)
             let skipActivation =
@@ -3883,7 +3883,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     // Explicit links place only the joining window. Reading the destination's
     // placement must never restore or activate one of its existing members.
     member this.addWindowLinked(hwnd, withDelay, ?alignment: TabAlign, ?pinned: bool, ?after: IntPtr,
-                                ?restoreOrder: TabOrder.Placed list -> IntPtr list, ?edge: TabEdges.Edge) = this.withUpdate <| fun () ->
+                                ?restoreOrder: TabOrder.Placed list -> IntPtr list, ?edge: TabEdges.Edge,
+                                ?dockAfter: IntPtr) = this.withUpdate <| fun () ->
 #if DEBUG
         use trace = Bemo.Win32.GroupCallTrace.Operation("group.addLinked")
 #endif
@@ -3975,7 +3976,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 this.traceMarginGeometry("link-after-write", Some hwnd)
 #endif
                 this.addWindowPlaced(hwnd, withDelay, false, ?alignment=alignment, ?pinned=pinned,
-                                     ?after=after, ?restoreOrder=restoreOrder, ?edge=edge)
+                                     ?after=after, ?restoreOrder=restoreOrder, ?edge=edge, ?dockAfter=dockAfter)
             finally
                 if not (this.windows.contains(hwnd)) then
                     frameMargins.Remove(hwnd)
@@ -3987,7 +3988,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     // first member's own rectangle is the group's, and moving the others to it
     // would be switching desktops moving windows.
     member this.addWindowPlaced(hwnd, withDelay, place, ?alignment: TabAlign, ?pinned: bool,
-                                ?after: IntPtr, ?restoreOrder: TabOrder.Placed list -> IntPtr list, ?edge: TabEdges.Edge) = this.withUpdate <| fun() ->
+                                ?after: IntPtr, ?restoreOrder: TabOrder.Placed list -> IntPtr list, ?edge: TabEdges.Edge,
+                                ?dockAfter: IntPtr) = this.withUpdate <| fun() ->
        if this.windows.contains(hwnd).not then
 #if DEBUG
             use trace = Bemo.Win32.GroupCallTrace.Operation("group.addWindow")
@@ -4149,10 +4151,16 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             let initialAlignment, initialPinned =
                 TabOrder.initialState defaultAlignment knownAlignment
                     (pinned |> Option.defaultWith (fun () -> Services.program.isWindowPinned(hwnd)))
+            let mutable dockApplied = false
             this.ts.addTabWithState(tab, initialAlignment, initialPinned, after |> Option.map Tab,
-                                   ?restoreOrder=restoreOrder, edge=joinEdge, ?alignmentEdge=alignmentEdge)
+                                   ?restoreOrder=restoreOrder, edge=joinEdge, ?alignmentEdge=alignmentEdge,
+                                   ?dockAfter=(dockAfter |> Option.map Tab), onDockApplied=(fun () -> dockApplied <- true))
             (alignment |> TabEdges.alignmentOnArrival alignmentEdge joinEdge) |> Option.iter (fun a -> Services.program.setWindowAlignment(hwnd, Some a))
             pinned |> Option.iter (fun p -> Services.program.setWindowPinned(hwnd, p))
+            // Single-insert docking bypasses onTabMoved's global pin sync.
+            // Only an applied plan may override the initial state write-back.
+            if dockAfter.IsSome && dockApplied then
+                Services.program.setWindowPinned(hwnd, this.ts.isPinned(tab))
             // Restore fill color from global (persists across group transfers)
             match Services.program.getWindowFillColor(hwnd) with
             | Some(c) -> this.ts.setTabFillColor(Tab(hwnd), Some(c))

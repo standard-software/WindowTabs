@@ -49,6 +49,43 @@ module TabOrder =
             let before, rest = List.splitAt (tabs |> List.takeWhile (fun t -> zoneOfTab t <= zone) |> List.length) tabs
             before @ [tab] @ rest
 
+    type DockState<'alignment> = {
+        alignment: 'alignment
+        pinned: bool
+        zone: int
+    }
+
+    // Plan the former append/move/normalize result without publishing an
+    // intermediate order. An already adjacent arrival did not run smart-pin.
+    // Peers are in canonical order; the anchor is on the arrival edge.
+    // Initial state describes the ordinary band-end append with no predecessor.
+    let planDock initial anchor stateOf sameEdge zoneFor tabs =
+        tabs |> List.tryFindIndex ((=) anchor) |> Option.map (fun anchorIndex ->
+            let anchorState = stateOf anchor
+            let appendedIndex = tabs |> List.takeWhile (fun t -> (stateOf t).zone <= initial.zone) |> List.length
+            let needsMove = appendedIndex <> anchorIndex + 1 || initial.alignment <> anchorState.alignment
+            let pinned =
+                if not needsMove then initial.pinned
+                elif initial.pinned then anchorState.pinned
+                else
+                    tabs |> List.skip (anchorIndex + 1)
+                    |> List.tryFind (fun t -> sameEdge t && (stateOf t).alignment = anchorState.alignment)
+                    |> Option.exists (fun t -> (stateOf t).pinned)
+            let zone = zoneFor anchorState.alignment pinned
+            let start = tabs |> List.takeWhile (fun t -> (stateOf t).zone < zone) |> List.length
+            let finish = tabs |> List.takeWhile (fun t -> (stateOf t).zone <= zone) |> List.length
+            { alignment = anchorState.alignment; pinned = pinned; zone = zone },
+            max start (min finish (anchorIndex + 1)))
+
+    // A planned index is in the peer list, before the arrival is inserted.
+    // Clamp to the final band, just as stable normalization after a move did.
+    let addTabAt tab zone index zoneOfTab tabs =
+        if List.contains tab tabs then tabs else
+        let start = tabs |> List.takeWhile (fun t -> zoneOfTab t < zone) |> List.length
+        let finish = tabs |> List.takeWhile (fun t -> zoneOfTab t <= zone) |> List.length
+        let before, rest = List.splitAt (max start (min finish index)) tabs
+        before @ [tab] @ rest
+
     // Drag snapshots can outlive membership. Choose the carried block before
     // filtering so a departed selection cannot fall back to a departed pivot.
     let dropMembers isMember pivot dragGroup =

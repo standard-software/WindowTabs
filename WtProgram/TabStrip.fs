@@ -2821,7 +2821,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     member this.hwnd = hwndRef.Value
     
-    member this.addTabWithState(tab, alignment, pinned, after, ?restoreOrder: TabOrder.Placed list -> IntPtr list, ?edge: TabEdges.Edge, ?alignmentEdge: TabEdges.Edge) =
+    member this.addTabWithState(tab, alignment, pinned, after, ?restoreOrder: TabOrder.Placed list -> IntPtr list, ?edge: TabEdges.Edge, ?alignmentEdge: TabEdges.Edge,
+                                ?dockAfter: Tab, ?onDockApplied: unit -> unit) =
         this.batch <| fun () ->
             // Returning through any insertion path invalidates the departed edge.
             if departedEdgeSnapshot.tryFind(tab).IsSome then
@@ -2839,8 +2840,25 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 Services.program.setWindowAlignmentEdge(hwnd, targetEdge)
                 if pinned then pinnedTabsCell.set(pinnedTabsCell.value.add(tab))
                 else pinnedTabsCell.set(pinnedTabsCell.value.remove(tab))
-                let zone = this.visualZoneOf tab
-                let added = TabOrder.addTab tab zone after this.visualZoneOf visualOrderCell.value.list
+                let peers = visualOrderCell.value.list
+                let stateOf t : TabOrder.DockState<TabAlign> =
+                    { alignment = this.getTabAlign t; pinned = this.isPinned t; zone = this.visualZoneOf t }
+                let dock =
+                    dockAfter |> Option.filter (fun anchor -> this.edgeOf anchor = targetEdge)
+                    |> Option.bind (fun anchor ->
+                        TabOrder.planDock (stateOf tab) anchor stateOf (fun t -> this.edgeOf t = targetEdge)
+                            (fun align pin -> TabEdges.zoneWithCentered centeredEdgesCell.value targetEdge
+                                                  (if align = TopLeft then TabEdges.AlignStart else TabEdges.AlignEnd) pin) peers)
+                let added =
+                    match dock with
+                    | Some(state, index) ->
+                        // Centered strips keep the stored alignment for later
+                        // uncentering, just as moveTabs does.
+                        if not (this.isEdgeCentered targetEdge) then
+                            tabAlignmentCell.map(fun m -> m.add tab state.alignment)
+                        pinnedTabsCell.set(if state.pinned then pinnedTabsCell.value.add(tab) else pinnedTabsCell.value.remove(tab))
+                        TabOrder.addTabAt tab state.zone index this.visualZoneOf peers
+                    | None -> TabOrder.addTab tab (this.visualZoneOf tab) after this.visualZoneOf peers
                 let ordered =
                     match restoreOrder with
                     | Some order ->
@@ -2852,6 +2870,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 #if DEBUG
                 this.withContentSource("tab-added", fun () -> this.traceContent("front-order"))
 #endif
+                if dock.IsSome then onDockApplied |> Option.iter (fun notify -> notify())
 
     member this.addTabSlide tab (slide:Option<_>) =
         this.batch <| fun () ->

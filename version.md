@@ -4,6 +4,9 @@
 
 ## version ss_2026.12.19_next1
 
+- Fix: new windows of an app joined its tabs one place too far
+  - Repeated new windows alternated with other apps' tabs
+
 ## version ss_2026.12.19
 
 - Taskbar button order: "by position" can now be chosen
