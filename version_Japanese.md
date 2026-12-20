@@ -2,6 +2,8 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.12.19_next3
+
 ## version ss_2026.12.19_next2
 
 - 上下スナップと角スナップ、そのショートカットに対応

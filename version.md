@@ -2,6 +2,8 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.19_next3
+
 ## version ss_2026.12.19_next2
 
 - Snap up/down and corner snaps with shortcuts
