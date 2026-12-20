@@ -162,8 +162,8 @@ for (ax, ay, aw, ah) in [ (0, 0, 1920, 1040); (-1920, -200, 1920, 1080); (60, 0,
                 let expected = referenceSnapBounds direction (referenceReserve tabHeight (Rectangle(ax, ay, aw, ah))) cw ch
                 let area = referenceReserve tabHeight (Rectangle(ax, ay, aw, ah))
                 let retainedIsFull =
-                    (direction = snapLeft || direction = snapRight) && cw >= area.Width - 3 ||
-                    (direction = snapTop || direction = snapBottom) && ch >= area.Height - 3
+                    (direction = snapLeft || direction = snapRight) && fillsSnapLength 1.0 area.Width cw ||
+                    (direction = snapTop || direction = snapBottom) && fillsSnapLength 1.0 area.Height ch
                 let actual = snapBounds direction (reserveTabHeight tabHeight (ax, ay, aw, ah)) cw ch
                 if not retainedIsFull && actual <> expected then
                     boundsAgree <- false
@@ -298,9 +298,9 @@ check "left to top uses half height" (snapBounds snapTop hd 960 1040 = (0, 0, 19
 check "top to right uses half width" (snapBounds snapRight hd 1920 520 = (960, 0, 960, 1040))
 check "maximized to bottom uses half height" (snapBounds snapBottom hd 1936 1056 = (0, 520, 1920, 520))
 check "DPI tolerance inclusive" (keepSnapLength 2.0 1000 994 = 500)
-check "DPI tolerance outside" (keepSnapLength 2.0 1000 993 = 993)
+check "percentage fills outside DPI tolerance" (keepSnapLength 2.0 1000 993 = 500)
 check "standard tolerance inclusive" (keepSnapLength 1.0 1000 997 = 500)
-check "standard tolerance outside" (keepSnapLength 1.0 1000 996 = 996)
+check "percentage fills outside standard tolerance" (keepSnapLength 1.0 1000 996 = 500)
 check "odd height rounds down" (snapBounds snapBottom (10, 20, 1000, 801) 600 801 = (10, 421, 1000, 400))
 check "reserved full height uses half" (snapBounds snapTop (10, 44, 1000, 776) 500 776 = (10, 44, 1000, 388))
 check "full reserved extent survives screen scaling"

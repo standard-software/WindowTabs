@@ -4,6 +4,9 @@
 
 ## version ss_2026.12.19_next3
 
+- Snaps halve a window that fills over 95% of the area
+  - Was within 3 pixels of full
+
 ## version ss_2026.12.19_next2
 
 - Snap up/down and corner snaps with shortcuts

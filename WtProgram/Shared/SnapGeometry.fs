@@ -77,10 +77,12 @@ module SnapGeometry =
         if tabHeight > 0 then (areaX, areaY + tabHeight, areaWidth, areaHeight - tabHeight)
         else (areaX, areaY, areaWidth, areaHeight)
 
-    // Treat a visible extent within three logical pixels of full as full.
+    // Treat more than 95% of the available length as full.
+    // Also retain the three-logical-pixel tolerance for tiny areas.
     let fillsSnapLength scale available current =
         let tolerance = max 1 (int (System.Math.Ceiling(3.0 * scale)))
-        current >= available - tolerance
+        int64 current * 100L > int64 available * 95L ||
+        int64 current >= int64 available - int64 tolerance
 
     let keepSnapLength scale available current =
         if fillsSnapLength scale available current then available / 2

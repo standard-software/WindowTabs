@@ -48,13 +48,10 @@ for scale in [1.0; 1.25; 1.5; 2.0; 3.0] do
         let width = 1920 - gap
         for direction in ["snapleft"; "snapright"] do
             let x = if direction = "snapleft" then 0 else gap
-            let expected =
-                if gap <= tolerance then Some(1, direction)
-                elif direction = "snapleft" then Some(0, "snapright")
-                else Some(2, "snapleft")
-            check "DPI full-width boundary agrees with existing snap" expected
+            let expected = Some(1, direction)
+            check "near-full width stays local beyond pixel tolerance" expected
                 (SnapGeometry.horizontalStep scale 3 1 (x,24,width,1056) areas direction)
-            check "existing snap shrinks exactly the full-width cases" (gap <= tolerance)
+            check "percentage halves all near-full widths" true
                 (SnapGeometry.keepSnapLength scale 1920 width = 960)
 let stacked = [area 0 0 1200 900; area 0 900 1200 900]
 for index in [0; 1] do
