@@ -2,6 +2,8 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.12.19_next2
+
 ## version ss_2026.12.19_next1
 
 - 修正: 同じアプリの新しいウィンドウが、タブの隣でなく1つ先に入っていた
