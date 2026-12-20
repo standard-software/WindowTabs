@@ -111,8 +111,11 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 - Snap to an edge while keeping the window size, or snap to a percentage of the display.
 - Move windows to any edge or corner.
 - Resize windows to a chosen size.
-- Snap a tab group to the left or right of the display with the left and right snap buttons, or with the Step snap left / Step snap right shortcut keys (Ctrl+Shift+Win+← / → by default).
+- Snap a tab group to the left, right, top or bottom of the display with the Snap Left / Snap Right / Snap Top / Snap Bottom shortcut keys (Ctrl+Shift+Win+← / → / ↑ / ↓ by default).
   - Press again to move to the next display; from the last display it wraps around to the other end.
+  - A width or height that nearly fills the display (over 95%) is halved.
+- Snap maximize and Move top left / Move top right / Move bottom left / Move bottom right shortcut keys can also be set (none by default).
+- Tool buttons do the same: besides the left and right snap buttons there are up and down snap, corner move and snap maximize buttons (hidden by default).
 
 ### Move to a chosen tab group
 
@@ -162,6 +165,7 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 
 - Settings button: open the settings.
 - Left and right snap buttons: snap the tab group to the left or right of the display. After a press, the mouse cursor follows the button (can be turned off in the settings). A right-click opens the position move menu.
+- Up and down snap buttons, corner move buttons and a snap maximize button work the same way (hidden by default).
 
 - These are tool buttons, shown together on one edge of the group.
 
@@ -213,7 +217,7 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 
 ![Buttons settings](README_Image/SettingsButtons.png)
 
-- Choose the edge for the tool buttons (the group menu button [≡], the settings button, the left and right snap buttons, and the close-all-tabs button [x]) and which of them to show, from a checked list.
+- Choose the edge for the tool buttons (the group menu button [≡], the settings button, the snap and move buttons, and the close-all-tabs button [x]) and which of them to show, from a checked list.
 - Choose what a click on the close-all-tabs button does, and how the close button on tabs and the pin button on pinned tabs are shown.
 
 ### Dark mode and color themes
@@ -310,6 +314,8 @@ Position Move
   Move
     Left Edge / Right Edge / Top Edge / Bottom Edge
     Top Left / Top Right / Bottom Left / Bottom Right
+    ---
+    Center (keeps the size, also to another display)
 Link this group to another tab group (submenu lists the tab groups to link to)
 ---
 Detach this tab

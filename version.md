@@ -4,27 +4,16 @@
 
 ## version ss_2026.12.19_next5
 
-## version ss_2026.12.19_next4
-
-- Fix: multi-selected tabs dropped on another group kept apart (#48)
-  - Now land together in their original order
-
-## version ss_2026.12.19_next3
-
+- Move and snap
+  - Tool buttons: snap up/down, corner snaps and snap maximize
+    - Hidden by default
+  - Shortcut keys for them (Issue#47)
+    - Up/down and corners step through displays
+  - Move menus: "Center" added
 - Snaps halve a window that fills over 95% of the area
-  - Was within 3 pixels of full
-
-## version ss_2026.12.19_next2
-
-- Snap up/down and corner snaps with shortcuts
-  - Up/down step through displays; tool buttons hidden by default
-  - Snap maximize tool button; center snaps halve like the others
-- Move menus: "Center" keeps the size, also to another display
-
-## version ss_2026.12.19_next1
-
 - Fix: new windows of an app joined its tabs one place too far
-  - Repeated new windows alternated with other apps' tabs
+- Fix: multi-selected tabs dropped on another group kept apart (Issue#48)
+  - Other tabs went to the end; now they keep their original order
 
 ## version ss_2026.12.19
 
