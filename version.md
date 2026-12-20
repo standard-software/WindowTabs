@@ -2,6 +2,8 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.19_next4
+
 ## version ss_2026.12.19_next3
 
 - Snaps halve a window that fills over 95% of the area

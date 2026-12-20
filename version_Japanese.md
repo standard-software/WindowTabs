@@ -2,6 +2,8 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.12.19_next4
+
 ## version ss_2026.12.19_next3
 
 - スナップで半分にする判定を、空きの 95% を超えたらに緩めた
