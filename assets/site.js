@@ -6,6 +6,7 @@
   const applyTheme = preference => {
     root.dataset.preference = preference;
     root.dataset.theme = preference === 'system' ? (osTheme.matches ? 'dark' : 'light') : preference;
+    window.updateThemeShots();
   };
   if (theme) {
     theme.value = root.dataset.preference || 'system';
@@ -144,6 +145,9 @@
   const viewport=document.createElement('div');viewport.className='image-viewport';
   const enlarged=document.createElement('img');enlarged.alt='';viewport.append(enlarged);viewer.append(close,viewport);document.body.append(viewer);
   let imageOpener;
+  window.addEventListener('shot-theme-change',()=>{
+    if(viewer.open && imageOpener) enlarged.src=imageOpener.href;
+  });
   close.addEventListener('click',()=>viewer.close());
   viewer.addEventListener('close',()=>{if(imageOpener)imageOpener.focus();});
   viewer.addEventListener('click',e=>{if(e.target===viewer)viewer.close();});
@@ -246,15 +250,72 @@
     stop();const action=button.dataset.action;
     if(action==='join')join();if(action==='detach')detach();if(action==='edges')changeEdge();if(action==='snap')openPanel();if(action==='reset')reset();if(action==='cancel')closePanel();
   }));
-  function stop(){if(timer)clearInterval(timer);timer=null;play.textContent='▷ '+demo.dataset.play;play.setAttribute('aria-pressed','false');}
-  function start(){reset();step=0;play.textContent='Ⅱ '+demo.dataset.pause;play.setAttribute('aria-pressed','true');timer=setInterval(()=>{
-    const actions=[()=>select('Browser'),()=>select('Terminal'),detach,join,changeEdge,changeEdge,changeEdge,changeEdge,()=>showPreview(),reset];
-    actions[step++%actions.length]();
-  },2400);}
+  let introTimers=[],dragAnimation,pointer;
+  function stop(){
+    introTimers.forEach(clearTimeout);introTimers=[];timer=null;
+    if(dragAnimation){dragAnimation.cancel();dragAnimation=null;}
+    if(pointer){pointer.remove();pointer=null;}
+    group.classList.remove('join-flash');
+    play.textContent='▷ '+demo.dataset.play;play.setAttribute('aria-pressed','false');
+    if(demo.dataset.intro!=='complete')demo.dataset.intro='stopped';
+  }
+  function pointTo(element){
+    if(!pointer){pointer=document.createElement('i');pointer.className='demo-pointer';pointer.setAttribute('aria-hidden','true');scene.append(pointer);}
+    const a=element.getBoundingClientRect(),b=scene.getBoundingClientRect();
+    pointer.style.left=(a.left-b.left+a.width*.6)+'px';pointer.style.top=(a.top-b.top+12)+'px';
+  }
+  function start(){
+    stop();reset();
+    if(motion.matches){select('Browser');showPreview('Notes');demo.dataset.intro='complete';return;}
+    detach();preview.hidden=true;timer=true;demo.dataset.intro='ready';
+    play.textContent='Ⅱ '+demo.dataset.pause;play.setAttribute('aria-pressed','true');
+    const at=(ms,fn)=>introTimers.push(setTimeout(fn,ms));
+    at(500,()=>{
+      demo.dataset.intro='joining';pointTo(detached.querySelector('.detached-tab'));
+      const a=detached.getBoundingClientRect(),b=group.getBoundingClientRect();
+      const x=b.left+b.width*.65-a.left,y=b.top-a.top;
+      dragAnimation=detached.animate([{transform:'translate(0,0)'},{transform:`translate(${x}px,${y}px)`}],{duration:1250,easing:'cubic-bezier(.2,.7,.2,1)',fill:'forwards'});
+      pointer.animate([{transform:'translate(0,0)'},{transform:`translate(${x}px,${y}px)`}],{duration:1250,easing:'cubic-bezier(.2,.7,.2,1)',fill:'forwards'});
+    });
+    at(1800,()=>{join();dragAnimation.cancel();dragAnimation=null;pointer.remove();pointer=null;group.classList.add('join-flash');demo.dataset.intro='joined';});
+    at(2100,()=>group.classList.remove('join-flash'));
+    at(2900,()=>{pointTo(tabs[1]);select('Browser');demo.dataset.intro='switched';});
+    at(3900,()=>{pointTo(tabs[0]);showPreview('Notes');demo.dataset.intro='preview';});
+    at(5000,()=>{demo.dataset.intro='complete';stop();});
+  }
   play.addEventListener('click',()=>{if(timer)stop();else start();});
-  motion.addEventListener('change',()=>{if(motion.matches)stop();});
+  demo.addEventListener('pointerdown',stop,{capture:true});
+  demo.addEventListener('pointermove',stop);
+  demo.addEventListener('focusin',stop);
+  demo.addEventListener('keydown',stop,{capture:true});
+  motion.addEventListener('change',()=>{if(motion.matches){stop();reset();select('Browser');showPreview('Notes');demo.dataset.intro='complete';}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+  const closing=document.querySelector('.closing-window');
+  if(closing){
+    const copy=group.cloneNode(true);
+    copy.removeAttribute('id');copy.removeAttribute('style');
+    copy.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+    copy.querySelector('.tab-hover-preview').remove();
+    copy.querySelectorAll('button').forEach(button=>{const span=document.createElement('span');span.className=button.className;span.dataset.tab=button.dataset.tab;span.innerHTML=button.innerHTML;button.replaceWith(span);});
+    closing.append(copy);
+    const finish=()=>{
+      copy.querySelectorAll('[data-tab]').forEach(tab=>tab.classList.toggle('active',tab.dataset.tab==='Browser'));
+      copy.querySelectorAll('[data-content]').forEach(content=>content.hidden=content.dataset.content!=='Browser');
+      copy.querySelector('.window-caption>span').textContent='Browser';
+      closing.dataset.played='true';
+    };
+    if(motion.matches)finish();
+    else{
+      let closingTimer;
+      const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();closingTimer=setTimeout(finish,450);}},{threshold:.5});
+      observer.observe(closing);
+      motion.addEventListener('change',()=>{if(motion.matches){clearTimeout(closingTimer);observer.disconnect();finish();}});
+    }
+  }
+  const stages=document.querySelectorAll('.snap-feature>.feature-copy,.edge-band .feature-copy,.appearance-feature>.visual-split');
+  const entrance=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){if(!motion.matches)entry.target.classList.add('stage-enter');entrance.unobserve(entry.target);}}),{threshold:.15});
+  stages.forEach(stage=>entrance.observe(stage));
   enable(document.querySelector('.demo-section'));
   document.querySelector('.demo-caption').textContent=document.querySelector('.demo-caption').dataset.activeCaption;
-  // Start only on request; reduced-motion users also get instant transitions.
+  start();
 })();
