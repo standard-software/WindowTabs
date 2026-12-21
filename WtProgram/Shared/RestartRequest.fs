@@ -12,6 +12,14 @@ module RestartRequest =
             | _ -> None
         | _ -> None
 
+    // A missing marker is an ordinary launch. Invalid/future markers fail closed.
+    let canRestartAfterCrash (previous: string) (nowTicks: int64) =
+        if String.IsNullOrEmpty(previous) then true else
+        match Int64.TryParse(previous) with
+        | true, ticks when ticks > 0L && ticks <= nowTicks ->
+            nowTicks - ticks > TimeSpan.FromSeconds(60.0).Ticks
+        | _ -> false
+
     let matches expected actual = expected = actual
 
     // Only confirmed foreign hangs defer the original one-timeout restart.

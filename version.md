@@ -10,6 +10,8 @@
   so every item shows a preview and Same position keeps the position
 - Fix: closing a tab right after a group was made could end WindowTabs
   with an error
+- Choosing Quit in the error dialog now restarts WindowTabs, as the watchdog
+  does, unless it had just restarted
 
 ## version ss_2026.12.22.1
 

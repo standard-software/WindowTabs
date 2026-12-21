@@ -139,6 +139,9 @@ module HookThreadTiming =
 // Crash evidence must also survive in Release. Never query application windows.
 module CrashLog =
     let mutable private installed = 0
+    let mutable private restartHook : (int64 -> bool) = fun _ -> false
+    let setRestartHook hook = restartHook <- hook
+
     let private threadInstalled = new ThreadLocal<bool>(fun () -> false)
 
     let writeTo directory source (error: obj) =
@@ -159,14 +162,20 @@ module CrashLog =
         if not threadInstalled.Value then
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException, true)
             Application.ThreadException.Add(fun args ->
+                // Dialog reading time must not bypass the rapid-restart guard.
+                let occurredAt = DateTime.UtcNow.Ticks
                 HookThreadTiming.time "exception.write" (fun () -> write "Application.ThreadException" args.Exception)
-                // Preserve WinForms' standard exception dialog / Abort behaviour.
+                // Preserve the standard dialog and Continue behaviour.
                 use dialog = HookThreadTiming.time "exception.dialog.create" (fun () -> new ThreadExceptionDialog(args.Exception))
                 if HookThreadTiming.time "exception.dialog.show" (fun () -> dialog.ShowDialog()) = DialogResult.Abort then
-                    HookThreadTiming.time "exception.exit" Application.Exit
-                    ShutdownTrace.beginShutdown()
-                    ShutdownTrace.write "exception dialog Environment.Exit"
-                    Environment.Exit(0))
+                    let restarting = try restartHook occurredAt with _ -> false
+                    if not restarting then
+                        ShutdownDeadline.start()
+                        try HookThreadTiming.time "exception.exit" Application.Exit
+                        finally
+                            ShutdownTrace.beginShutdown()
+                            ShutdownTrace.write "exception dialog Environment.Exit"
+                            Environment.Exit(0))
             threadInstalled.Value <- true
 
     let install() =

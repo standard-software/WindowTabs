@@ -4867,6 +4867,7 @@ type Program() as this =
 [<EntryPoint>]
 let main argv =
     ShutdownTrace.install()
+    CrashLog.setRestartHook Watchdog.restartAfterException
     CrashLog.install()
     let restarting = Watchdog.awaitRestartParent argv
 #if DEBUG

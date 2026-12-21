@@ -64,50 +64,31 @@ module Watchdog =
     let private pingResponse = new AutoResetEvent(false)
     let private postPing = new AutoResetEvent(false)
 
-    // Debug builds only. This began as evidence from real machines that the
-    // watchdog had nothing left to catch, but a released copy runs on machines
-    // whose logs are never read: it would leave a file in everyone's AppData,
-    // written on every single run, that nobody looks at. The one machine where
-    // the question is actually asked runs a debug build, and a release build
-    // now writes no log of any kind. What guards the settings file there is
-    // the refusal to save over it and the recovery from a backup, neither of
-    // which needs a log to work.
-    // Repeated stalls are diagnosed at most once a minute. The 1 MB guard
-    // keeps one older copy while external desktop stalls remain suppressed.
-#if DEBUG
+    // Routine diagnostics remain Debug-only; crash restart evidence also ships.
     let private logPath =
         Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "WindowTabs",
             "watchdog.log")
-#endif
 
-    // Takes a thunk so that nothing is built outside Debug: an argument would
-    // be evaluated before the call, leaving the message assembled and thrown
-    // away on every run of a released build.
-    let private writeLog (message: string) =
-#if DEBUG
-        try
-            let dir = Path.GetDirectoryName(logPath)
-            if not (Directory.Exists(dir)) then Directory.CreateDirectory(dir) |> ignore
-            if File.Exists(logPath) && (FileInfo(logPath)).Length > 1_000_000L then
-                File.Copy(logPath, logPath + ".old", true)
-                File.Delete(logPath)
-            File.AppendAllText(
-                logPath,
-                sprintf "%s [pid %d] %s%s"
-                    (DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff"))
-                    (Process.GetCurrentProcess().Id)
-                    message
-                    Environment.NewLine)
-        with _ -> ()
-#else
-        ignore message
-#endif
-
-#if DEBUG
     let private logGate = obj()
-#endif
+    let private writeLog (message: string) =
+        try
+            lock logGate (fun () ->
+                let dir = Path.GetDirectoryName(logPath)
+                if not (Directory.Exists(dir)) then Directory.CreateDirectory(dir) |> ignore
+                if File.Exists(logPath) && (FileInfo(logPath)).Length > 1_000_000L then
+                    File.Copy(logPath, logPath + ".old", true)
+                    File.Delete(logPath)
+                File.AppendAllText(
+                    logPath,
+                    sprintf "%s [pid %d] %s%s"
+                        (DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff"))
+                        (Process.GetCurrentProcess().Id)
+                        message
+                        Environment.NewLine))
+        with _ -> ()
+
     let private log message =
 #if DEBUG
         TraceWriter.write logGate message writeLog
@@ -255,12 +236,19 @@ module Watchdog =
             log (fun () -> sprintf "UI stack diagnostic failed: %s" (ex.GetType().Name))
 #endif
 
-    let private trySaveAndRestart() =
-        if InstallerShutdown.restartGate.IsStopped then () else
+    let private restartMarker = "WINDOWTABS_LAST_AUTOMATIC_RESTART_TICKS"
+    // Inherited only by the replacement; no settings or marker file is written.
+    let private previousRestart = Environment.GetEnvironmentVariable(restartMarker)
+    let mutable private restartClaimed = 0
+
+    let private trySaveAndRestart crashRestart =
+        if InstallerShutdown.restartGate.IsStopped ||
+           Interlocked.CompareExchange(&restartClaimed, 1, 0) <> 0 then () else
         // Written before anything else: the process is about to be replaced,
         // and a restart nobody can account for afterwards is worse than the
         // freeze it was meant to cure.
-        log (fun () -> "FIRED - the UI thread stopped answering; saving the tab groups and restarting")
+        if not crashRestart then
+            log (fun () -> "FIRED - the UI thread stopped answering; saving the tab groups and restarting")
         try
             // Try to save tab groups before restart
             try
@@ -297,8 +285,10 @@ module Watchdog =
                 startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SHUTDOWN_STALL_MS")
                 startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SETTINGS_PIN_BLOCK_MS")
 #endif
+                startInfo.EnvironmentVariables.[restartMarker] <- string DateTime.UtcNow.Ticks
                 use restartProcess = Process.Start(startInfo)
                 if isNull restartProcess then failwith "Restart process was not created."
+                if crashRestart then writeLog "restart: exception dialog Abort; replacement started"
                 log (fun () -> sprintf "restart: replacement started (pid %d)" restartProcess.Id)
                 ForceExitState.isForceExiting <- true
                 log (fun () -> "restart: terminating current process")
@@ -321,6 +311,27 @@ module Watchdog =
                 ShutdownTrace.write "watchdog failure forced process termination"
                 use current = Process.GetCurrentProcess()
                 current.Kill())
+
+    let restartAfterException occurredAt =
+        if InstallerShutdown.restartGate.IsStopped ||
+           not (RestartRequest.canRestartAfterCrash previousRestart occurredAt) then
+            InstallerShutdown.restartGate.RequestStop()
+            false
+        else
+            // Return to the message loop so the existing bounded save can run,
+            // even when Abort was pressed on the main UI thread.
+            let worker = Thread(ThreadStart(fun () ->
+                try trySaveAndRestart true
+                with _ -> ShutdownDeadline.kill "exception restart failed"
+                if InstallerShutdown.restartGate.IsStopped then
+                    ShutdownDeadline.kill "exception restart stopped"),
+                IsBackground = true, Name = "Exception restart")
+            worker.Start()
+            true
+
+    let initializeCrashRestart() =
+        // Also capture it when watchdog monitoring is disabled or debugging.
+        uiThreadInvoker <- Some(InvokerService.invoker)
 
     let private pingLoop () =
         while not stopRequested do
@@ -434,7 +445,7 @@ module Watchdog =
                                 if pingResponse.WaitOne(0) then
                                     consecutiveFailures <- 0
                                     deferredSince <- None
-                                else trySaveAndRestart()
+                                else trySaveAndRestart false
 
                 // Wait before next check
                 Thread.Sleep(checkInterval)
@@ -940,6 +951,7 @@ type NotifyIconPlugin() as this =
 
     interface IPlugin with
         member this.init() =
+            Watchdog.initializeCrashRestart()
             AppDialog.initialize()
             this.startAutoUpdateTimer()
             let notifyIcon = this.icon
