@@ -86,29 +86,39 @@ namespace Aga.Controls.Tree
             y -= firstRowY;
 
             e.Graphics.ResetTransform();
-            GraphicsState bodyState = e.Graphics.Save();
-            if (FrozenColumnCount > 0)
-                e.Graphics.SetClip(new Rectangle(0, ColumnHeaderHeight, DisplayRectangle.Width,
-                    Math.Max(0, DisplayRectangle.Bottom - ColumnHeaderHeight)), CombineMode.Intersect);
-            e.Graphics.TranslateTransform(-OffsetX, y);
-            Rectangle displayRect = DisplayRectangle;
-            for (int row = FirstVisibleRow; row < RowCount; row++)
+            using (Matrix transform = e.Graphics.Transform)
+            using (Region clip = e.Graphics.Clip)
             {
-                Rectangle rowRect = _rowLayout.GetRowBounds(row);
-                gridHeight += rowRect.Height;
-                if (rowRect.Y + y > displayRect.Bottom || (FrozenColumnCount > 0 && rowRect.Y + y == displayRect.Bottom))
-                    break;
-                else
-                    DrawRow(e, ref context, row, rowRect);
+                try
+                {
+                    if (FrozenColumnCount > 0)
+                        e.Graphics.SetClip(new Rectangle(0, ColumnHeaderHeight, DisplayRectangle.Width,
+                            Math.Max(0, DisplayRectangle.Bottom - ColumnHeaderHeight)), CombineMode.Intersect);
+                    e.Graphics.TranslateTransform(-OffsetX, y);
+                    Rectangle displayRect = DisplayRectangle;
+                    for (int row = FirstVisibleRow; row < RowCount; row++)
+                    {
+                        Rectangle rowRect = _rowLayout.GetRowBounds(row);
+                        gridHeight += rowRect.Height;
+                        if (rowRect.Y + y > displayRect.Bottom || (FrozenColumnCount > 0 && rowRect.Y + y == displayRect.Bottom))
+                            break;
+                        else
+                            DrawRow(e, ref context, row, rowRect);
+                    }
+
+                    if ((GridLineStyle & GridLineStyle.Vertical) == GridLineStyle.Vertical && UseColumns)
+                        DrawVerticalGridLines(e.Graphics, firstRowY);
+
+                    if (_dropPosition.Node != null && DragMode && HighlightDropPosition)
+                        DrawDropMark(e.Graphics);
+
+                }
+                finally
+                {
+                    e.Graphics.Transform = transform;
+                    e.Graphics.Clip = clip;
+                }
             }
-
-			if ((GridLineStyle & GridLineStyle.Vertical) == GridLineStyle.Vertical && UseColumns)
-				DrawVerticalGridLines(e.Graphics, firstRowY);
-
-			if (_dropPosition.Node != null && DragMode && HighlightDropPosition)
-                DrawDropMark(e.Graphics);
-
-            e.Graphics.Restore(bodyState);
             e.Graphics.ResetTransform();
             DrawScrollBarsBox(e.Graphics);
 
@@ -164,10 +174,20 @@ namespace Aga.Controls.Tree
 
             if (ShowLines)
             {
-                GraphicsState state = e.Graphics.Save();
-                ApplyColumnClip(e.Graphics, UseColumns && Columns.Count > 0 ? Columns[0] : null, rowRect.Y, rowRect.Height);
-                DrawLines(e.Graphics, node, rowRect);
-                e.Graphics.Restore(state);
+                using (Matrix transform = e.Graphics.Transform)
+                using (Region clip = e.Graphics.Clip)
+                {
+                    try
+                    {
+                        ApplyColumnClip(e.Graphics, UseColumns && Columns.Count > 0 ? Columns[0] : null, rowRect.Y, rowRect.Height);
+                        DrawLines(e.Graphics, node, rowRect);
+                    }
+                    finally
+                    {
+                        e.Graphics.Transform = transform;
+                        e.Graphics.Clip = clip;
+                    }
+                }
             }
 
 			DrawNode(node, context);
@@ -181,11 +201,21 @@ namespace Aga.Controls.Tree
 				if (c.IsVisible)
 				{
 					x += c.Width;
-					GraphicsState state = gr.Save();
-                    int bottom = (int)gr.ClipBounds.Bottom;
-                    ApplyColumnClip(gr, c, y, Math.Max(0, bottom - y));
-                    gr.DrawLine(SystemPens.InactiveBorder, x - 1, y, x - 1, bottom);
-                    gr.Restore(state);
+                    using (Matrix transform = gr.Transform)
+                    using (Region clip = gr.Clip)
+                    {
+                        try
+                        {
+                            int bottom = (int)gr.ClipBounds.Bottom;
+                            ApplyColumnClip(gr, c, y, Math.Max(0, bottom - y));
+                            gr.DrawLine(SystemPens.InactiveBorder, x - 1, y, x - 1, bottom);
+                        }
+                        finally
+                        {
+                            gr.Transform = transform;
+                            gr.Clip = clip;
+                        }
+                    }
 				}
 			}
 		}
@@ -245,14 +275,24 @@ namespace Aga.Controls.Tree
 					if (x + c.Width > ColumnOffset(c) && x - ColumnOffset(c) < DisplayRectangle.Width)
 					{
 						Rectangle rect = new Rectangle(x - ColumnOffset(c), 0, c.Width, ColumnHeaderHeight - 1);
-						GraphicsState state = gr.Save();
-                        int left = IsFrozen(c) ? 0 : FrozenWidth;
-                        int right = IsFrozen(c) ? Math.Min(FrozenWidth, DisplayRectangle.Width) : DisplayRectangle.Width;
-                        gr.SetClip(new Rectangle(left, 0, Math.Max(0, right - left), ColumnHeaderHeight), CombineMode.Intersect);
-                        gr.SetClip(rect, CombineMode.Intersect);
-						bool pressed = ((Input is ClickColumnState || reorder != null) && ((Input as ColumnState).Column == c));
-						c.Draw(gr, rect, Font, pressed, _hotColumn == c, true);
-						gr.Restore(state);
+                        using (Matrix transform = gr.Transform)
+                        using (Region clip = gr.Clip)
+                        {
+                            try
+                            {
+                                int left = IsFrozen(c) ? 0 : FrozenWidth;
+                                int right = IsFrozen(c) ? Math.Min(FrozenWidth, DisplayRectangle.Width) : DisplayRectangle.Width;
+                                gr.SetClip(new Rectangle(left, 0, Math.Max(0, right - left), ColumnHeaderHeight), CombineMode.Intersect);
+                                gr.SetClip(rect, CombineMode.Intersect);
+                                bool pressed = ((Input is ClickColumnState || reorder != null) && ((Input as ColumnState).Column == c));
+                                c.Draw(gr, rect, Font, pressed, _hotColumn == c, true);
+                            }
+                            finally
+                            {
+                                gr.Transform = transform;
+                                gr.Clip = clip;
+                            }
+                        }
 
 						if (reorder != null && reorder.DropColumn == c)
 							TreeColumn.DrawDropMark(gr, rect);
@@ -277,11 +317,21 @@ namespace Aga.Controls.Tree
 				if (item.Bounds.Right >= ColumnOffset(item.Control.ParentColumn) && item.Bounds.X - ColumnOffset(item.Control.ParentColumn) < DisplayRectangle.Width)
 				{
 					context.Bounds = item.Bounds;
-					GraphicsState state = context.Graphics.Save();
-                    ApplyColumnClip(context.Graphics, item.Control.ParentColumn, item.Bounds.Y, item.Bounds.Height);
-                    context.Graphics.SetClip(context.Bounds, CombineMode.Intersect);
-					item.Control.Draw(node, context);
-					context.Graphics.Restore(state);
+                    using (Matrix transform = context.Graphics.Transform)
+                    using (Region clip = context.Graphics.Clip)
+                    {
+                        try
+                        {
+                            ApplyColumnClip(context.Graphics, item.Control.ParentColumn, item.Bounds.Y, item.Bounds.Height);
+                            context.Graphics.SetClip(context.Bounds, CombineMode.Intersect);
+                            item.Control.Draw(node, context);
+                        }
+                        finally
+                        {
+                            context.Graphics.Transform = transform;
+                            context.Graphics.Clip = clip;
+                        }
+                    }
 				}
 			}
 		}
