@@ -2,7 +2,7 @@
 
 **Language:** [English](version.md)
 
-## version ss_2026.12.19_next5
+## version ss_2026.12.22
 
 - 位置移動を修正
   - ツールボタン 上下スナップと角スナップ、最大化の追加
