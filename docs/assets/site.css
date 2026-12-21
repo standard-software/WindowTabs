@@ -22,10 +22,7 @@ button[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
 .header{display:flex;align-items:center;gap:30px;min-height:100px;border-bottom:1px solid var(--line);position:relative;z-index:5}
 .brand{font-size:23px;font-weight:700;letter-spacing:-.7px;display:grid;grid-template-columns:35px auto;column-gap:10px;line-height:1.15}
 .edition{grid-column:2;font-size:12px;letter-spacing:1.8px;font-weight:650;margin-top:5px}
-.brand-icon{grid-row:span 2;position:relative;width:32px;height:34px;align-self:center}
-.brand-icon i{position:absolute;width:21px;height:26px;border:2px solid var(--ink);border-top:6px solid var(--ink);border-radius:4px;left:0;top:0;background:var(--bg)}
-.brand-icon i:nth-child(2){left:6px;top:4px}
-.brand-icon i:nth-child(3){left:12px;top:8px;background:var(--green)}
+.brand-icon{grid-row:span 2;width:34px;height:34px;align-self:center;display:block}
 .main-nav{display:flex;gap:26px;margin-left:auto;font-size:14px;font-weight:600}
 .preferences{display:flex;gap:10px;align-items:center;font-size:13px}
 .preferences select{max-width:150px;padding:8px 10px;min-height:40px;background:transparent}
