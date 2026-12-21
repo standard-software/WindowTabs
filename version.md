@@ -2,6 +2,8 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.22.1_next1
+
 ## version ss_2026.12.22.1
 
 - Fix: the Programs page showed no check boxes in the light theme (Issue#49)
