@@ -1,0 +1,27 @@
+/* Native-resolution photographs, scoped to the Japanese manual. */
+.guide-layout article,.chapter,.guide-start,.practice-steps li{min-width:0}
+.shot{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+.shot .image-link,.shot picture{width:var(--image-width);max-width:none}
+.shot img{width:var(--image-width)!important;max-width:none!important;height:auto!important}
+.guide-button-crops{display:flex;flex-wrap:wrap;gap:16px;align-items:start}
+.guide-button-crops .shot{margin:12px 0}
+.guide-edge-crops{display:flex;flex-wrap:wrap;gap:16px;align-items:start}
+.guide-edge-crops .shot{margin:8px 0}
+.snap-diagram{max-width:560px;margin:24px 0;padding:24px;background:var(--soft);color:var(--ink);--diagram-paper:var(--surface)}
+.story-svg{width:100%;height:auto;display:block;font:13px system-ui,sans-serif}
+.story-svg text{fill:currentColor}
+.snap-diagram figcaption{font-size:14px;margin-top:16px}
+.snap-diagram small{display:block;color:var(--muted);font-size:11px;margin-top:6px}
+.direction-comparison{gap:12px}
+.chapter .shot figcaption{line-height:1.7}
+@media(max-width:760px){.shot-native-wide figcaption::after{content:'↔ 横にスクロールして全体を見る';display:block;font-size:10px;color:var(--muted);margin-top:6px}}
+/* r32: each narrow source is a crop, never a resampled photograph. */
+.guide-layout .direction-comparison,.guide-layout .side-text-comparison{display:flex;flex-wrap:wrap;align-items:start;gap:20px}
+@media(max-width:760px){
+.shot-responsive,.shot-snap-panel-single,.shot-snap-panel-single-50{--image-width:314px!important}
+.shot-responsive img,.shot-snap-panel-single img,.shot-snap-panel-single-50 img{width:auto!important}
+}
+.four-edge-map{display:none}
+@media(max-width:760px){.four-edge-map{display:block;margin:20px 0;max-width:314px}.four-edge-map svg{max-width:100%;height:auto}.four-edge-map figcaption{font-size:13px}.four-edge-map small{display:block;font-size:11px;margin-top:6px}}
+.shot img{max-height:none!important}
+@media(max-width:760px){.practice-steps{padding-left:24px}.practice-steps li{padding-left:0}.practice-steps .shot{margin-inline:0}}

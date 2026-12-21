@@ -1,0 +1,83 @@
+/* Real product media. Every screenshot is capped at its intrinsic pixel width. */
+.shot{width:fit-content;max-width:100%;margin:24px auto;transform:none!important;overflow:visible}
+.shot .image-link,.shot picture{display:block;max-width:100%;width:fit-content;margin:auto;overflow:visible}
+.shot img{display:block;width:auto!important;max-width:100%!important;height:auto!important;position:static!important;transform:none!important;border-radius:0}
+.shot figcaption{font-size:12px;color:var(--muted);margin-top:12px;text-align:left}
+.shot-zoom{display:none}
+.film-hero{padding-top:64px;padding-bottom:70px}
+.film-hero h1{font-size:clamp(42px,5.7vw,82px);letter-spacing:-.055em;line-height:1.18;max-width:1100px;margin:25px 0}
+html[lang=ja] .film-hero h1{font-size:clamp(37px,5.2vw,74px);letter-spacing:-.055em}
+.film-intro{font-size:clamp(18px,2vw,26px);margin:24px 0 35px;color:var(--muted)}
+.film-frame{background:#0a0c11;border-radius:18px;overflow:hidden;box-shadow:0 28px 75px #10172c30;border:1px solid #ffffff22}
+.film-frame video{display:block;width:100%;height:auto;max-height:72vh;background:#0a0c11;object-fit:contain}
+.hero-actions{display:flex;align-items:center;gap:26px;flex-wrap:wrap;margin-top:30px}
+.compatibility{font-size:12px;color:var(--muted);margin-left:auto}
+.editorial-section{padding:100px 0;border-top:1px solid var(--line)}
+.editorial-section .feature-copy{max-width:890px}
+.feature-copy h2{font-size:clamp(30px,4vw,54px);line-height:1.35;letter-spacing:-.045em;margin:16px 0 22px;overflow-wrap:anywhere}
+.feature-copy p{max-width:640px;color:var(--muted);font-size:17px;line-height:1.85;margin:23px 0 18px}
+.feature-provenance{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.original-badge{font-size:11px;letter-spacing:.025em;border:1px solid currentColor;border-radius:4px;padding:5px 9px;color:var(--accent)}
+.feature-since{font-size:11px;letter-spacing:.03em;color:var(--muted)}
+.evidence{margin-top:48px;min-width:0}
+.opening>.wrap{display:grid;grid-template-columns:1fr;gap:15px}
+.opening .feature-copy{max-width:650px}
+.opening .evidence{margin:15px 0 0}
+.opening .shot{margin-right:0}
+.edge-editorial{background:#152b3a;color:#f3f7fc}
+.edge-editorial .feature-copy p,.edge-editorial figcaption,.edge-editorial .feature-since{color:#b6cad6}
+.edge-editorial .original-badge,.edge-editorial .text-link{color:#a8ccff}
+.edge-editorial .evidence{padding:24px 0}
+.identity-editorial .evidence{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:22px}
+.identity-editorial .shot-ShotTabColors{flex-basis:100%}
+.style-editorial{background:var(--surface)}
+.style-editorial .evidence>.shot{margin-left:0}
+.theme-pair{display:flex;flex-direction:column;gap:28px}
+.theme-pair .shot:first-child{margin-right:0}
+.theme-pair .shot:last-child{margin-left:0}
+.snap-editorial>.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:55px;align-items:center}
+.snap-editorial .evidence{margin:0;display:grid;justify-items:center}
+.snap-editorial .concept-art{margin:20px auto 0}
+.multi-editorial .evidence{padding:40px 0;background:var(--surface);border-radius:16px}
+.transfer-editorial .evidence{margin-top:40px}
+.continuity{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);padding:1px;margin-block:40px 100px;border:1px solid var(--line)}
+.continuity-card{padding:48px;background:var(--bg)}
+.continuity-card h2{font-size:29px;line-height:1.5}
+.continuity-card .feature-copy p{font-size:15px}
+.continuity-symbol{display:block;font-size:76px;line-height:1;color:var(--accent);margin-bottom:42px}
+.guide-directory{padding-bottom:80px}
+.guide-directory h2{font-size:30px}
+.guide-directory nav{display:grid;grid-template-columns:1fr 1fr;gap:0 50px}
+.guide-directory a{display:flex;gap:18px;align-items:center;padding:18px 0;border-bottom:1px solid var(--line);text-decoration:none}
+.guide-directory a>span:last-child{margin-left:auto}
+.directory-number{font-size:12px;color:var(--muted)}
+.download{padding:80px 55px;background:var(--surface);border-radius:18px;text-align:center;margin-bottom:80px}
+.download h2{font-size:clamp(32px,4vw,56px);line-height:1.3}
+.download .button{margin-top:20px}
+.download-license{font-size:12px;color:var(--muted)}
+.capture-comparison,.snap-sequence,.snap-mode-comparison{display:flex;flex-direction:column;gap:20px;align-items:flex-start}
+.chapter .shot{max-width:100%;width:fit-content}
+.settings-reference .shot{margin-inline:0}
+.concept-art{max-width:440px}
+@media(max-width:760px){
+.film-hero{padding-block:35px 45px}.film-hero h1{margin-top:20px}.film-intro{font-size:18px}.film-frame{border-radius:9px}.hero-actions{gap:20px}.compatibility{margin-left:0;width:100%}
+.editorial-section{padding:60px 0}.feature-copy h2{font-size:30px}.feature-copy p{font-size:15px}.evidence{margin-top:30px}.original-badge{font-size:10px}.feature-since{font-size:10px}
+.snap-editorial>.wrap{grid-template-columns:1fr;gap:35px}.continuity{grid-template-columns:1fr;margin-block:0 60px}.continuity-card{padding:32px 24px}.continuity-card h2{font-size:26px}.continuity-symbol{font-size:55px;margin-bottom:28px}.guide-directory nav{grid-template-columns:1fr}.guide-directory{padding-bottom:50px}.download{padding:45px 22px}.theme-pair{gap:10px}.multi-editorial .evidence{padding:20px 0}
+}
+.shot img{border:0!important;padding:0!important}
+.film-hero h1 .phrase{display:block;white-space:nowrap}
+.opening h2 .phrase{display:block;white-space:nowrap}
+.shot{width:var(--image-width);overflow-x:auto;overflow-y:hidden}
+.shot .image-link,.shot picture{width:var(--image-width);max-width:none}
+.shot img{width:var(--image-width)!important;max-width:none!important}
+@media(max-width:760px){
+html[lang=ja] .film-hero h1{font-size:30px;letter-spacing:-.05em}
+.opening h2{font-size:29px}
+.shot .image-link,.shot picture{max-width:100%;width:fit-content}
+.shot img{width:auto!important;max-width:100%!important}
+}
+@media(min-width:761px) and (max-width:1100px){.snap-editorial>.wrap{grid-template-columns:1fr}.snap-editorial .evidence{grid-template-columns:minmax(0,1fr)}}
+.snap-editorial .evidence{grid-template-columns:minmax(0,1fr)}
+.film-hero h1 wbr,.opening h2 wbr{display:none}
+.feature-copy h2 .phrase{display:inline-block;max-width:100%}
+.snap-button-key{display:flex;gap:10px;align-items:center;justify-content:center;font-size:13px;color:var(--muted);margin:14px 0}
