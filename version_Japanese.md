@@ -2,7 +2,10 @@
 
 **Language:** [English](version.md)
 
-## version ss_2026.12.22_next1
+## version ss_2026.12.22.1
+
+- 修正: ライトモードで、プログラムのページにチェックボックスが表示されなかった (Issue#49)
+  - ss_2026.12.16 から起きていた不具合
 
 ## version ss_2026.12.22
 
