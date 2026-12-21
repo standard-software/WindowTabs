@@ -452,6 +452,13 @@ module SettingsDpi =
     let pxFor control value = Dpi.px (forControl control) value
 
     let private treeScales = Runtime.CompilerServices.ConditionalWeakTable<TreeViewAdv, float ref>()
+    // Node controls other than check boxes that are centred in their column,
+    // with their design (96 dpi) width.
+    let private centeredControls = Runtime.CompilerServices.ConditionalWeakTable<NodeControl, int ref>()
+
+    /// Keep a node control centred in its column across DPI changes.
+    let registerCentered (control: NodeControl) (designWidth: int) =
+        centeredControls.GetValue(control, fun _ -> ref designWidth).Value <- designWidth
 
     /// The scale the settings windows are laid out for right now. 1.0 when
     /// none has been opened yet, so everything that reads this is inert
@@ -547,31 +554,19 @@ module SettingsDpi =
     /// dark-mode overpaint in DarkMode does.
     let winFormsGlyphSize() = px 13
 
-    // TreeViewAdv fixes its column header height in the constructor (20 px
-    // with visual styles on - treeviewadv/Aga.Controls/Tree/TreeViewAdv.cs:216)
-    // and exposes neither a setter nor a protected hook: the field is
-    // `private readonly int _columnHeaderHeight` (:28) and the property that
-    // reads it is `internal` (TreeViewAdv.Properties.cs:55). At 150% the
-    // scaled font no longer fits in 20 px, so the header text would be clipped
-    // top and bottom - one of the two failures the old "do not make this
-    // aware" comment warned about.
-    //
-    // Aga.Controls is referenced as a prebuilt assembly (WtProgram.fsproj),
-    // so reflection is the only way in without taking the treeviewadv/ sources
-    // into the solution. The field name is verifiable in-tree at the two
-    // source lines above. If a future rebuild renames it this is null and the
-    // header simply stays 20 px: a cosmetic regression at scaled DPI, not a
-    // crash, and 100% is unaffected either way.
-    let private headerHeightField =
-        try typeof<TreeViewAdv>.GetField("_columnHeaderHeight", Reflection.BindingFlags.Instance ||| Reflection.BindingFlags.NonPublic)
-        with _ -> null
+    /// The scale the tree was last laid out at (1.0 before the first pass).
+    let treeScale (tva: TreeViewAdv) =
+        match treeScales.TryGetValue tva with
+        | true, scale -> scale.Value
+        | _ -> 1.0
 
-    /// Height a TreeViewAdv column header needs for the font it is currently
-    /// using. Used both for Aga's own layout (via the field above) and by the
-    /// dark-mode header overpaint, so the two always agree. At scale 1.0 this
-    /// is the `max 24 (Font.Height + 8)` the dark overlay has always used.
+    /// Layout and dark overpaint share the measured height of all visible headers.
     let treeHeaderHeight (tva: TreeViewAdv) =
-        max (pxFor tva 24) (tva.Font.Height + pxFor tva 8)
+        let textHeight =
+            tva.Columns
+            |> Seq.filter (fun column -> column.IsVisible)
+            |> Seq.fold (fun height column -> max height (column.MeasureHeader(tva.Font).Height)) tva.Font.Height
+        max (pxFor tva 24) (textHeight + pxFor tva 8)
 
     // The 96-dpi design values a control was built with, captured the first
     // time it is scaled. Everything derived from them is then computed
@@ -780,6 +775,10 @@ module SettingsDpi =
             if factor <> 1.0 then
                 for column in tva.Columns do
                     column.Width <- max 1 (roundTo factor column.Width)
+            // Rounding at fractional DPI must not clip the longer header line.
+            for column in tva.Columns do
+                if column.Header <> null && column.Header.Contains("\n") then
+                    column.Width <- max column.Width (column.MeasureHeader(tva.Font).Width + Dpi.px toScale 12)
             let glyph = Dpi.px toScale NodeCheckBox.ImageSize
             let margins = design.leftMargins
             let mutable i = 0
@@ -790,6 +789,9 @@ module SettingsDpi =
                     // re-derive the margin from the column as it is now rather
                     // than scaling the old margin.
                     checkBox.LeftMargin <- max 0 ((checkBox.ParentColumn.Width - glyph) / 2)
+                | _ when control.ParentColumn <> null && fst (centeredControls.TryGetValue control) ->
+                    let width = Dpi.px toScale (snd (centeredControls.TryGetValue control)).Value
+                    control.LeftMargin <- max 0 ((control.ParentColumn.Width - width) / 2)
                 | _ ->
                     if i < margins.Length then
                         control.LeftMargin <- max 0 (Dpi.px toScale margins.[i])
@@ -797,8 +799,7 @@ module SettingsDpi =
             // Reset at 100% too: otherwise the enlarged native header remains
             // behind the smaller dark overlay after moving between monitors.
             // Layout, hit testing and overpaint must share the same height.
-            if headerHeightField <> null then
-                headerHeightField.SetValue(tva, box (treeHeaderHeight tva))
+            tva.ColumnHeaderHeight <- treeHeaderHeight tva
             tva.FullUpdate()
         with _ -> ()
 

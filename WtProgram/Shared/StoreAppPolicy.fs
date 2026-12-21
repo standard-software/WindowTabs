@@ -7,7 +7,7 @@ module StoreAppPolicy =
     let prefix = "aumid:"
     let marker = "StoreAppPaths"
     let settingKeys =
-        [ "IncludedPaths"; "ExcludedPaths"; "AutoGroupingPaths" ] @
+        [ "IncludedPaths"; "ExcludedPaths"; "AutoGroupingPaths"; "RestoreClosedTabPositionPaths" ] @
         [ for i in 1..10 -> sprintf "Category%dPaths" i ]
 
     let tryId (key: string) =

@@ -9,6 +9,11 @@ module ClosedTabClaim =
     let restoreMode isRestoreSeed wasHiddenAlive sameHandle =
         if isRestoreSeed || (wasHiddenAlive && sameHandle) then FullState else ColorsAndName
 
+    // Per-app opt-in only affects runtime claims; restart restoration keeps restoreMode.
+    let restoreModeForApp restoreClosedTabPosition isRestoreSeed wasHiddenAlive sameHandle =
+        if restoreClosedTabPosition then FullState
+        else restoreMode isRestoreSeed wasHiddenAlive sameHandle
+
     let sameIdentity (path, title) (otherPath, otherTitle) =
         AppPath.sameApp path otherPath && title = otherTitle
 

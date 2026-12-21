@@ -621,7 +621,7 @@ type Program() as this =
         try
             let settingsJson = settingsManager.settingsJson
             let categoryKeys = [ for i in 1..10 -> sprintf "Category%dPaths" i ]
-            let keys = [ "IncludedPaths"; "ExcludedPaths"; "AutoGroupingPaths" ] @ categoryKeys
+            let keys = [ "IncludedPaths"; "ExcludedPaths"; "AutoGroupingPaths"; "RestoreClosedTabPositionPaths" ] @ categoryKeys
             let stored = keys |> List.map (fun k -> (settingsJson.getStringArray k).def(List2()).list)
             let canonical = stored |> List.map AppPath.canonicalise
 
@@ -1486,7 +1486,14 @@ type Program() as this =
          | None -> false)
 
     member private this.closedTabRestoreMode(hwnd, info: ClosedTabInfo) =
-        ClosedTabClaim.restoreMode info.isRestoreSeed
+        let restorePosition =
+            try
+                let appPath = os.windowFromHwnd(hwnd).appPath
+                // An unresolved host must not apply its setting to another app.
+                not (String.IsNullOrEmpty appPath) && not (StoreAppPolicy.isHost appPath) &&
+                (this :> IProgram).getRestoreClosedTabPosition appPath
+            with _ -> false
+        ClosedTabClaim.restoreModeForApp restorePosition info.isRestoreSeed
             (hiddenAliveClosedTabs.value.Contains info.closedHwnd) (info.closedHwnd = hwnd)
 
     // Consume one specific cache entry (the one a peek settled on).
@@ -1577,7 +1584,7 @@ type Program() as this =
                 with _ -> ()
         | _ -> ()
 
-    // Seeds restore layout; closed tabs apply appearance and fall through to grouping.
+    // Seeds and opted-in apps restore layout; other closed tabs restore appearance.
     member this.tryClosedTabRestore(window:Window) =
         if this.suppressExplicitRestore(window.hwnd, window.text) then None else
         let exePath = try window.pid.processPath with _ -> ""
@@ -4335,6 +4342,19 @@ type Program() as this =
             os.windowsInZorder.where(this.isAppWindow).map(fun w ->
                 w.hwnd, w.appPath, Services.filter.getIsTabbingEnabledForWindow(w.hwnd))
 
+        member x.getRestoreClosedTabPosition procPath =
+            let paths = settingsManager.settingsJsonReadOnly.getStringArray("RestoreClosedTabPositionPaths").def(List2())
+            AppPath.containsApp paths.list procPath
+
+        member x.setRestoreClosedTabPosition procPath enabled =
+            let settingsJson = settingsManager.settingsJson
+            let paths = settingsJson.getStringArray("RestoreClosedTabPositionPaths").def(List2())
+            let newPaths =
+                if enabled then AppPath.addApp paths.list procPath
+                else AppPath.removeApp paths.list procPath
+            settingsJson.setStringArray("RestoreClosedTabPositionPaths", List2(newPaths))
+            settingsManager.settingsJson <- settingsJson
+
         member x.getAutoGroupingEnabled procPath =
             AppPath.containsApp settingsManager.settings.autoGroupingPaths.items.list procPath
 
@@ -4646,6 +4666,7 @@ type Program() as this =
             settings.autoGroupingPaths.items.iter(fun p -> paths.Add(p) |> ignore)
             // Collect from Category1Paths through Category10Paths
             let settingsJson = settingsManager.settingsJsonReadOnly
+            (settingsJson.getStringArray "RestoreClosedTabPositionPaths").def(List2()).iter(fun p -> paths.Add(p) |> ignore)
             (settingsJson.getStringArray StoreAppPolicy.marker).def(List2()).iter(fun p -> paths.Add(p) |> ignore)
             for i in 1..10 do
                 let categoryKey = sprintf "Category%dPaths" i
@@ -4665,8 +4686,10 @@ type Program() as this =
                     includedPaths = Set2(List2(AppPath.removeApp s.includedPaths.items.list procPath))
                     excludedPaths = Set2(List2(AppPath.removeApp s.excludedPaths.items.list procPath))
                     autoGroupingPaths = Set2(List2(AppPath.removeApp s.autoGroupingPaths.items.list procPath)) }
-            // Remove from Category1-10Paths and the initialization marker.
+            // Remove from closed-tab restoration, Category1-10Paths and the initialization marker.
             let settingsJson = settingsManager.settingsJson
+            let restorePaths = settingsJson.getStringArray("RestoreClosedTabPositionPaths").def(List2()).list
+            settingsJson.setStringArray("RestoreClosedTabPositionPaths", List2(AppPath.removeApp restorePaths procPath))
             let initialized = (settingsJson.getStringArray StoreAppPolicy.marker).def(List2()).list
             settingsJson.setStringArray(StoreAppPolicy.marker, List2(AppPath.removeApp initialized procPath))
             for i in 1..10 do

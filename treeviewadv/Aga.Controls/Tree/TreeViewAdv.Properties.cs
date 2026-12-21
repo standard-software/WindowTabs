@@ -52,7 +52,7 @@ namespace Aga.Controls.Tree
 			}
 		}
 
-		internal int ColumnHeaderHeight
+		public int ColumnHeaderHeight
 		{
 			get
 			{
@@ -61,6 +61,15 @@ namespace Aga.Controls.Tree
 				else
 					return 0;
 			}
+            set
+            {
+                if (value < 1) throw new ArgumentOutOfRangeException("value");
+                if (_columnHeaderHeight != value)
+                {
+                    _columnHeaderHeight = value;
+                    FullUpdate();
+                }
+            }
 		}
 
 		/// <summary>

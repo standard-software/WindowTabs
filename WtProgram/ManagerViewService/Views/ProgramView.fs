@@ -59,6 +59,7 @@ type ExeNode(procPath) as this =
     let mutable _isRunning = true
     let mutable _enableTabs = Services.filter.getIsTabbingEnabledForProcess(procPath)
     let mutable _enableAutoGrouping = Services.program.getAutoGroupingEnabled(procPath)
+    let mutable _restoreClosedTabPosition = Services.program.getRestoreClosedTabPosition(procPath)
     let initialCategoryNumber = Services.program.getCategoryNumber(procPath)
     let mutable _category1 = initialCategoryNumber = 1
     let mutable _category2 = initialCategoryNumber = 2
@@ -93,6 +94,11 @@ type ExeNode(procPath) as this =
         and set(newValue) =
             _enableAutoGrouping <- newValue
             Services.program.setAutoGroupingEnabled procPath _enableAutoGrouping
+    member this.restoreClosedTabPosition
+        with get() = _restoreClosedTabPosition
+        and set(newValue) =
+            _restoreClosedTabPosition <- newValue
+            Services.program.setRestoreClosedTabPosition procPath newValue
     member this.category1
         with get() = _category1
         and set(newValue) =
@@ -221,6 +227,7 @@ type ProgramView() as this=
 
     let invoker = InvokerService.invoker
     let mutable showAllSettings = false
+    let mutable designWidths : (TreeColumn * int) list = []
     let toolBar =
         let ts = ToolStrip()
         ThemedTooltip.attachToToolStrip ts |> ignore
@@ -245,7 +252,9 @@ type ProgramView() as this=
         ts.Renderer <- renderer
         let refreshBtn =
             let btn = ToolStripButton(Localization.getString("Refresh"))
-            btn.Click.Add <| fun _ -> this.populateNodes()
+            btn.Click.Add <| fun _ ->
+                this.resetColumnWidths()
+                this.populateNodes()
             btn
         ts.Items.Add(refreshBtn).ignore
         let separator = new ToolStripSeparator()
@@ -269,17 +278,23 @@ type ProgramView() as this=
         let tree = TreeViewAdv()
         let model = TreeModel()
         let nameColumn = TreeColumn(Localization.getString("ProcessName"), 200)
+        nameColumn.TooltipText <- Localization.getString("ProcessNameTooltip")
+        // Measure at the design DPI; SettingsDpi applies the monitor scale later.
+        use headerFont = new Font(tree.Font.FontFamily, tree.Font.SizeInPoints * 96.0f / 72.0f, tree.Font.Style, GraphicsUnit.Pixel)
+        let headerWidth (column: TreeColumn) = max 28 (column.MeasureHeader(headerFont).Width + 12)
         tree.UseColumns <- true
         tree.FrozenColumnCount <- 4
         tree.Columns.Add(nameColumn)
         tree.RowHeight <- 24
-        let addCheckBoxColumn displayName propName colWidth visibilityCheck =
+        let addCheckBoxColumn displayName propName tooltip visibilityCheck =
             let content =
                 match displayName with
                 | Some name -> name
                 | None -> Localization.getString(propName)
             let parentColumn =
-                let col = TreeColumn(content, colWidth)
+                let col = TreeColumn(content, 0)
+                col.Width <- headerWidth col
+                col.TooltipText <- tooltip
                 col.TextAlign <- HorizontalAlignment.Center
                 col
             tree.Columns.Add(parentColumn)
@@ -306,8 +321,12 @@ type ProgramView() as this=
                     e.Value <- false
             // Center the checkbox horizontally in the column
             // Checkbox size is 13 pixels (NodeCheckBox.ImageSize)
-            let checkboxSize = 13
-            control.LeftMargin <- (colWidth - checkboxSize) / 2
+            // and keep it centered when the user resizes the column.
+            let center () =
+                let checkboxSize = Dpi.px (SettingsDpi.treeScale tree) NodeControls.NodeCheckBox.ImageSize
+                control.LeftMargin <- max 0 ((parentColumn.Width - checkboxSize) / 2)
+            center ()
+            parentColumn.WidthChanged.Add(fun _ -> center ())
             control.EditEnabled <- true
             control.IsEditEnabledValueNeeded.Add <| fun e ->
                 let path = tree.GetPath(e.Node)
@@ -337,23 +356,31 @@ type ProgramView() as this=
              thisCategory || not (hasAnyCategory exeNode))
         // Delete column - shows [x] button for non-running process rows
         let deleteColumn =
-            let col = TreeColumn("", 24)
+            let col = TreeColumn(Localization.getString("DeleteProgramSettings"), 0)
+            col.Width <- headerWidth col
+            col.TooltipText <- Localization.getString("DeleteProgramSettingsTooltip")
             col.TextAlign <- HorizontalAlignment.Center
             col
         tree.Columns.Add(deleteColumn)
         let deleteBtn = NodeDeleteButton()
         deleteBtn.ParentColumn <- deleteColumn
-        deleteBtn.LeftMargin <- 3
+        let centerDelete () =
+            let buttonSize = Dpi.px (SettingsDpi.treeScale tree) 16
+            deleteBtn.LeftMargin <- max 0 ((deleteColumn.Width - buttonSize) / 2)
+        centerDelete ()
+        SettingsDpi.registerCentered deleteBtn 16
+        deleteColumn.WidthChanged.Add(fun _ -> centerDelete ())
         deleteBtn.DeleteClicked.Add(fun exeNode ->
             Services.program.removeProcessSettings(exeNode.processPath)
             model.Nodes.Remove(exeNode) |> ignore
         )
         tree.NodeControls.Add(deleteBtn)
-        addCheckBoxColumn (Some(Localization.getString("EnableTabs"))) "enableTabs" 50 None |> ignore
-        addCheckBoxColumn (Some(Localization.getString("EnableAutoGrouping"))) "enableAutoGrouping" 100 (Some(fun (exeNode:ExeNode) -> exeNode.enableTabs)) |> ignore
+        addCheckBoxColumn (Some(Localization.getString("EnableTabs"))) "enableTabs" (Localization.getString("EnableTabsTooltip")) None |> ignore
+        addCheckBoxColumn (Some(Localization.getString("RestoreClosedTabPosition"))) "restoreClosedTabPosition" (Localization.getString("RestoreClosedTabPositionTooltip")) (Some(fun (exeNode:ExeNode) -> exeNode.enableTabs)) |> ignore
+        addCheckBoxColumn (Some(Localization.getString("EnableAutoGrouping"))) "enableAutoGrouping" (Localization.getString("EnableAutoGroupingTooltip")) (Some(fun (exeNode:ExeNode) -> exeNode.enableTabs)) |> ignore
         for i in 1..10 do
-            let header = sprintf "%s%d" (Localization.getString("Category")) i
-            addCheckBoxColumn (Some header) (sprintf "category%d" i) 70 (Some(categoryVisibility i)) |> ignore
+            let header = sprintf "%s\n%d" (Localization.getString("Category").TrimEnd()) i
+            addCheckBoxColumn (Some header) (sprintf "category%d" i) (String.Format(Localization.getString("CategoryTooltip"), i)) (Some(categoryVisibility i)) |> ignore
         tree.NodeControls.Add(
             let control = NodeControls.NodeIcon()
             control.ParentColumn <- nameColumn
@@ -368,7 +395,10 @@ type ProgramView() as this=
             control.DataPropertyName <- "Text"
             control.LeftMargin <- 3
             control)
+        tree.ColumnHeaderHeight <- SettingsDpi.treeHeaderHeight tree
         tree.Model <- model
+        // Remember the design widths so Refresh can undo the user's resizing.
+        designWidths <- [ for column in tree.Columns -> column, column.Width ]
         tree,model
     let panel =
         let panel = Panel()
@@ -391,6 +421,16 @@ type ProgramView() as this=
 
     member this.refresh() =
         if not panel.IsDisposed then this.populateNodes()
+
+    member private this.resetColumnWidths() =
+        let scale = SettingsDpi.treeScale tree
+        for column, width in designWidths do
+            let w = Dpi.px scale width
+            column.Width <-
+                if column.Header <> null && column.Header.Contains("\n") then
+                    max w (column.MeasureHeader(tree.Font).Width + Dpi.px scale 12)
+                else w
+        tree.FullUpdate()
 
     member private this.populateNodes() =
 #if DEBUG

@@ -252,8 +252,48 @@ namespace Aga.Controls.Tree
             DrawContent(gr, bounds, font, clipText);
         }
 
+        // Measure explicit lines without wrapping; callers add their own cell padding.
+        public Size MeasureHeader(Font font)
+        {
+            int width = 0;
+            string[] lines = (Header ?? "").Replace("\r", "").Split('\n');
+            foreach (string line in lines)
+                width = Math.Max(width, TextRenderer.MeasureText(line, font, Size.Empty,
+                    TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width);
+            return new Size(width, font.Height * lines.Length);
+        }
+
+        // Draw each explicit line separately so vertical centering works in GDI too.
+        public void DrawHeaderText(Graphics gr, Rectangle bounds, Font font, Color color, int padding)
+        {
+            string[] lines = (Header ?? "").Replace("\r", "").Split('\n');
+            int y = bounds.Y + (bounds.Height - font.Height * lines.Length) / 2;
+            TextFormatFlags flags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine |
+                TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis |
+                TextFormatFlags.PreserveGraphicsTranslateTransform | TextFormatFlags.PreserveGraphicsClipping;
+            if (TextAlign == HorizontalAlignment.Center) flags |= TextFormatFlags.HorizontalCenter;
+            else if (TextAlign == HorizontalAlignment.Right) flags |= TextFormatFlags.Right;
+            foreach (string line in lines)
+            {
+                TextRenderer.DrawText(gr, line, font,
+                    new Rectangle(bounds.X + padding, y, Math.Max(0, bounds.Width - padding * 2), font.Height), color, flags);
+                y += font.Height;
+            }
+        }
+
         private void DrawContent(Graphics gr, Rectangle bounds, Font font, bool clipText = false)
         {
+            if (Header != null && Header.IndexOf('\n') >= 0)
+            {
+                Rectangle textBounds = bounds;
+                if (SortOrder != SortOrder.None)
+                {
+                    textBounds.Width -= SortMarkSize.Width + SortOrderMarkMargin;
+                    DrawSortMark(gr, bounds, textBounds.Right);
+                }
+                DrawHeaderText(gr, textBounds, font, SystemColors.ControlText, HeaderLeftMargin);
+                return;
+            }
             Rectangle innerBounds = new Rectangle(bounds.X + HeaderLeftMargin, bounds.Y,
                                    bounds.Width - HeaderLeftMargin - HeaderRightMargin,
                                    bounds.Height);

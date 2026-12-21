@@ -1019,7 +1019,7 @@ module DarkMode =
                         // SettingsDpi assigns this same height to Aga's native
                         // layout at every DPI, including a return to 100%.
                         // Keep overpaint aligned with the first content row.
-                        let columnHeaderHeight = SettingsDpi.treeHeaderHeight tva
+                        let columnHeaderHeight = tva.ColumnHeaderHeight
                         let headerRect = Rectangle(0, 0, cr.Width, columnHeaderHeight)
                         g.FillRectangle(bg, headerRect)
                         // Draw a subtle bottom rule for the header
@@ -1051,7 +1051,10 @@ module DarkMode =
                                     | HorizontalAlignment.Center -> StringAlignment.Center
                                     | _ -> StringAlignment.Near
                                 if not (String.IsNullOrEmpty(col.Header)) then
-                                    g.DrawString(col.Header, tva.Font, textBrush, r, format)
+                                    if col.Header.Contains("\n") then
+                                        col.DrawHeaderText(g, Rectangle(x, 0, col.Width, columnHeaderHeight - 1), tva.Font, darkText, headerPad)
+                                    else
+                                        g.DrawString(col.Header, tva.Font, textBrush, r, format)
                                 // Right divider — drawn in a slightly lighter
                                 // tone so it's visible against darkPanel.
                                 g.DrawLine(dividerPen, x + col.Width - 1, 2, x + col.Width - 1, columnHeaderHeight - 3)

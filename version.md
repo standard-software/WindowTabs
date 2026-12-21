@@ -4,6 +4,9 @@
 
 ## version ss_2026.12.22.1_next1
 
+- Programs: a per-app option to put a reopened closed tab back in its group
+  and place (Issue#46)
+
 ## version ss_2026.12.22.1
 
 - Fix: the Programs page showed no check boxes in the light theme (Issue#49)
