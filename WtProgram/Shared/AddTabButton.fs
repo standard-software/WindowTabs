@@ -197,6 +197,8 @@ module AddTabButton =
         let gap = leading + trailing - overlap
         gap - leading, gap - trailing
 
+    // tabStart, before, after and closeReservation are signed and may be
+    // negative: exposed body edges return outline padding to the tab area.
     type Layout = {
         closeEnds: (bool * int * int) list
         menuEnds: (bool * int * int) list
@@ -245,6 +247,58 @@ module AddTabButton =
         let reserved = sizes + before + after
         { closeEnds = close; menuEnds = menu; toolSlots = (if size > 0 then toolSlots else []); closeReservation = reserved; tabStart = firstSize + before
           tabLength = max 0 (total - reserved - add); addLength = add; before = before; after = after }
+
+    /// Expose the body edge of tabs at unoccupied strip ends. Keep button
+    /// anchors and neighbour spacing intact; every consumer uses this area.
+    let withEdgeInsets centered (leading, trailing) (layout: Layout) =
+        if centered || layout.tabLength <= 0 then layout else
+        let ends = layout.closeEnds @ layout.menuEnds
+        let first = if ends |> List.exists (fun (first, _, _) -> first) then 0 else max 0 leading
+        let last = if layout.addLength > 0 || (ends |> List.exists (fun (first, _, _) -> not first)) then 0 else max 0 trailing
+        { layout with tabStart = layout.tabStart - first
+                      tabLength = layout.tabLength + first + last
+                      closeReservation = layout.closeReservation - first - last
+                      before = layout.before - first; after = layout.after - last }
+
+    /// Match the sprite's floating-point allocation, including the mixed
+    /// uniform-to-fixed transition. Callers truncate to integer image widths.
+    let tabLengths area count pinnedCount pinnedMax normalMax overlap =
+        let normalCount = count - pinnedCount
+        let available = float area + float (max 0 (count - 1)) * overlap
+        let pinned =
+            if count <= 0 || pinnedCount = 0 || normalCount = 0 ||
+               (available - float pinnedCount * pinnedMax) / float normalCount >= 1.0 then pinnedMax
+            else available / float count
+        let normal =
+            if normalCount <= 0 then normalMax
+            else min normalMax ((available - float pinnedCount * pinned) / float normalCount)
+        pinned, normal
+
+    /// Search integer expansion totals, not pairs: widths depend only on
+    /// their sum. This also finds fixed points across discontinuous pinned
+    /// allocation boundaries. Prefer exact alignment; otherwise retain the
+    /// smallest inward gap without exceeding either actual body margin.
+    let withFittedEdgeInsets centered maxMargins marginsAt (layout: Layout) =
+        if centered || layout.tabLength <= 0 then layout else
+        let limit = withEdgeInsets false maxMargins layout
+        let mutable best = layout
+        let mutable bestGap = System.Int32.MaxValue
+        for total in 0 .. limit.tabLength - layout.tabLength do
+            let allowed = withEdgeInsets false (marginsAt (layout.tabLength + total)) layout
+            let firstMax = layout.tabStart - allowed.tabStart
+            let lastMax = allowed.tabLength - layout.tabLength - firstMax
+            let first = min firstMax total
+            let last = total - first
+            if last <= lastMax then
+                let gap = firstMax + lastMax - total
+                if gap < bestGap then
+                    bestGap <- gap
+                    best <- withEdgeInsets false (first, last) layout
+        best
+
+    /// Convert tab-area buttons exactly once before combining strip anchors.
+    let inStripCoordinates offset anchored plus =
+        anchored @ (plus |> List.map (fun (slot, rect) -> slot, offset rect))
 
     let layoutWithMenu wanted stripLength hasTabs showAdd atStart atEnd menuStart offsets =
         layoutWithTools wanted stripLength hasTabs showAdd atStart atEnd (if menuStart then [GroupMenu] else []) offsets

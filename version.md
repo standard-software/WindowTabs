@@ -12,6 +12,8 @@
   with an error
 - Choosing Quit in the error dialog now restarts WindowTabs, as the watchdog
   does, unless it had just restarted
+- Fix: with an edge distance of 0, the first and last tab now meet the
+  window's edge, as the tool buttons already did
 
 ## version ss_2026.12.22.1
 

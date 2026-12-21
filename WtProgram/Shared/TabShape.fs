@@ -27,6 +27,9 @@ open System.Drawing.Drawing2D
 //  * Cut trapezoids combine a diagonal side with one inset vertical side.
 // `strong` and `angular` stand their middle upright on that same column.
 module TabShape =
+    /// Icon size for a tab image, excluding the strip's one-pixel hairline.
+    let iconHeight px tabHeight = min (max (px 16) (tabHeight - px 8)) (px 24)
+
     let edgeBand = 18
 
     // Setting values (TabAppearanceInfo.tabShape).

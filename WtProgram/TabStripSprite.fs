@@ -323,8 +323,7 @@ type TabSprite<'id> = {
 
     member private this.iconSize =
         // Calculate icon size based on tab height, leaving some padding
-        let iconHeight = max (this.px 16) (this.size.height - this.px 8)
-        let iconHeight = min iconHeight (this.px 24)  // Cap at 24 design pixels
+        let iconHeight = TabShape.iconHeight this.px this.size.height
         Sz(iconHeight, iconHeight)
 
     member private this.iconLocation =
@@ -665,7 +664,7 @@ type TabStripSprite<'id> when 'id : equality = {
     // test keeps a squeezed tab clickable up to here.
     member private this.iconRight =
         let tabHeight = this.size.height - 1
-        let iconHeight = min (max (this.px 16) (tabHeight - this.px 8)) (this.px 24)
+        let iconHeight = TabShape.iconHeight this.px tabHeight
         float(this.px 18 + iconHeight)
     member private this.pinnedTabMinLen =
         this.iconRight + float(this.px 18)  // left edge + icon width + right padding
@@ -774,30 +773,12 @@ type TabStripSprite<'id> when 'id : equality = {
                     offset <- offset + tLen - this.tabOverlap
             Some(result)
 
-    // Pinned tab width: fixed at pinnedTabMaxLen unless space is too tight
-    member private this.pinnedTabLength =
-        if this.pinnedCount = 0 then this.pinnedTabMaxLen
-        else
-            let totalOverlap = float(max 0 (this.count - 1)) * this.tabOverlap
-            let availableWidth = float(this.size.width) + totalOverlap
-            let pinnedMaxTotal = float(this.pinnedCount) * this.pinnedTabMaxLen
-            let unpinnedRemaining = availableWidth - pinnedMaxTotal
-            // If unpinned tabs still have at least 1px each, keep pinned at max
-            if this.unpinnedCount = 0 || unpinnedRemaining / float(this.unpinnedCount) >= 1.0 then
-                this.pinnedTabMaxLen
-            else
-                // Everything too tight, use uniform width
-                availableWidth / float(this.count)
+    member private this.allocatedTabLengths =
+        AddTabButton.tabLengths this.size.width this.count this.pinnedCount
+            this.pinnedTabMaxLen this.unpinnedTabMaxLen this.tabOverlap
 
-    // Unpinned tab width: fills remaining space after pinned tabs
-    member private this.unpinnedTabLength =
-        if this.unpinnedCount = 0 then this.unpinnedTabMaxLen
-        else
-            let totalOverlap = float(max 0 (this.count - 1)) * this.tabOverlap
-            let availableWidth = float(this.size.width) + totalOverlap
-            let pinnedTotal = float(this.pinnedCount) * this.pinnedTabLength
-            let unpinnedAvailable = availableWidth - pinnedTotal
-            min (unpinnedAvailable / float(this.unpinnedCount)) this.unpinnedTabMaxLen
+    member private this.pinnedTabLength = fst this.allocatedTabLengths
+    member private this.unpinnedTabLength = snd this.allocatedTabLengths
 
     member private this.centeredPreview : TabStripSprite<'id> option =
         if not this.centered then None else
@@ -859,16 +840,16 @@ type TabStripSprite<'id> when 'id : equality = {
         }
     member private this.tabSprite (tab:'id) = this.tabSpriteRec(tab) :> ISprite
 
-    member private this.bgImage =
+    member private this.bgImageFor (size: Sz) =
         let bgColor =
             if this.transparent then Color.FromArgb(0, 0, 0, 0)
             else Color.FromArgb(1, 1, 1, 1)
         // Img rather than a bare Bitmap so this surface is pinned to 96 dpi
         // like every other one (see Drawing.fs).
-        let img = Img(if this.size.isEmptyArea then Sz(1, 1) else this.size)
+        let img = Img(if size.isEmptyArea then Sz(1, 1) else size)
         use gr = img.graphics
         do gr.SmoothingMode <- SmoothingMode.AntiAlias
-        let bounds = Rect(Pt(), this.size)
+        let bounds = Rect(Pt(), size)
         do  gr.FillRectangle(new SolidBrush(bgColor), bounds.Rectangle)
         img
 
@@ -1138,7 +1119,7 @@ type TabStripSprite<'id> when 'id : equality = {
     member this.sprite =
         {
             new ISprite with
-            member x.image = this.bgImage
+            member x.image = this.bgImageFor this.size
             member x.children =
                 // Z-order: when a multi-tab drag group is active, bring its
                 // members to the front (end of children = topmost),
@@ -1152,6 +1133,15 @@ type TabStripSprite<'id> when 'id : equality = {
         }
 
     member this.renderTab tab = this.tabSprite(tab).render
+
+    // Preserve sprite order and children while clipping at the strip surface.
+    member this.renderIn(size: Sz, start: int) =
+        let source = this.sprite
+        let shifted =
+            { new ISprite with
+                member x.image = this.bgImageFor size
+                member x.children = source.children.map (fun (at, child) -> Pt(at.x + start, at.y), child) }
+        shifted.render
 
     member this.render = this.sprite.render
 

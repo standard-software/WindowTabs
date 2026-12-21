@@ -725,9 +725,53 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let closeAll = this.resolvedCloseAll
         let size = this.logicalSizeOf edge
         let hasTabs = not (this.bandOf edge).isEmpty
-        AddTabButton.layoutWithTools (this.buttonWanted edge size) size.width hasTabs
-            (this.addButtonsEnabledOn edge) (Set.contains (edge, true) closeAll)
-            (Set.contains (edge, false) closeAll) (this.leadingToolSlots edge) (this.buttonOffsetsFor edge None closeAll)
+        let layout =
+            AddTabButton.layoutWithTools (this.buttonWanted edge size) size.width hasTabs
+                (this.addButtonsEnabledOn edge) (Set.contains (edge, true) closeAll)
+                (Set.contains (edge, false) closeAll) (this.leadingToolSlots edge) (this.buttonOffsetsFor edge None closeAll)
+        let a =
+            match edgePlacementCell.value.TryFind(edge) with
+            | Some(_, appearance, _) when edge <> TabEdges.Edge.Top -> appearance
+            | _ -> this.appearance
+        let band = Dpi.px (this.scaleOn edge) TabShape.edgeBand
+        let margins = TabShape.sideMargins a.tabMaxWidth band
+        // Scroll controls own the ends of overflowing horizontal-text strips.
+        let scrolling =
+            if not (this.isAcross edge) then false else
+            let rows = TabEdgeLayout.rowsWithMargins (Dpi.px (this.scaleOn edge)) a.tabHeight a.tabOverlap margins
+            let count = (this.bandOf edge).list.Length
+            count > 0 && (count - 1) * rows.pitch + rows.length > layout.tabLength
+        if not hasTabs || scrolling then layout
+        else
+            if this.isAcross edge then
+                AddTabButton.withEdgeInsets (this.isEdgeCentered edge) margins layout
+            else
+                let tabs = (this.bandOf edge).list
+                let pinned tab = pinnedTabsCell.value.contains(tab)
+                let pinnedCount = tabs |> List.filter pinned |> List.length
+                let px = Dpi.px (this.scaleOn edge)
+                let iconHeight = TabShape.iconHeight px (size.height - 1)
+                let pinnedMin = float (px 18 + iconHeight + px 18)
+                let pinnedMax = if a.tabPinnedTabWidthIcon then pinnedMin else max pinnedMin (float a.tabPinnedTabWidth)
+                // Match the sprite's idle alignment groups and their order.
+                let isStart tab =
+                    if edge = TabEdges.Edge.Top then
+                        tabAlignmentCell.value.tryFind(tab) |> Option.defaultValue TopLeft = TopLeft
+                    else this.getTabAlign tab = TopLeft
+                let startTabs, endTabs = List.partition isStart tabs
+                let ordered = startTabs @ endTabs
+                let firstPinned, lastPinned = pinned (List.head ordered), pinned (List.last ordered)
+                let marginsAt area =
+                    let pin, normal = AddTabButton.tabLengths area tabs.Length pinnedCount pinnedMax (float a.tabMaxWidth) (float a.tabOverlap)
+                    let margin width = TabShape.sideMargins (int width) band |> fst
+                    if slideCell.value.IsSome then
+                        // A drag can change the endpoints; keep both types safe.
+                        let smallest = if pinnedCount = 0 then normal elif pinnedCount = tabs.Length then pin else min pin normal
+                        let m = margin smallest
+                        m, m
+                    else margin (if firstPinned then pin else normal), margin (if lastPinned then pin else normal)
+                let maxMargins = TabShape.sideMargins (max a.tabMaxWidth (int pinnedMax)) band
+                AddTabButton.withFittedEdgeInsets (this.isEdgeCentered edge) maxMargins marginsAt layout
 
     // Use the decorator placement for both tabs and empty-edge drop targets.
     member private this.placementOf (edge: TabEdges.Edge) : (Rect * TabAppearanceInfo * float) option =
@@ -1136,13 +1180,22 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let sprite = ts.tabSpriteRec(t)
             ts.tabLocation t, sprite)
 
+    // Without buttons, draw directly into the physical strip surface.
+    member private this.directTabSurface edge =
+        let layout = this.buttonLayout edge
+        if layout.addLength <= 0 && layout.closeEnds.IsEmpty && layout.menuEnds.IsEmpty then
+            Some(this.logicalSizeOf edge, layout.tabStart)
+        else None
+
     // One strip's sprite drawn with bandSprites.
-    member private this.renderBand (ts: TabStripSprite<Tab>) : Img =
-        let img = Img(if ts.size.isEmptyArea then Sz(1, 1) else ts.size)
-        let g = img.graphics
+    member private this.renderBand (ts: TabStripSprite<Tab>, surface: (Sz * int) option) : Img =
+        let size, start = defaultArg surface (ts.size, 0)
+        let img = Img(if size.isEmptyArea then Sz(1, 1) else size)
+        use g = img.graphics
         let bg = if ts.transparent then Color.FromArgb(0, 0, 0, 0) else Color.FromArgb(1, 1, 1, 1)
         use brush = new SolidBrush(bg)
         g.FillRectangle(brush, Rect(Pt(), img.size).Rectangle)
+        g.TranslateTransform(float32 start, 0.0f)
         for (at, sprite) in List.rev (this.bandSprites ts) do
             g.DrawImageUnscaled((sprite :> ISprite).render.bitmap, at.Point)
         img
@@ -1480,9 +1533,10 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 if anchorLength > 0 || needFirst then this.buttonPositionsOn edge layout anchorLength needFirst
                 else [], 0, 0.0
             let plus = this.plusButtonsOn edge layout positions
-            let buttons =
-                if layout.closeEnds.IsEmpty && layout.menuEnds.IsEmpty then plus
-                else this.closeButtonOn edge layout positions leading firstTabStart @ (plus |> List.map (fun (slot, r) -> slot, this.offsetTabRect edge r))
+            let anchored =
+                if layout.closeEnds.IsEmpty && layout.menuEnds.IsEmpty then []
+                else this.closeButtonOn edge layout positions leading firstTabStart
+            let buttons = AddTabButton.inStripCoordinates (this.offsetTabRect edge) anchored plus
             let size = this.logicalSizeOf edge
             let width, height = if TabEdges.runsHorizontally edge then size.width, size.height else size.height, size.width
             buttons |> List.map (fun (slot, rect) -> slot, AddTabButton.clampRectangle width height rect)
@@ -1598,49 +1652,48 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // Paint the buttons after the tabs and the reserved area's background.
     // Drawing and input share addButtonsOn; all buttons are hidden during a slide.
     member private this.withAddButtons (edge: TabEdges.Edge) (tabs: Img) : Img =
-        let composed =
+        let img =
             try
                 let layout = this.buttonLayout edge
-                if layout.addLength <= 0 && layout.closeEnds.IsEmpty && layout.menuEnds.IsEmpty then None
-                else
-                    let logical = this.logicalSizeOf edge
-                    let horizontal = TabEdges.runsHorizontally edge
-                    let full = if horizontal then logical else Sz(logical.height, logical.width)
-                    let appearance, scale =
-                        match edgePlacementCell.value.TryFind(edge) with
-                        | Some((_, a, s)) when edge <> TabEdges.Edge.Top -> a, s
-                        | _ -> this.appearance, this.scale
-                    let buttons = this.addButtonsOn edge
-                    let hoverOf slot = addTabHoverCell.value = Some(edge, slot)
-                    let img = Img(Sz(max 1 full.width, max 1 full.height))
-                    try
-                        use g = img.graphics
-                        g.CompositingMode <- CompositingMode.SourceCopy
-                        let bg = if this.transparent then Color.FromArgb(0, 0, 0, 0) else Color.FromArgb(1, 1, 1, 1)
-                        use brush = new SolidBrush(bg)
-                        g.FillRectangle(brush, Rectangle(0, 0, img.width, img.height))
-                        let start, area = layout.tabStart, layout.tabLength
-                        if area > 0 then
-                            if horizontal then
-                                g.SetClip(Rectangle(start, 0, area, full.height))
-                                g.DrawImageUnscaled(tabs.bitmap, start, 0)
-                            else
-                                g.SetClip(Rectangle(0, start, full.width, area))
-                                g.DrawImageUnscaled(tabs.bitmap, 0, start)
-                            g.ResetClip()
-                        g.CompositingMode <- CompositingMode.SourceOver
-                        for (slot, r) in buttons do
-                            this.drawAddButton g r appearance scale (hoverOf slot) slot
-                        Some img
-                    with _ ->
-                        img.bitmap.Dispose()
-                        None
-            with _ -> None
-        match composed with
-        | Some img ->
-            tabs.bitmap.Dispose()
-            img
-        | None -> tabs
+                let logical = this.logicalSizeOf edge
+                let horizontal = TabEdges.runsHorizontally edge
+                let full = if horizontal then logical else Sz(logical.height, logical.width)
+                let appearance, scale =
+                    match edgePlacementCell.value.TryFind(edge) with
+                    | Some((_, a, s)) when edge <> TabEdges.Edge.Top -> a, s
+                    | _ -> this.appearance, this.scale
+                let buttons = this.addButtonsOn edge
+                let hoverOf slot = addTabHoverCell.value = Some(edge, slot)
+                let img = Img(Sz(max 1 full.width, max 1 full.height))
+                try
+                    use g = img.graphics
+                    g.CompositingMode <- CompositingMode.SourceCopy
+                    let bg = if this.transparent then Color.FromArgb(0, 0, 0, 0) else Color.FromArgb(1, 1, 1, 1)
+                    use brush = new SolidBrush(bg)
+                    g.FillRectangle(brush, Rectangle(0, 0, img.width, img.height))
+                    let start, area = layout.tabStart, layout.tabLength
+                    if area > 0 then
+                        if horizontal then
+                            g.SetClip(Rectangle(start, 0, area, full.height))
+                            g.DrawImageUnscaled(tabs.bitmap, start, 0)
+                        else
+                            g.SetClip(Rectangle(0, start, full.width, area))
+                            g.DrawImageUnscaled(tabs.bitmap, 0, start)
+                        g.ResetClip()
+                    g.CompositingMode <- CompositingMode.SourceOver
+                    for (slot, r) in buttons do
+                        this.drawAddButton g r appearance scale (hoverOf slot) slot
+                    img
+                with _ ->
+                    img.bitmap.Dispose()
+                    reraise()
+            with _ ->
+                // An area image has a different origin and size. Never present
+                // it as a fallback when strip composition fails.
+                tabs.bitmap.Dispose()
+                reraise()
+        tabs.bitmap.Dispose()
+        img
 
     // What the top strip's picture depends on besides its tabs.
     member private this.addButtonKey (edge: TabEdges.Edge) =
@@ -1668,14 +1721,16 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     // A strip written across, drawn: the rows in the view, and the scroll
     // buttons at its ends when they do not all fit.
-    member private this.renderAcross (edge: TabEdges.Edge) : Img =
+    member private this.renderAcross (edge: TabEdges.Edge, surface: (Sz * int) option) : Img =
         match this.acrossOf edge with
         | Some(layout) ->
-            let img = Img(Sz(max 1 layout.stripWidth, max 1 layout.stripLength))
-            let g = img.graphics
+            let size, start = defaultArg surface (Sz(layout.stripLength, layout.stripWidth), 0)
+            let img = Img(Sz(max 1 size.height, max 1 size.width))
+            use g = img.graphics
             let bg = if this.transparent then Color.FromArgb(0, 0, 0, 0) else Color.FromArgb(1, 1, 1, 1)
             use brush = new SolidBrush(bg)
             g.FillRectangle(brush, Rect(Pt(), img.size).Rectangle)
+            g.TranslateTransform(0.0f, float32 start)
             let state = g.Save()
             g.SetClip(Rectangle(0, layout.viewStart, layout.stripWidth, layout.viewLength))
             let dimmed: Set2<Tab> = this.effectiveDimmedTabs
@@ -2535,7 +2590,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                     let edgeActive = if otherEdges then zorderCell.value.tryHead else None
                     let key = ts.renderKey @ [ "sliver", box shrunk; "system", box systemAppearanceCell.value;
                                               "edgeActive", box (otherEdges, edgeActive);
-                                              "addTab", box (this.addButtonKey TabEdges.Edge.Top) ]
+                                              "addTab", box (this.addButtonKey TabEdges.Edge.Top);
+                                              "tabArea", box (this.buttonLayout TabEdges.Edge.Top) ]
                     let image, redrawn = renderCache.Get(key, fun () -> this.render(ts, shrunk))
                     Some(image, redrawn, ts, shrunk)
                 with _ ->
@@ -2760,13 +2816,18 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     /// An edge's strip as it is drawn now, of an edge other than the top
     /// (for the strip window, and for pictures made without one).
     member this.renderEdge (edge: TabEdges.Edge) : Img =
-        let tabs =
-            if TabEdges.runsHorizontally edge then
-                try this.renderBand (this.tsOn edge) with _ -> Img(Sz(1, 1))
-            elif this.isAcross edge then
-                try this.renderAcross edge with _ -> Img(Sz(1, 1))
-            else this.renderSide edge
-        this.withAddButtons edge tabs
+        try
+            let surface = this.directTabSurface edge
+            let tabs =
+                if TabEdges.runsHorizontally edge then this.renderBand (this.tsOn edge, surface)
+                elif this.isAcross edge then this.renderAcross (edge, surface)
+                else this.renderSide (edge, surface)
+            if surface.IsSome then tabs else this.withAddButtons edge tabs
+        with _ ->
+#if DEBUG
+            DragTrace.log (fun () -> sprintf "[strip] edge render failed edge=%A" edge)
+#endif
+            Img(Sz(1, 1))
 
     // The strip of an edge other than the top as its window shows it, and
     // where: the whole strip, or, while "hide inside tabs" has shrunk the
@@ -2775,7 +2836,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member this.presentEdge (edge: TabEdges.Edge) (bounds: Rect) : Img * Pt =
         let img = this.renderEdge edge
         let crop, at = this.edgePresentation(edge, bounds)
-        if crop.size = img.size then img, at
+        // A failed render returns a minimal image; never crop beyond it.
+        if img.size = Sz(1, 1) || crop.size = img.size then img, at
         elif crop.size.isEmptyArea then
             img.bitmap.Dispose()
             Img(Sz(1,1)), at
@@ -2786,15 +2848,17 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // Rotate each tab independently, preserving top-to-bottom strip order.
     // The right side can read downwards or retain its original upwards text.
     // Mirror the cross-axis offset with clockwise rotation to keep the baseline.
-    member private this.renderSide (edge: TabEdges.Edge) : Img =
+    member private this.renderSide (edge: TabEdges.Edge, surface: (Sz * int) option) : Img =
         try
             let ts = this.tsOn edge
             let logical = ts.size
-            let img = Img(Sz(max 1 logical.height, max 1 logical.width))
-            let g = img.graphics
+            let size, start = defaultArg surface (logical, 0)
+            let img = Img(Sz(max 1 size.height, max 1 size.width))
+            use g = img.graphics
             let bg = if this.transparent then Color.FromArgb(0, 0, 0, 0) else Color.FromArgb(1, 1, 1, 1)
             use brush = new SolidBrush(bg)
             g.FillRectangle(brush, Rect(Pt(), img.size).Rectangle)
+            g.TranslateTransform(0.0f, float32 start)
             for (pt, sprite) in List.rev (this.bandSprites ts) do
                 let tabImg = (sprite :> ISprite).render
                 let clockwise = this.sideTextClockwise edge
@@ -2816,7 +2880,14 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // process gets the same physical value from both, so the rate is always 0.)
     member private this.render(ts: TabStripSprite<Tab>, shrunk: bool) : Img =
         // Only the group's active tab is active across all edge bands.
-        let img = this.withAddButtons TabEdges.Edge.Top (if this.hasOtherEdges then this.renderBand ts else ts.render)
+        let surface = this.directTabSurface TabEdges.Edge.Top
+        let tabs =
+            if this.hasOtherEdges then this.renderBand (ts, surface)
+            else
+                match surface with
+                | Some(size, start) -> ts.renderIn(size, start)
+                | None -> ts.render
+        let img = if surface.IsSome then tabs else this.withAddButtons TabEdges.Edge.Top tabs
         if shrunk then
             // The clipped image is independent; release the full-size source.
             try img.clip(Rect(Pt(0, img.height - Dpi.px ts.scale 7), Sz(img.width, Dpi.px ts.scale 7)))
@@ -3891,16 +3962,6 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member this.dragGroup
         with get() : Tab list = dragGroupCell.value
         and set(value: Tab list) = dragGroupCell.set(value)
-
-    member this.renderTs(top) =
-        let ts = this.ts
-        let ts = 
-            { ts with
-                zorder = 
-                    match top with
-                    | Some(top) -> ts.zorder.moveToEnd((=)top)
-                    | None -> ts.zorder }
-        ts.render
 
     /// Match the top strip's owner (currently none). Visibility is controlled
     /// explicitly for every strip by the group's desktop state.
