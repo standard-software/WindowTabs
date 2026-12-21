@@ -1664,14 +1664,14 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         currentY: int,
         width: int,
         height: int,
-        ?ofGroup: bool, ?detachedEdges: TabEdges.Edge list, ?scale: float) : (int * int) =
+        ?ofGroup: bool, ?detachedEdges: TabEdges.Edge list, ?scale: float, ?freshGroup: bool) : (int * int) =
 
-        let topOnly = this.useTopOnlySnap(defaultArg ofGroup false)
+        let topOnly = this.useTopOnlySnap(defaultArg ofGroup false, ?freshGroup = freshGroup)
         let originalArea = workArea
         let workArea =
             if topOnly then workArea
-            else this.adjustWorkAreaForTabHeight(workArea, ofGroup = defaultArg ofGroup false, ?detachedEdges = detachedEdges)
-        let tabOffset = if topOnly then this.getTabHeightForSnap(?scale = scale) else 0
+            else this.adjustWorkAreaForTabHeight(workArea, ofGroup = defaultArg ofGroup false, ?detachedEdges = detachedEdges, ?freshGroup = freshGroup)
+        let tabOffset = if topOnly then this.getTabHeightForSnap(?scale = scale, ?freshGroup = freshGroup) else 0
         let minY = workArea.Top + tabOffset
         // Preserve leading tab margins when the group is too large, without resizing.
         let bottomY =
@@ -1722,13 +1722,13 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     // A cross-display move must keep the same reserved area during its final clamp.
     // Same-position moves keep the original, unreserved work-area clamp.
     member private this.clampPositionInWorkArea(position: string option, workArea: System.Drawing.Rectangle,
-                                                x: int, y: int, width: int, height: int, ?ofGroup: bool, ?detachedEdges: TabEdges.Edge list, ?scale: float) =
+                                                x: int, y: int, width: int, height: int, ?ofGroup: bool, ?detachedEdges: TabEdges.Edge list, ?scale: float, ?freshGroup: bool) =
         let area =
             if position.IsNone then workArea
-            elif this.useTopOnlySnap(defaultArg ofGroup false) then
-                let offset = this.getTabHeightForSnap(?scale = scale)
+            elif this.useTopOnlySnap(defaultArg ofGroup false, ?freshGroup = freshGroup) then
+                let offset = this.getTabHeightForSnap(?scale = scale, ?freshGroup = freshGroup)
                 System.Drawing.Rectangle(workArea.X, workArea.Y + offset, workArea.Width, workArea.Height - offset)
-            else this.adjustWorkAreaForTabHeight(workArea, ofGroup = defaultArg ofGroup false, ?detachedEdges = detachedEdges)
+            else this.adjustWorkAreaForTabHeight(workArea, ofGroup = defaultArg ofGroup false, ?detachedEdges = detachedEdges, ?freshGroup = freshGroup)
         max area.Left (min x (area.Right - width)), max area.Top (min y (area.Bottom - height))
 
     member private this.detachTabToScreen(hwnd: IntPtr, targetScreen: MonitorScreen, position: Option<string>) =
@@ -2247,9 +2247,17 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     static member snapSourceBounds(topOnly: bool, before: Rect, restored: Rect) =
         SnapGeometry.placementSourceBounds (SnapGeometry.GroupKeepSizeSnap topOnly) before restored
 
-    member private this.getTabHeightForSnap(?scale: float) =
+    // Fresh groups initialize this mode from global settings, not the source group.
+    member private this.snapMarginEnabled(freshGroup: bool) =
+        if not freshGroup then group.snapTabHeightMargin
+        else
+            try Services.settings.getValue("snapTabMarginMode") :?> string
+                |> SnapTabMarginMode.normalize |> SnapTabMarginMode.enabled
+            with _ -> false
+
+    member private this.getTabHeightForSnap(?scale: float, ?freshGroup: bool) =
         try
-            if TabBehaviorPolicy.reserveTopMargin group.snapTabHeightMargin (Services.settings.getValue("tabVerticalDirection") :?> string) then
+            if TabBehaviorPolicy.reserveTopMargin (this.snapMarginEnabled(defaultArg freshGroup false)) (Services.settings.getValue("tabVerticalDirection") :?> string) then
                 (group.tabAppearanceAt (defaultArg scale this.ts.scale)).tabHeight - 1
             else 0
         with | _ -> 0
@@ -2259,9 +2267,9 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     // (TabEdgeLayout.snapReserve); always-inside edges get no room. With the
     // top edge the only one this is getTabHeightForSnap's room above and
     // nothing else.
-    member private this.snapReserveFor (edges: TabEdges.Edge list) (workArea: System.Drawing.Rectangle) =
+    member private this.snapReserveFor (edges: TabEdges.Edge list) (workArea: System.Drawing.Rectangle) (freshGroup: bool) =
         try
-            if not group.snapTabHeightMargin then TabEdgeLayout.noReserve
+            if not (this.snapMarginEnabled(freshGroup)) then TabEdgeLayout.noReserve
             else
                 let scale =
                     try Dpi.scaleForRect(Rect(Pt(workArea.X, workArea.Y), Sz(max 1 workArea.Width, max 1 workArea.Height)))
@@ -2283,13 +2291,14 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                  |> List.map (TabEdges.fallback allowed)
         tabEdges |> List.distinct
 
-    member private this.useTopOnlySnap(ofGroup: bool) =
-        TabEdges.useTopOnlySnap this.ts.allowedEdges this.ts.edgesInUse ofGroup
+    member private this.useTopOnlySnap(ofGroup: bool, ?freshGroup: bool) =
+        if defaultArg freshGroup false then TabEdges.firstAllowed this.ts.allowedEdges = TabEdges.Edge.Top
+        else TabEdges.useTopOnlySnap this.ts.allowedEdges this.ts.edgesInUse ofGroup
 
-    member private this.adjustWorkAreaForTabHeight(workArea: System.Drawing.Rectangle, ?ofGroup: bool, ?detachedEdges: TabEdges.Edge list, ?scale: float) =
+    member private this.adjustWorkAreaForTabHeight(workArea: System.Drawing.Rectangle, ?ofGroup: bool, ?detachedEdges: TabEdges.Edge list, ?scale: float, ?freshGroup: bool) =
         let (x, y, width, height) =
-            if this.useTopOnlySnap(defaultArg ofGroup false) then
-                let tabHeight = this.getTabHeightForSnap(?scale = scale)
+            if this.useTopOnlySnap(defaultArg ofGroup false, ?freshGroup = freshGroup) then
+                let tabHeight = this.getTabHeightForSnap(?scale = scale, ?freshGroup = freshGroup)
                 let result = SnapGeometry.reserveTabHeight tabHeight (workArea.X, workArea.Y, workArea.Width, workArea.Height)
 #if DEBUG
                 WindowFrameMargin.trace (sprintf "geometry-compensation name=snap-reserve-tab-height group=%X amount=%d before=%A after=%A"
@@ -2297,7 +2306,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 #endif
                 result
             else
-                let reserve = this.snapReserveFor (this.snapEdges (defaultArg ofGroup false, detachedEdges)) workArea
+                let reserve = this.snapReserveFor (this.snapEdges (defaultArg ofGroup false, detachedEdges)) workArea (defaultArg freshGroup false)
                 let result = TabEdgeLayout.reserveArea reserve (workArea.X, workArea.Y, workArea.Width, workArea.Height)
 #if DEBUG
                 WindowFrameMargin.trace (sprintf "geometry-compensation name=snap-reserve-edges group=%X amount=%A before=%A after=%A"
@@ -2562,9 +2571,9 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         currentHeight: int,
         ?ofGroup: bool,
         ?detachedEdges: TabEdges.Edge list,
-        ?destinationScale: float) : (int * int * int * int) =
+        ?destinationScale: float, ?freshGroup: bool) : (int * int * int * int) =
         // Keep-size menu geometry shares its retained-axis rule with drag drops.
-        let workArea = this.adjustWorkAreaForTabHeight(workArea, defaultArg ofGroup false, ?detachedEdges = detachedEdges, ?scale = destinationScale)
+        let workArea = this.adjustWorkAreaForTabHeight(workArea, defaultArg ofGroup false, ?detachedEdges = detachedEdges, ?scale = destinationScale, ?freshGroup = freshGroup)
         let scale = Dpi.scaleForRect(Rect(Pt(workArea.X, workArea.Y), Sz(workArea.Width, workArea.Height)))
         let result = SnapGeometry.snapBoundsAtScale scale snapDirection (workArea.X, workArea.Y, workArea.Width, workArea.Height) currentWidth currentHeight
 #if DEBUG
@@ -2578,16 +2587,16 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         percent: int,
         workArea: System.Drawing.Rectangle,
         ?ofGroup: bool,
-        ?detachedEdges: TabEdges.Edge list) : (int * int * int * int) =
+        ?detachedEdges: TabEdges.Edge list, ?freshGroup: bool) : (int * int * int * int) =
         // Returns (x, y, width, height) for snap position with percentage
         // Snap right/left: width = workArea.Width * percent, height = full
         // Snap top/bottom: width = full, height = workArea.Height * percent
         let ofGroup = defaultArg ofGroup false
         let workArea =
             if snapDirection = "snapmaximizedesktop" then
-                this.adjustWorkAreaForTabHeight(System.Windows.Forms.SystemInformation.VirtualScreen, ofGroup, ?detachedEdges = detachedEdges)
+                this.adjustWorkAreaForTabHeight(System.Windows.Forms.SystemInformation.VirtualScreen, ofGroup, ?detachedEdges = detachedEdges, ?freshGroup = freshGroup)
             else
-                this.adjustWorkAreaForTabHeight(workArea, ofGroup, ?detachedEdges = detachedEdges)
+                this.adjustWorkAreaForTabHeight(workArea, ofGroup, ?detachedEdges = detachedEdges, ?freshGroup = freshGroup)
         let result = SnapGeometry.calculateSnapBoundsWithPercent snapDirection percent
                          (workArea.X, workArea.Y, workArea.Width, workArea.Height)
 #if DEBUG
@@ -3293,11 +3302,20 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
     // Resolve geometry without restoring, detaching, or moving any window.
     member private this.menuPlacementPreview(hwnd: IntPtr, detached: bool, target: MonitorScreen option,
-                                             position: string option, direction: string option, percent: int option) : Rect =
+                                             position: string option, direction: string option, percent: int option,
+                                             ?singleWindow: bool, ?freshGroup: bool, ?outerFrame: bool) : Rect =
         let pureMove = position = Some "movecenter"
-        let targets = if detached then this.actionTargetsInVisualOrder(hwnd) else []
+        let targets =
+            if not detached then []
+            elif defaultArg singleWindow false then [hwnd]
+            else this.actionTargetsInVisualOrder(hwnd)
         let seed = if detached then targets |> List.tryHead |> Option.defaultValue hwnd else group.topWindow
-        let edges = if detached then Some(targets |> List.map (fun h -> this.ts.edgeOf(Tab h))) else None
+        let edges =
+            if defaultArg freshGroup false then
+                // Matches WindowGroup.joinEdge for an empty group (StartsGroup).
+                Some [TabEdges.firstAllowed this.ts.allowedEdges]
+            elif detached then Some(targets |> List.map (fun h -> this.ts.edgeOf(Tab h)))
+            else None
         let window = os.windowFromHwnd(seed)
         let source = this.getCurrentScreenForWindow(seed)
         let area = (defaultArg target source).WorkingArea
@@ -3355,23 +3373,23 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             | None, _ when pureMove && not detached && target.IsSome ->
                 this.screenMovePlacementBounds(source, target.Value, position, bounds)
             | Some dir, Some pct ->
-                this.calculateSnapBoundsWithPercent(dir, pct, area, ofGroup = not detached, ?detachedEdges = edges)
+                this.calculateSnapBoundsWithPercent(dir, pct, area, ofGroup = not detached, ?detachedEdges = edges, ?freshGroup = freshGroup)
             | Some dir, None ->
-                this.calculateSnapBounds(dir, area, width, height, ofGroup = not detached, ?detachedEdges = edges)
+                this.calculateSnapBounds(dir, area, width, height, ofGroup = not detached, ?detachedEdges = edges, ?freshGroup = freshGroup)
             | None, _ ->
                 let x, y = this.calculatePositionInWorkArea(position, area, x, y, width, height,
-                                                          ofGroup = not detached, ?detachedEdges = edges, ?scale = scale)
+                                                          ofGroup = not detached, ?detachedEdges = edges, ?scale = scale, ?freshGroup = freshGroup)
                 let x, y =
                     if target.IsSome && (not detached || targets.Length <= 1) then
                         this.clampPositionInWorkArea(position, area, x, y, width, height,
-                                                     ofGroup = not detached, ?detachedEdges = edges, ?scale = scale)
+                                                     ofGroup = not detached, ?detachedEdges = edges, ?scale = scale, ?freshGroup = freshGroup)
                     else x, y
                 x, y, width, height
         let x, y, width, height = result
         if not detached && target.IsSome && not (source.Equals(target.Value)) &&
            position.IsNone && direction.IsNone && window.isMaximized && not window.isMinimized then
             Rect(Pt(area.X, area.Y), Sz(area.Width, area.Height))
-        elif normalSamePosition then
+        elif normalSamePosition || defaultArg outerFrame false then
             Rect(Pt(x, y), Sz(width, height))
         else
             FramePlacement.previewVisible seed margin direction.IsSome (Rect(Pt(x, y), Sz(width, height)))
@@ -3540,7 +3558,6 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             | _ -> item
         let preview detached target position direction percent () =
             Some(this.menuPlacementPreview(hwnd, detached, target, position, direction, percent))
-        let noPreview _ _ _ _ () = None
 
         // Build the "Snap Percent" submenu (e.g. "Snap 90%") containing Left/Right/Top/Bottom,
         // corner variants, and Center options at the given percent.
@@ -3754,12 +3771,32 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         // one flattened "New window (position) <display>" item per display,
         // spliced directly into the "New launch" menu.
         let newWindowPositionItems =
-            let launchStandaloneThen (postAction: TabStripDecorator -> IntPtr -> unit) =
+            // Resolve both preview and execution from the context tab, never the selection.
+            // Capture before launching: the new process can activate or move the source.
+            let placement target position (direction: string option) percent =
+                let sourceWindow = os.windowFromHwnd(hwnd)
+                let outerFrame = direction.IsNone && (sourceWindow.isMinimized || sourceWindow.isMaximized)
+                let bounds = this.menuPlacementPreview(hwnd, true, target, position, direction, percent,
+                                                       singleWindow = true, freshGroup = true, outerFrame = outerFrame)
+                bounds, outerFrame
+            let launchPreview target position direction percent () =
+                let bounds, outerFrame = placement target position direction percent
+                if not outerFrame then Some bounds
+                else
+                    let margin = group.snapshotPlacementMargin(hwnd)
+                    let normalMargin, measured = group.normalMoveMargin(hwnd)
+                    let dpi = max 96 (int (Math.Round(Dpi.scaleForRect bounds * 96.0)))
+                    if margin dpi <> (0,0,0,0) then Some bounds
+                    elif measured then
+                        // Convert the restored outer frame using cached normal-frame metrics.
+                        Some(FramePlacement.read hwnd normalMargin bounds)
+                    else None // No normal-frame measurement: do not label the outer frame as visible.
+            let launchStandaloneThen target position direction percent =
+                let initialBounds = placement None None None None
+                let finalBounds = placement target position direction percent
                 handleLaunchError (fun path ->
                     Services.program.launchStandaloneWindow processPath (fun newHwnd ->
-                        // The decorator for the new group is registered asynchronously on the group's thread,
-                        // and the new window needs a moment to settle before it can be repositioned.
-                        // Poll a few times until the decorator is available.
+                        // The decorator is registered asynchronously; allow the app to settle.
                         async {
                             do! Async.Sleep 200
                             let mutable attempts = 20
@@ -3769,7 +3806,28 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                 | Some(newDec) ->
                                     applied <- true
                                     try
-                                        newDec.group.invokeSync(fun () -> postAction newDec newHwnd)
+                                        newDec.group.invokeSync(fun () ->
+                                            let newWindow = os.windowFromHwnd(newHwnd)
+                                            newDec.group.beginUserPlacement()
+                                            if newWindow.isMinimized || newWindow.isMaximized then
+                                                newWindow.showWindow(ShowWindowCommands.SW_RESTORE)
+                                            let margin = newDec.group.capturePlacementMargin(newHwnd)
+                                            let place (bounds, outerFrame) =
+                                                let written =
+                                                    if outerFrame then
+                                                        // Same outer-frame meaning as moveDetached; this window
+                                                        // already belongs to its group, so no pending join is needed.
+                                                        let wanted = FramePlacement.target newHwnd margin bounds
+                                                        newWindow.move(wanted)
+                                                        wanted
+                                                    else FramePlacement.moveSnap newWindow margin bounds
+                                                newDec.group.recordInternalSnapGeometry(newHwnd)
+                                                if newDec.group.hasWindowMargin(newHwnd) then
+                                                    newDec.group.recordMarginApplied(newHwnd, written.width, written.height)
+                                            place initialBounds
+                                            if finalBounds <> initialBounds then place finalBounds
+                                            (direction |> Option.orElse position)
+                                            |> Option.iter newDec.applyGroupSnapRealign)
                                     with _ -> ()
                                 | None ->
                                     do! Async.Sleep 100
@@ -3779,26 +3837,26 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 CmiRegular({
                     text = Localization.getString("DetachTabSamePosition")
                     image = None
-                    click = (fun() -> launchStandaloneThen (fun _ _ -> ()))
+                    click = (fun() -> launchStandaloneThen None None None None)
                     flags = List2()
-                })
+                }) |> withPlacementPreview (launchPreview None None None None)
             let currentScreenExtraItems = [samePositionItem; CmiSeparator]
-            let moveFn = (fun pos -> launchStandaloneThen (fun d h -> d.moveTabGroupToPosition(h, pos)))
-            let snapFn = (fun dir -> launchStandaloneThen (fun d h -> d.moveTabGroupToSnap(h, dir)))
-            let snapPercentFn = (fun dir pct -> launchStandaloneThen (fun d h -> d.moveTabGroupToSnapWithPercent(h, dir, pct)))
+            let moveFn = (fun pos -> launchStandaloneThen None pos None None)
+            let snapFn = (fun dir -> launchStandaloneThen None None (Some dir) None)
+            let snapPercentFn = (fun dir pct -> launchStandaloneThen None None (Some dir) (Some pct))
             if this.getAllScreensSorted().Length > 1 then
                 // Multi-monitor: flattened "New window (position) <display>" items
-                buildPerDisplayPositionItems noPreview true false hwnd (Localization.getString("NewWindowPositionMenu")) currentScreenExtraItems
+                buildPerDisplayPositionItems launchPreview true false hwnd (Localization.getString("NewWindowPositionMenu")) currentScreenExtraItems
                     moveFn snapFn snapPercentFn
-                    (fun s pos -> launchStandaloneThen (fun d h -> d.moveTabGroupToScreen(h, s, pos)))
-                    (fun s dir -> launchStandaloneThen (fun d h -> d.moveTabGroupToScreenSnap(h, s, dir)))
-                    (fun s dir pct -> launchStandaloneThen (fun d h -> d.moveTabGroupToScreenSnapWithPercent(h, s, dir, pct)))
+                    (fun s pos -> launchStandaloneThen (Some s) pos None None)
+                    (fun s dir -> launchStandaloneThen (Some s) None (Some dir) None)
+                    (fun s dir pct -> launchStandaloneThen (Some s) None (Some dir) (Some pct))
             else
                 // Single monitor: one "New window (position)" submenu (unchanged)
                 [ CmiPopUp({
                     text = Localization.getString("NewWindowPositionMenu")
                     image = None
-                    items = List2(currentScreenExtraItems @ buildPositionMoveInnerItems (noPreview None) true moveFn snapFn snapPercentFn)
+                    items = List2(currentScreenExtraItems @ buildPositionMoveInnerItems (launchPreview None) true moveFn snapFn snapPercentFn)
                     flags = List2()
                 }) ]
 
