@@ -14,6 +14,8 @@
   does, unless it had just restarted
 - Fix: with an edge distance of 0, the first and last tab now meet the
   window's edge, as the tool buttons already did
+- Fix: a group holding a window that reports no invisible border (such as a
+  remote desktop app) drew its tabs 7 px past the visible frame
 
 ## version ss_2026.12.22.1
 

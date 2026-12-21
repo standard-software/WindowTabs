@@ -1121,14 +1121,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
     // An ordinary member supplies the shared invisible resize border.
     member private this.ordinaryFrameInsets =
-        let source =
-            group.windows.items.list
-            |> List.map (fun hwnd -> hwnd, group.hasWindowMargin(hwnd))
-            |> TabEdgeLayout.ordinaryFrameSource
-            |> Option.map (fun hwnd ->
-                let window = os.windowFromHwnd(hwnd)
-                hwnd, int (WinUserApi.GetDpiForWindow(hwnd)), window.isMaximized)
-        let read (hwnd, _, _) =
+        let read hwnd =
             try
                 let window = os.windowFromHwnd(hwnd)
                 if not window.isWindow || window.isMinimized then None
@@ -1143,7 +1136,17 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                         Some(frame.Left - bounds.left, frame.Top - bounds.top,
                              bounds.right - frame.Right, bounds.bottom - frame.Bottom)
             with _ -> None
-        ordinaryFrameSample <- TabEdgeLayout.frameSample ordinaryFrameSample source read
+        let preferred = ordinaryFrameSample |> Option.map (fun ((hwnd, _, _), _) -> hwnd)
+        let selected =
+            group.windows.items.list |> List.map (fun hwnd -> hwnd, group.hasWindowMargin(hwnd))
+            |> TabEdgeLayout.ordinaryFrameReading preferred read
+        let source =
+            selected |> Option.map fst
+            |> Option.map (fun hwnd ->
+                let window = os.windowFromHwnd(hwnd)
+                hwnd, int (WinUserApi.GetDpiForWindow(hwnd)), window.isMaximized)
+        let sample _ = selected |> Option.bind snd
+        ordinaryFrameSample <- TabEdgeLayout.frameSample ordinaryFrameSample source sample
         source |> Option.map (fun _ -> ordinaryFrameSample |> Option.map snd |> Option.defaultValue (0,0,0,0))
 
     // Every edge uses the same stable visible frame, including the top's ends.

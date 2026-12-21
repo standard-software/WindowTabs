@@ -17,9 +17,34 @@ module TabEdgeLayout =
     type Box = int * int * int * int
 
     /// Choose by stable membership, never by foreground or z-order.
+    /// Prefer nonzero success, then failure, then zero, in handle order.
+    /// Among failures, prefer the cached member if it is still ordinary.
+    /// Stop reading once a nonzero success makes later readings irrelevant.
+    let ordinaryFrameReading preferred read members =
+        let ordinary =
+            members |> List.filter (fun (_, hasMargin) -> not hasMargin)
+            |> List.sortBy fst
+        let rec choose failed zero remaining =
+            match remaining with
+            | [] -> if Option.isSome failed then failed else zero
+            | (memberId, _) :: rest ->
+                let insets = read memberId
+                let candidate = Some(memberId, insets)
+                match insets with
+                | Some value when value <> (0,0,0,0) -> candidate
+                | None ->
+                    let failed =
+                        if Some memberId = preferred || Option.isNone failed then candidate else failed
+                    choose failed zero rest
+                | _ -> choose failed (if Option.isSome zero then zero else candidate) rest
+        choose None None ordinary
+
     let ordinaryFrameSource members =
-        members |> List.filter (fun (_, hasMargin) -> not hasMargin)
-        |> List.map fst |> List.sort |> List.tryHead
+        let read memberId =
+            members |> List.find (fun (id, _, _) -> id = memberId)
+            |> fun (_, _, insets) -> insets
+        members |> List.map (fun (id, hasMargin, _) -> id, hasMargin)
+        |> ordinaryFrameReading None read |> Option.map fst
 
     /// Retain a failed reading only for the same member, DPI and window state.
     let frameSample previous source read =
