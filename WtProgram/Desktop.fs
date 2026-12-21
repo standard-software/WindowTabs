@@ -5,10 +5,17 @@ open System.Threading
 open System.Windows.Forms
 
 
-type GroupInfo() as this =
+type GroupInfo(seededCentered: Set<TabEdges.Edge>) as this =
     let Cell = CellScope(true, true)
     let windowsCell = Cell.create(List2())
     let mutable _isExited = false
+    // Publish accepted settings until their queued writes have reached the strip.
+    let settingsGate = obj()
+    let mutable settingsRevision = 0L
+    let mutable pendingCentered : (int64 * Set<TabEdges.Edge>) option = None
+    let mutable pendingToolbar : (int64 * string option) option = None
+    // Main-thread reservations retain each desktop's own restore state.
+    let mutable reservedTabStates = Map.empty<IntPtr, SavedTabState.SavedTab>
     let stripViewGate = obj()
     let mutable pendingStripView : (bool * VirtualDesktopGroups.StripView) option = None
 #if DEBUG
@@ -27,6 +34,7 @@ type GroupInfo() as this =
         let plugins = plugins.choose(id)
 
         let _group = WindowGroup(plugins)
+        _group.centeredTabEdges <- seededCentered
         _group.exited.Add <| fun _ ->
             _isExited <- true 
             ShutdownTrace.write "group ExitThread"
@@ -93,16 +101,26 @@ type GroupInfo() as this =
     // Reserve membership before posting, while resolving tab state on its owner.
     // Keep queued workspace arrivals from looking like an abandoned empty group.
     // This is called on the main thread, like addWindowWith's reservation.
-    member this.reserveWorkspaceWindows(hwnds: IntPtr list) =
+    member this.reserveWorkspaceWindows(hwnds: IntPtr list, ?savedStates: SavedTabState.SavedTab list) =
+        reservedTabStates <- defaultArg savedStates [] |> List.map (fun tab -> tab.hwnd, tab) |> Map.ofList
         windowsCell.map(fun current -> List2((current.list @ hwnds) |> List.distinct))
 
-    member this.addWindowWith(hwnd, add: WindowGroup -> unit) =
+    member this.pendingTabState(hwnd) =
+        if _group.visualOrderHwndsThreadSafe.contains((=) hwnd) then None
+        else reservedTabStates |> Map.tryFind hwnd
+
+    member this.addWindowWith(hwnd, add: WindowGroup -> unit, ?savedState: SavedTabState.SavedTab) =
+        reservedTabStates <-
+            match savedState with
+            | Some state -> reservedTabStates |> Map.add hwnd state
+            | None -> reservedTabStates |> Map.remove hwnd
         windowsCell.map <| fun l -> l.append hwnd
         this.invokeGroup <| fun () -> add this.group
 
     member private this.addWindow(hwnd, withDelay) =
         this.addWindowWith(hwnd, fun group -> group.addWindow(hwnd, withDelay))
     member private this.removeWindow hwnd =
+        reservedTabStates <- reservedTabStates |> Map.remove hwnd
         this.invokeGroup <| fun() -> this.group.removeWindow(hwnd)
     member private this.destroy() = this.invokeGroup <| fun() -> this.group.destroy()
     member private x.switchWindow(next, force) = this.invokeGroup <| fun() -> this.group.switchWindow(next, force)
@@ -122,11 +140,31 @@ type GroupInfo() as this =
         member x.switchWindow(next,force) = this.switchWindow(next, force)
         member x.activateIndex(index) = this.activateIndex(index)
         member x.centeredTabEdges
-            with get() = _group.centeredTabEdges
-            and set(value) = this.invokeGroup <| fun() -> _group.centeredTabEdges <- value
+            with get() = lock settingsGate (fun () ->
+                pendingCentered |> Option.map snd |> Option.defaultWith (fun () -> _group.centeredTabEdges))
+            and set(value) =
+                let revision = lock settingsGate (fun () ->
+                    settingsRevision <- settingsRevision + 1L
+                    pendingCentered <- Some(settingsRevision, value)
+                    settingsRevision)
+                this.invokeGroup <| fun() ->
+                    _group.centeredTabEdges <- value
+                    lock settingsGate (fun () ->
+                        if pendingCentered |> Option.exists (fun (r, _) -> r = revision) then
+                            pendingCentered <- None)
         member x.toolbarPosition
-            with get() = _group.ts.toolButtonsPositionThreadSafe
-            and set(value) = this.invokeGroup <| fun() -> _group.ts.setToolButtonsOverride(value)
+            with get() = lock settingsGate (fun () ->
+                pendingToolbar |> Option.map snd |> Option.defaultWith (fun () -> _group.toolbarPositionThreadSafe))
+            and set(value) =
+                let revision = lock settingsGate (fun () ->
+                    settingsRevision <- settingsRevision + 1L
+                    pendingToolbar <- Some(settingsRevision, value)
+                    settingsRevision)
+                this.invokeGroup <| fun() ->
+                    _group.setToolbarPosition(value)
+                    lock settingsGate (fun () ->
+                        if pendingToolbar |> Option.exists (fun (r, _) -> r = revision) then
+                            pendingToolbar <- None)
         member x.perGroupTabPositionValue
             with get() : string = _group.perGroupTabPositionValue
             and set(value:string) = this.invokeGroup <| fun() -> _group.perGroupTabPositionValue <- value
@@ -162,7 +200,7 @@ type GroupInfo() as this =
             // queued old pass must not confirm a newer click's destination.
             let state = VirtualDesktopGroups.Live.snapshot()
             this.invokeGroup <| fun() -> _group.applyDesktopState(shown, state)
-        member x.explicitTabAlign(hwnd) = _group.ts.explicitTabAlignThreadSafe(Tab(hwnd))
+        member x.explicitTabAlign(hwnd) = _group.explicitTabAlignThreadSafe(hwnd)
         member x.addWindowUnplaced(hwnd) =
             windowsCell.map <| fun l -> l.append hwnd
             let edge = Services.program.getWindowEdge(hwnd)
@@ -322,13 +360,13 @@ type Desktop(notify:IDesktopNotification) as this =
     member private this.isEmpty = this.groups.all(fun g -> g.isExited)
     member private this.isDragging = isDraggingCell.value || pendingSnapDrops > 0
     member private this.createGroup() =
-        let group = GroupInfo()
+        let seededCentered = TabEdgeSettings.initialCenteredEdges Services.settings.root
+        let group = GroupInfo(seededCentered)
         group.group.taskbarPositionChanged.Add(fun source -> invoker.asyncInvoke (fun () -> this.requestPositionOrder(source)))
         group.exited.Add(fun _ ->
             TaskbarAppId.setPositionMoving group.hwnd [] false
             invoker.asyncInvoke (fun () -> this.requestPositionOrder("group-removed")))
         this.requestPositionOrder("group-added")
-        let seededCentered = TabEdgeSettings.initialCenteredEdges Services.settings.root
         groupCell.map(fun g -> g.add(group))
         group.invokeGroup <| fun() -> 
             let ig = group.cast<IGroup>()
@@ -341,8 +379,6 @@ type Desktop(notify:IDesktopNotification) as this =
                     notify.dragDrop(hwnd, None, Some edge)
                     notify.dragEnd()
             ).ignore
-            // The strip exists only after the decorator is built.
-            group.group.centeredTabEdges <- seededCentered
         group.cast<IGroup>() 
 
     // (windowOffset removed: it had no callers and read the RAW, unscaled

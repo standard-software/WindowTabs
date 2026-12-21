@@ -275,6 +275,11 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     let zorderSnapshot = zorderCell.createSnapshot()
     let windowsSnapshot = windowsCell.createSnapshot()
     let _ts = ref None 
+    // GroupInfo publishes reservations before the strip is initialized.
+    [<VolatileField>]
+    let mutable pendingCenteredTabEdges = Set.empty<TabEdges.Edge>
+    [<VolatileField>]
+    let mutable pendingToolbarPosition : string option = None
     let inMoveSize = Cell.create(false)
     // Thread-safe mirror of inMoveSize for cross-thread reads (the main
     // thread's untabbable-window scan must spare groups whose child windows
@@ -447,6 +452,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     let sharedPlacementWrites = System.Collections.Generic.Dictionary<IntPtr, Rect * int>()
 
     member this.init(ts:TabStrip) =
+        ts.centeredTabEdges <- pendingCenteredTabEdges
+        ts.setToolButtonsOverride(pendingToolbarPosition)
         _ts := Some(ts)
         let stripHwnd = ts.hwnd
 #if DEBUG
@@ -1917,7 +1924,20 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                 sprintf "strip-preview-end strip=%X confirmed=%b" (this.ts.hwnd.ToInt64()) confirmed)
             true
 
-    member this.applyStripDesktop(shown: bool, view: VirtualDesktopGroups.StripView) = this.ts.withContentSource("desktop-pass", fun () -> this.withUpdate <| fun () ->
+    member this.applyStripDesktop(shown: bool, view: VirtualDesktopGroups.StripView) =
+        if isDestroyed.value then ()
+        else
+            match !_ts with
+            | None ->
+                // Visibility observes desktopHiddenCell during initialization.
+                // The view is retained, but appliedStripView stays unset so the
+                // next desktop pass still performs the full strip update.
+                desktopShown <- shown
+                stripView <- view
+                desktopHiddenCell.set(not shown)
+            | Some ts -> this.applyStripDesktopReady(ts, shown, view)
+
+    member private this.applyStripDesktopReady(ts: TabStrip, shown: bool, view: VirtualDesktopGroups.StripView) = ts.withContentSource("desktop-pass", fun () -> this.withUpdate <| fun () ->
         let view = { view with presence=view.presence |> Map.filter (fun h _ -> this.windows.contains h) }
         let unchanged = appliedStripView |> Option.exists (fun (oldShown, oldView) -> VirtualDesktopGroups.sameStripView shown oldShown view oldView)
         appliedStripView <- Some(shown, view)
@@ -2041,11 +2061,24 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         and set(value: Guid option) = desktopHomeValue <- value
     member this.desktopChanged = desktopChangedEvent.Publish
 
+    member this.explicitTabAlignThreadSafe(hwnd) =
+        !_ts |> Option.bind (fun ts -> ts.explicitTabAlignThreadSafe(Tab(hwnd)))
+    member this.toolbarPositionThreadSafe =
+        match !_ts with
+        | Some ts -> ts.toolButtonsPositionThreadSafe
+        | None -> pendingToolbarPosition
+    member this.setToolbarPosition(value) =
+        match !_ts with
+        | Some ts when not isDestroyed.value -> ts.setToolButtonsOverride(value)
+        | Some _ -> ()
+        | None -> pendingToolbarPosition <- value
+
     member this.isPinned(hwnd) = this.ts.isPinned(Tab(hwnd))
     // Thread-safe version for cross-thread reads (e.g., save from main thread)
-    member this.isPinnedThreadSafe(hwnd) = this.ts.isPinnedThreadSafe(Tab(hwnd))
+    member this.isPinnedThreadSafe(hwnd) = !_ts |> Option.exists (fun ts -> ts.isPinnedThreadSafe(Tab(hwnd)))
     // Real on-screen tab order for cross-thread reads (thread-safe snapshot)
-    member this.visualOrderHwndsThreadSafe = this.ts.visualOrderThreadSafe.map(fun (Tab h) -> h)
+    member this.visualOrderHwndsThreadSafe =
+        !_ts |> Option.map (fun ts -> ts.visualOrderThreadSafe.map(fun (Tab h) -> h)) |> Option.defaultValue (List2([]))
     member this.pinTab(hwnd) =
         this.ts.pinTab(Tab(hwnd))
         Services.program.setWindowPinned(hwnd, true)
@@ -2191,19 +2224,22 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         Services.program.setWindowFillColor(hwnd, color)
     member this.getTabFillColor(hwnd) = this.ts.getTabFillColor(Tab(hwnd))
     // Thread-safe versions for cross-thread reads
-    member this.getTabFillColorThreadSafe(hwnd) = this.ts.getTabFillColorThreadSafe(Tab(hwnd))
+    member this.getTabFillColorThreadSafe(hwnd) =
+        !_ts |> Option.bind (fun ts -> ts.getTabFillColorThreadSafe(Tab(hwnd)))
 
     member this.setTabUnderlineColor(hwnd, color : Color option) =
         this.ts.setTabUnderlineColor(Tab(hwnd), color)
         Services.program.setWindowUnderlineColor(hwnd, color)
     member this.getTabUnderlineColor(hwnd) = this.ts.getTabUnderlineColor(Tab(hwnd))
-    member this.getTabUnderlineColorThreadSafe(hwnd) = this.ts.getTabUnderlineColorThreadSafe(Tab(hwnd))
+    member this.getTabUnderlineColorThreadSafe(hwnd) =
+        !_ts |> Option.bind (fun ts -> ts.getTabUnderlineColorThreadSafe(Tab(hwnd)))
 
     member this.setTabBorderColor(hwnd, color : Color option) =
         this.ts.setTabBorderColor(Tab(hwnd), color)
         Services.program.setWindowBorderColor(hwnd, color)
     member this.getTabBorderColor(hwnd) = this.ts.getTabBorderColor(Tab(hwnd))
-    member this.getTabBorderColorThreadSafe(hwnd) = this.ts.getTabBorderColorThreadSafe(Tab(hwnd))
+    member this.getTabBorderColorThreadSafe(hwnd) =
+        !_ts |> Option.bind (fun ts -> ts.getTabBorderColorThreadSafe(Tab(hwnd)))
 
     member this.setTabAlign(hwnd, alignment : TabAlign) =
         if not (this.ts.isEdgeCentered (this.ts.edgeOf (Tab hwnd))) then
@@ -2215,8 +2251,15 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             this.ts.setTabsAlign(hwnds |> List.map Tab, alignment)
             hwnds |> List.iter (fun h -> Services.program.setWindowAlignment(h, Some(alignment)))
     member this.centeredTabEdges
-        with get() = this.ts.centeredTabEdges
-        and set(value) = this.ts.centeredTabEdges <- value
+        with get() =
+            match !_ts with
+            | Some ts -> ts.centeredTabEdges
+            | None -> pendingCenteredTabEdges
+        and set(value) =
+            match !_ts with
+            | Some ts when not isDestroyed.value -> ts.centeredTabEdges <- value
+            | Some _ -> () // Keep the last snapshot after destruction.
+            | None -> pendingCenteredTabEdges <- value
     member this.setEdgeAlign(edge, alignment) =
         this.ts.setEdgeAlign(edge, alignment)
         this.ts.visualOrder.iter(fun (Tab h as t) ->
@@ -2233,7 +2276,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             let restored = TabEdges.fallback this.ts.allowedEdges edge
             if restored <> this.ts.edgeOf(Tab(hwnd)) then this.ts.setTabEdge(Tab(hwnd), restored)
     member this.tabEdge(hwnd) = this.ts.edgeOf(Tab(hwnd))
-    member this.tabEdgeThreadSafe(hwnd) = this.ts.edgeOfThreadSafe(Tab(hwnd))
+    member this.tabEdgeThreadSafe(hwnd) =
+        !_ts |> Option.map (fun ts -> ts.edgeOfThreadSafe(Tab(hwnd))) |> Option.defaultValue TabEdges.Edge.Top
     member this.alignCountToLeft(hwnd) = this.ts.alignCountToLeft(Tab(hwnd))
     member this.alignCountToRight(hwnd) = this.ts.alignCountToRight(Tab(hwnd))
     member this.alignLeftTabs(hwnd, newAlignment) =
@@ -2295,7 +2339,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         if captionDragEnabled && desktopShown then this.windows.items.iter (CaptionDragTargets.add captionDragOwner)
         else this.windows.items.iter (CaptionDragTargets.remove captionDragOwner)
 
-    member this.hwnd = this.ts.hwnd
+    member this.hwnd = !_ts |> Option.map (fun ts -> ts.hwnd) |> Option.defaultValue IntPtr.Zero
 
     member private this.os : OS = _os
        
@@ -4180,11 +4224,13 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     // scan, which may find a live window of ours stranded at the iconic
     // position (-32000,-32000) after a restore; see the second pass of
     // adjustChildWindows for how that happened.
-    member this.reseatWindow(hwnd) = this.withUpdate <| fun() ->
+    member this.reseatWindow(hwnd) =
+        if (!_ts).IsNone || isDestroyed.value then () else this.withUpdate <| fun() ->
         if this.windows.contains(hwnd) && inMoveSize.value.not then
             this.adjustChildWindows()
 
-    member this.removeWindow(hwnd, ?activate: bool) = this.withUpdate <| fun() ->
+    member this.removeWindow(hwnd, ?activate: bool) =
+        if (!_ts).IsNone || isDestroyed.value then () else this.withUpdate <| fun() ->
         joinPlacements.Remove(hwnd) |> ignore
         addTabArrivals <- Map.remove hwnd addTabArrivals
         snapRoomBounds.Remove(hwnd) |> ignore

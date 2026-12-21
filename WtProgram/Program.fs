@@ -1123,12 +1123,13 @@ type Program() as this =
             let groupHwnd = (try group.hwnd with _ -> IntPtr.Zero)
             // Use the strip's real on-screen order; the visualOrder mirror
             // goes stale after pin/unpin normalization.
-            let order = group.visualOrderThreadSafe
+            let stripOrder = group.visualOrderThreadSafe
+            let order = if stripOrder.isEmpty then group.visualOrder else stripOrder
             let ownIndex =
                 order.tryFindIndex((=) hwnd)
                 |> Option.orElseWith (fun() -> group.visualOrder.tryFindIndex((=) hwnd))
                 |> Option.defaultValue -1
-            this.recordClosedTabIn(hwnd, groupHwnd, order.list, ownIndex)
+            this.recordClosedTabIn(hwnd, Some group, groupHwnd, order.list, ownIndex)
         with ex ->
             RestoreTrace.log (fun () -> sprintf "record hwnd=%X FAILED %s" (hwnd.ToInt64()) ex.Message)
 
@@ -1138,7 +1139,7 @@ type Program() as this =
         match windowLastGroup.value.tryFind(hwnd) with
         | Some(info) ->
             let strip = match info.groupRef with LiveStrip(s) -> s | SavedToken(t) -> t
-            try this.recordClosedTabIn(hwnd, strip, info.orderSnapshot, info.tabIndex)
+            try this.recordClosedTabIn(hwnd, None, strip, info.orderSnapshot, info.tabIndex)
             with ex -> RestoreTrace.log (fun () -> sprintf "record hwnd=%X FAILED %s" (hwnd.ToInt64()) ex.Message)
         | None ->
             match windowInfoCache.value.tryFind(hwnd) with
@@ -1164,7 +1165,7 @@ type Program() as this =
                     with _ -> None)
         not (ClosedTabClaim.canRecord hwnd (exePath, normalizeClosedTabTitle title) live)
 
-    member private this.recordClosedTabIn(hwnd: IntPtr, groupHwnd: IntPtr, order: IntPtr list, ownIndex: int) =
+    member private this.recordClosedTabIn(hwnd: IntPtr, sourceGroup: IGroup option, groupHwnd: IntPtr, order: IntPtr list, ownIndex: int) =
             // The two removal paths (HSHELL_WINDOWDESTROYED and the periodic
             // scan) can both see the window still in its group because removal
             // is async — record each closed hwnd only once.
@@ -1198,7 +1199,7 @@ type Program() as this =
                         // A burst is made of tabs closed just now, all of
                         // them holding their strip's real handle.
                         (match e.groupRef with
-                         | LiveStrip(h) -> h = groupHwnd
+                         | LiveStrip(h) -> groupHwnd <> IntPtr.Zero && h = groupHwnd
                          | SavedToken(_) -> false) &&
                         (now - e.closedAt).TotalSeconds < 5.0 &&
                         not (List.isEmpty e.orderSnapshot))
@@ -1218,15 +1219,21 @@ type Program() as this =
                 // strip gives every tab a side, so only the map can tell "this
                 // tab's own side" from "whatever side the group is on".
                 let owningGroup =
-                    this.desktop.groups.tryFind(fun g -> (try g.hwnd = groupHwnd with _ -> false))
+                    sourceGroup |> Option.orElseWith (fun () ->
+                        if groupHwnd = IntPtr.Zero then None
+                        else this.desktop.groups.tryFind(fun g -> try g.hwnd = groupHwnd with _ -> false))
                 let info = {
                     exePath = exePath
                     windowTitle = normalizeClosedTabTitle windowTitle
                     renamedTabName = windowNameOverride.value.tryFind(hwnd) |> Option.bind id
                     isPinned =
                         match owningGroup with
-                        | Some(g) when g.windows.contains((=) hwnd) -> g.isPinnedThreadSafe(hwnd)
-                        | _ -> windowPinned.value.contains(hwnd)
+                        | Some(g) when g.visualOrderThreadSafe.contains((=) hwnd) -> g.isPinnedThreadSafe(hwnd)
+                        | _ ->
+                            owningGroup |> Option.bind (fun g -> this.pendingGroupTabState(g, hwnd))
+                            |> Option.map (fun t -> t.isPinned)
+                            |> Option.orElseWith (fun () -> windowLastGroup.value.tryFind(hwnd) |> Option.map (fun info -> info.isPinned))
+                            |> Option.defaultWith (fun () -> windowPinned.value.contains(hwnd))
                     fillColor = windowFillColor.value.tryFind(hwnd)
                     underlineColor = windowUnderlineColor.value.tryFind(hwnd)
                     borderColor = windowBorderColor.value.tryFind(hwnd)
@@ -1251,7 +1258,9 @@ type Program() as this =
                     isRestoreSeed = false
                     isAmbiguous = false
                     savedGroupIndex = None
-                    savedDesktop = owningGroup |> Option.bind (fun g -> g.desktopHome)
+                    savedDesktop =
+                        owningGroup |> Option.bind (fun g -> g.desktopHome)
+                        |> Option.orElseWith (fun () -> windowLastGroup.value.tryFind(hwnd) |> Option.bind (fun info -> info.savedDesktop))
                     savedRect = None
                     seedSince = Some(now)
                     orderSnapshot = orderSnapshot
@@ -1280,7 +1289,7 @@ type Program() as this =
             |> Option.bind (fun g ->
                 if this.desktop.groups.any(fun x -> obj.ReferenceEquals(x, g)) then Some(g) else None)
         | LiveStrip(strip) ->
-            this.desktop.groups.tryFind(fun g -> (try g.hwnd = strip with _ -> false))
+            this.desktop.groups.tryFind(fun g -> strip <> IntPtr.Zero && (try g.hwnd = strip with _ -> false))
 
     // Hand a live group the settings of the saved group whose token has just
     // been bound to it.
@@ -1299,7 +1308,7 @@ type Program() as this =
             (match seededGroupMap.value.tryFind(token) with
              | Some(sg) -> obj.ReferenceEquals(sg, g)
              | None -> false)
-        | LiveStrip(strip) -> (try g.hwnd = strip with _ -> false)
+        | LiveStrip(strip) -> strip <> IntPtr.Zero && (try g.hwnd = strip with _ -> false)
 
     member private this.claimState(hwnd) =
         windowPinned.value.contains(hwnd), windowFillColor.value.tryFind(hwnd),
@@ -2321,14 +2330,16 @@ type Program() as this =
                             windowLastGroup.value.items.list
                             |> List.tryPick (fun (_, e) ->
                                 match e.groupRef with
-                                | LiveStrip(s) when s = groupHwnd &&
+                                | LiveStrip(s) when groupHwnd <> IntPtr.Zero && s = groupHwnd &&
                                                     (now - e.closedAt).TotalSeconds < 5.0 &&
                                                     List.contains hwnd e.orderSnapshot -> Some(e.orderSnapshot)
                                 | _ -> None)
                         let order =
                             match anchor with
                             | Some(o) -> o
-                            | None -> (try gi.visualOrderThreadSafe.list with _ -> [])
+                            | None ->
+                                let stripOrder = gi.visualOrderThreadSafe
+                                if stripOrder.isEmpty then gi.visualOrder.list else stripOrder.list
                         let ownIndex = order |> List.tryFindIndex ((=) hwnd) |> Option.defaultValue -1
                         let exePath, title =
                             match windowInfoCache.value.tryFind(hwnd) with
@@ -2338,7 +2349,9 @@ type Program() as this =
                             exePath = exePath
                             windowTitle = normalizeClosedTabTitle title
                             renamedTabName = windowNameOverride.value.tryFind(hwnd) |> Option.bind id
-                            isPinned = windowPinned.value.contains(hwnd)
+                            isPinned =
+                                this.pendingGroupTabState(gi, hwnd) |> Option.map (fun t -> t.isPinned)
+                                |> Option.defaultWith (fun () -> windowPinned.value.contains(hwnd))
                             fillColor = windowFillColor.value.tryFind(hwnd)
                             underlineColor = windowUnderlineColor.value.tryFind(hwnd)
                             borderColor = windowBorderColor.value.tryFind(hwnd)
@@ -2598,7 +2611,7 @@ type Program() as this =
             (ExplicitLaunch.active DateTime.Now (explicitWindows.value.tryFind(hwnd))).IsNone
         match group :> obj with
         | :? GroupInfo as gi ->
-            gi.addWindowWith(hwnd, fun wg ->
+            gi.addWindowWith(hwnd, (fun wg ->
                 let state = VirtualDesktopGroups.Live.snapshot()
                 let away = VirtualDesktopGroups.keepAway && VirtualDesktopGroups.Live.isFresh state &&
                            (VirtualDesktopGroups.Live.read state hwnd).presence = VirtualDesktopGroups.Away
@@ -2671,7 +2684,8 @@ type Program() as this =
                                                ?dockAfter=dockAfter))
                     else
                         wg.addWindow(hwnd, withDelay, ?alignment=alignment, ?pinned=pinned, ?restoreOrder=restoreOrder,
-                                     edge=edge, replaceHiddenSelection=replaceHiddenSelection, ?dockAfter=dockAfter))
+                                     edge=edge, replaceHiddenSelection=replaceHiddenSelection, ?dockAfter=dockAfter)),
+                ?savedState=(returningState |> Option.map (fun info -> { this.savedTabOfSeed info with hwnd = hwnd })))
         | _ -> group.addWindow(hwnd, withDelay)
         // Bind the saved group token after reserving this arrival. Its saved
         // tab state and position were already supplied to the insertion above.
@@ -3167,20 +3181,22 @@ type Program() as this =
     /// copies a tab from the maps (a drag into another group, a closed tab's
     /// record, the save) then copies this desktop's.
     member private this.publishTabState(g: IGroup, hwnd: IntPtr) =
-        if os.windowFromHwnd(hwnd).isWindow && g.visualOrderThreadSafe.contains((=) hwnd) then
-            windowEdges.map(fun m -> m.add hwnd (this.allowedWindowEdge (g.tabEdgeThreadSafe(hwnd))))
-        if g.isPinnedThreadSafe(hwnd) then windowPinned.set(windowPinned.value.add hwnd)
-        else windowPinned.set(windowPinned.value.remove hwnd)
-        match g.explicitTabAlign(hwnd) with
-        | Some(a) -> windowAlignment.set(windowAlignment.value.add hwnd a)
-        | None -> windowAlignment.set(windowAlignment.value.remove hwnd)
-        let colour (read: IntPtr -> Color option) (map: Cell<Map2<IntPtr, Color>>) =
-            match read hwnd with
-            | Some(c) -> map.set(map.value.add hwnd c)
-            | None -> map.set(map.value.remove hwnd)
-        colour g.getTabFillColorThreadSafe windowFillColor
-        colour g.getTabUnderlineColorThreadSafe windowUnderlineColor
-        colour g.getTabBorderColorThreadSafe windowBorderColor
+        // Reserved members have no strip state yet; keep their saved settings.
+        if g.visualOrderThreadSafe.contains((=) hwnd) then
+            if os.windowFromHwnd(hwnd).isWindow then
+                windowEdges.map(fun m -> m.add hwnd (this.allowedWindowEdge (g.tabEdgeThreadSafe(hwnd))))
+            if g.isPinnedThreadSafe(hwnd) then windowPinned.set(windowPinned.value.add hwnd)
+            else windowPinned.set(windowPinned.value.remove hwnd)
+            match g.explicitTabAlign(hwnd) with
+            | Some(a) -> windowAlignment.set(windowAlignment.value.add hwnd a)
+            | None -> windowAlignment.set(windowAlignment.value.remove hwnd)
+            let colour (read: IntPtr -> Color option) (map: Cell<Map2<IntPtr, Color>>) =
+                match read hwnd with
+                | Some(c) -> map.set(map.value.add hwnd c)
+                | None -> map.set(map.value.remove hwnd)
+            colour g.getTabFillColorThreadSafe windowFillColor
+            colour g.getTabUnderlineColorThreadSafe windowUnderlineColor
+            colour g.getTabBorderColorThreadSafe windowBorderColor
 
     /// A group for this desktop, made of the windows of another desktop's
     /// group that are here and have no group here: its windows shown on all
@@ -3574,12 +3590,21 @@ type Program() as this =
         let allowed = try TabEdgeSettings.allowedOf settingsManager.settingsJsonReadOnly with _ -> TabEdges.topOnly
         TabEdges.fallback allowed edge
 
+    member private this.pendingGroupTabState(g: IGroup, hwnd: IntPtr) : SavedTabState.SavedTab option =
+        match g with
+        | :? GroupInfo as gi -> gi.pendingTabState(hwnd)
+        | _ -> None
+
     member private this.windowEdgeInGroup(g: IGroup, hwnd: IntPtr) =
         let edge =
-            if (VirtualDesktopGroups.Live.shared()).Contains hwnd &&
-               (this.desktop.groups.list |> List.filter (fun group -> group.windows.contains((=) hwnd)) |> List.length) > 1 then
-                try g.tabEdgeThreadSafe(hwnd) with _ -> TabEdges.Edge.Top
-            else windowEdges.value.tryFind(hwnd) |> Option.defaultValue TabEdges.Edge.Top
+            match this.pendingGroupTabState(g, hwnd) with
+            | Some pending -> TabEdges.edgeOfSaved pending.edge
+            | None ->
+                if (VirtualDesktopGroups.Live.shared()).Contains hwnd &&
+                   (this.desktop.groups.list |> List.filter (fun group -> group.windows.contains((=) hwnd)) |> List.length) > 1 then
+                    if g.visualOrderThreadSafe.contains((=) hwnd) then g.tabEdgeThreadSafe(hwnd)
+                    else windowEdges.value.tryFind(hwnd) |> Option.defaultValue TabEdges.Edge.Top
+                else windowEdges.value.tryFind(hwnd) |> Option.defaultValue TabEdges.Edge.Top
         this.allowedWindowEdge edge
 
     // One live window as the file records it, and None for a handle that is no
@@ -3674,9 +3699,15 @@ type Program() as this =
             let stateIn (gi: IGroup) hwnd =
                 this.savedTabOfWindow allowed hwnd
                 |> Option.map (fun t ->
+                    let t =
+                        match this.pendingGroupTabState(gi, hwnd) with
+                        | Some pending -> { t with isPinned = pending.isPinned; edge = pending.edge }
+                        | None -> t
                     if marked.Contains hwnd then
-                        { t with onAllDesktops = true; isPinned = gi.isPinnedThreadSafe(hwnd)
-                                 edge = TabEdges.savedOfEdge (TabEdges.fallback allowed (try gi.tabEdgeThreadSafe(hwnd) with _ -> TabEdges.Edge.Top)) }
+                        if gi.visualOrderThreadSafe.contains((=) hwnd) then
+                            { t with onAllDesktops = true; isPinned = gi.isPinnedThreadSafe(hwnd)
+                                     edge = TabEdges.savedOfEdge (TabEdges.fallback allowed (gi.tabEdgeThreadSafe(hwnd))) }
+                        else { t with onAllDesktops = true }
                     else t)
             let liveGroups =
                 groupsNow
@@ -4028,7 +4059,7 @@ type Program() as this =
                             try
                                 match group :> obj with
                                 | :? GroupInfo as groupInfo ->
-                                    groupInfo.addWindowWith(hwnd, fun wg ->
+                                    groupInfo.addWindowWith(hwnd, (fun wg ->
                                         try
                                             wg.addWindow(hwnd, false, ?alignment=(e.align |> Option.map tabAlignOfSavedAlign),
                                                          pinned=e.isPinned, edge=TabEdges.edgeOfSaved e.edge)
@@ -4041,7 +4072,7 @@ type Program() as this =
 #if DEBUG
                                             finish false ("group-add-error-" + ex.GetType().Name)
 #endif
-                                            reraise())
+                                            reraise()), savedState=e)
                                 | _ ->
                                     group.addWindow(hwnd, false)
 #if DEBUG
@@ -4513,10 +4544,15 @@ type Program() as this =
                         let tabs = order |> List.filter (keeps i) |> List.map (fun hwnd ->
                             // Freeze each group's own state before its strip is destroyed.
                             // Global maps describe only the last group of a shared window.
+                            let pending = this.pendingGroupTabState(gi, hwnd)
+                            let fallbackEdge =
+                                pending |> Option.map (fun t -> TabEdges.edgeOfSaved t.edge)
+                                |> Option.orElseWith (fun () -> windowEdges.value.tryFind(hwnd))
+                                |> Option.defaultValue TabEdges.Edge.Top
                             { SavedTabState.ofHwnd hwnd with
-                                edge = TabEdges.savedOfEdge (this.allowedWindowEdge (if marked.Contains hwnd then (try gi.tabEdgeThreadSafe(hwnd) with _ -> TabEdges.Edge.Top) else windowEdges.value.tryFind(hwnd) |> Option.defaultValue TabEdges.Edge.Top))
+                                edge = TabEdges.savedOfEdge (this.allowedWindowEdge (if marked.Contains hwnd && inStrip.Contains hwnd then gi.tabEdgeThreadSafe(hwnd) else fallbackEdge))
                                 // A reserved arrival may not have reached the strip yet.
-                                isPinned = if inStrip.Contains hwnd then gi.isPinnedThreadSafe(hwnd) else windowPinned.value.contains(hwnd)
+                                isPinned = if inStrip.Contains hwnd then gi.isPinnedThreadSafe(hwnd) else pending |> Option.map (fun t -> t.isPinned) |> Option.defaultWith (fun () -> windowPinned.value.contains(hwnd))
                                 align = (if inStrip.Contains hwnd then gi.explicitTabAlign(hwnd) else windowAlignment.value.tryFind(hwnd)) |> Option.map savedAlignOfTabAlign
                                 renamedTabName = windowNameOverride.value.tryFind(hwnd) |> Option.bind id
                                 fillColor = (if inStrip.Contains hwnd then gi.getTabFillColorThreadSafe(hwnd) else windowFillColor.value.tryFind(hwnd)) |> Option.map colorToRRGGBBAA
@@ -4590,7 +4626,7 @@ type Program() as this =
                             // Reserve every member before any asynchronous insertion.
                             // Restore in place: cloaked members must not switch desktops.
                             valid |> List.iter (fun (_, t) -> StoreAppIdentity.markHostTab t.hwnd)
-                            gi.reserveWorkspaceWindows(valid |> List.map (fun (_, t) -> t.hwnd))
+                            gi.reserveWorkspaceWindows(valid |> List.map (fun (_, t) -> t.hwnd), savedStates=(valid |> List.map snd))
                             gi.invokeGroup <| fun () ->
                                 let wg = gi.group
                                 for rank, tab in valid do

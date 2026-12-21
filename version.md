@@ -8,6 +8,8 @@
   and place (Issue#46)
 - Fix: New window (position) now starts from the source window's frame,
   so every item shows a preview and Same position keeps the position
+- Fix: closing a tab right after a group was made could end WindowTabs
+  with an error
 
 ## version ss_2026.12.22.1
 
