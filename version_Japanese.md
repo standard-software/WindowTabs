@@ -2,6 +2,8 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.12.22_next1
+
 ## version ss_2026.12.22
 
 - 位置移動を修正

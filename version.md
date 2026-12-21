@@ -2,6 +2,8 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.22_next1
+
 ## version ss_2026.12.22
 
 - Move and snap
