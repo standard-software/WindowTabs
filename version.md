@@ -4,23 +4,6 @@
 
 ## version ss_2026.12.22.1_next5
 
-- Removed fading the tabs of inactive windows, with its setting
-
-## version ss_2026.12.22.1_next4
-
-- Snap panel: pick where the group goes on a map of your displays
-  - Move, Standard, 90%, 70%, 50% and 30%; from a tool button or the menus
-
-## version ss_2026.12.22.1_next3
-
-- Settings: the colour page headings drop the word "colour"
-
-## version ss_2026.12.22.1_next2
-
-- Tabs: rectangle tab shapes now draw the border on the window side too, at the same tab size
-
-## version ss_2026.12.22.1_next1
-
 - Programs: a per-app option to put a reopened closed tab back in its group
   and place (Issue#46)
 - Fix: New window (position) now starts from the source window's frame,
@@ -33,6 +16,12 @@
   window's edge, as the tool buttons already did
 - Fix: a group holding a window that reports no invisible border (such as a
   remote desktop app) drew its tabs 7 px past the visible frame
+- Tabs: rectangle tab shapes now draw the border on the window side too
+  - at the same tab size
+- Settings: the colour page headings drop the word "colour"
+- Snap panel: pick where the group goes on a map of your displays
+  - Move, Standard, 90%, 70%, 50% and 30%; from a tool button or the menus
+- Removed fading the tabs of inactive windows, with its setting
 
 ## version ss_2026.12.22.1
 
