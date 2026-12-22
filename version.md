@@ -2,6 +2,10 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.22.1_next3
+
+- Settings: the colour page headings drop the word "colour"
+
 ## version ss_2026.12.22.1_next2
 
 - Tabs: rectangle tab shapes now draw the border on the window side too, at the same tab size

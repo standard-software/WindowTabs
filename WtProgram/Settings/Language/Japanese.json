@@ -130,9 +130,9 @@
   "EditThemePrompt": "新しいテーマ名を入力してください:",
   "DeleteThemeHint": "空欄にしてOKを押すとテーマを削除できます。",
 
-  "AddTabButtonColorHeader": "ツールボタンの色",
-  "CloseAllTabsButtonColorHeader": "すべてのタブを閉じるボタンの色",
-  "TabColorHeader": "タブの色",
+  "AddTabButtonColorHeader": "ツールボタン",
+  "CloseAllTabsButtonColorHeader": "すべてのタブを閉じるボタン",
+  "TabColorHeader": "タブ",
   "TabColor": "背景色",
   "TextColor": "文字色",
   "BorderColor": "枠線色",

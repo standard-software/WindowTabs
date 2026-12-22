@@ -141,9 +141,9 @@ module Localization_English =
         ("CopyAllSavedThemes", "Copy user themes")
         ("PasteThemes", "Paste themes")
 
-        ("AddTabButtonColorHeader", "Tool button color")
-        ("CloseAllTabsButtonColorHeader", "Close-all-tabs button color")
-        ("TabColorHeader", "Tab Color")
+        ("AddTabButtonColorHeader", "Tool buttons")
+        ("CloseAllTabsButtonColorHeader", "Close-all-tabs button")
+        ("TabColorHeader", "Tabs")
         ("TabColor", "Background Color")
         ("TextColor", "Text Color")
         ("BorderColor", "Border Color")
