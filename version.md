@@ -2,6 +2,8 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.22.1_next2
+
 ## version ss_2026.12.22.1_next1
 
 - Programs: a per-app option to put a reopened closed tab back in its group

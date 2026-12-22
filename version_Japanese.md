@@ -2,6 +2,8 @@
 
 **Language:** [English](version.md)
 
+## version ss_2026.12.22.1_next2
+
 ## version ss_2026.12.22.1_next1
 
 - プログラム: 閉じたタブを開き直したとき、元のグループと位置に戻す設定を
