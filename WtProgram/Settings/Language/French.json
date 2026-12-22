@@ -172,7 +172,6 @@
   "TaskbarOrderActive": "Onglet actif en premier",
   "TaskbarOrderPosition": "Ordre de position des groupes d’onglets, puis ordre des onglets",
   "TaskbarOrderActiveNote": "Après un changement d’onglet actif, le sélecteur de tâches affiché avec Alt+Tab clignote.",
-  "HideInactiveTabs": "Estomper les onglets des fenêtres inactives",
   "HideTabsOnFullscreen": "Masquer les onglets quand la fenêtre est en plein écran",
   "HideTabsWhileMoving": "Masquer les onglets pendant le déplacement d'une fenêtre",
 

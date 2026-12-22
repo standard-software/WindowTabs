@@ -177,7 +177,6 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     let foregroundCell = Cell.create(None:Tab option)
     let prevForegroundCell = Cell.create(None)
     let sizeCell = Cell.create(Sz.empty)
-    let alphaCell = Cell.create(byte(0xFF))
     let locationCell = Cell.create(Pt.empty)
     // DPI scale of the monitor the strip is currently placed on (1.0 = 100%),
     // refreshed from every setPlacement. The process is Per-Monitor-V2 aware,
@@ -2566,7 +2565,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member this.topShows = not this.topBandEmpty
 
     member private this.update() =
-        if not destroyed && this.visible && (this.alpha < 255uy || not this.effectiveDimmedTabs.items.list.IsEmpty) then
+        if not destroyed && this.visible && not this.effectiveDimmedTabs.items.list.IsEmpty then
             TabGlass.refresh()
         let glassGeneration = TabGlass.generation()
         if destroyed then ()
@@ -2596,7 +2595,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 with _ ->
                     PerfTrace.count "stripRenderFailed"
                     None
-            let location, alpha = this.location, this.alpha
+            let location, alpha = this.location, 255uy
             match rendered with
             | Some(image, redrawn, ts, shrunk) ->
                 let unchanged =
@@ -2735,7 +2734,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                                     System.Runtime.InteropServices.Marshal.Copy(data.Scan0 + nativeint (y * data.Stride), pixels, y * img.width * 4, img.width * 4)
                             finally bitmap.UnlockBits(data)
                             let rects = this.dimmedRectsOn edge bounds
-                            let alpha = this.alpha
+                            let alpha = 255uy
                             let unchanged =
                                 match edgePresentations.TryGetValue(edge) with
                                 | true, (old, oldRects, point, size, opacity, glass) ->
@@ -2806,7 +2805,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let img = Img(if hit.size.isEmptyArea then Sz(1, 1) else hit.size)
         let g = img.graphics
         // Keep the expanded area hit-testable after applying window opacity.
-        let alpha = this.alpha
+        let alpha = 255uy
         let hitAlpha = TabEdges.receiverPixelAlpha alpha
         // Layered windows need nonzero alpha for hit testing. No visible border.
         g.Clear(Color.FromArgb(hitAlpha, 0, 0, 0))
@@ -3916,10 +3915,6 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member this.releaseDesktopSwitch() =
         contentHold <- None
         heldDesktopShared <- Set.empty
-
-    member this.alpha
-        with get() = alphaCell.value
-        and set(value) = alphaCell.set(value)
 
     member this.desktopNoticeTick with set(value: uint32 option) =
         if layeredWindowCell.value.IsSome then

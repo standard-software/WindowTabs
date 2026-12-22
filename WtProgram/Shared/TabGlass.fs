@@ -9,9 +9,8 @@ open System.Threading
 
 // Frosted glass under translucent tabs.
 //
-// A translucent tab (an inactive group with "fade out tabs on inactive
-// windows", or a tab whose window is on another virtual desktop) used to be
-// the tab drawn at half opacity, so whatever was behind it - desktop icons,
+// A translucent tab whose window is on another virtual desktop used to be
+// drawn at half opacity, so whatever was behind it - desktop icons,
 // their labels - showed through sharp and made the tab's own text hard to
 // read. Here the half that showed the screen shows the desktop wallpaper,
 // blurred, instead: the tab looks like frosted glass over the desktop.

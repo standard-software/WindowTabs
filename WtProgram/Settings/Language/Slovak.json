@@ -168,7 +168,6 @@
   "GroupTaskbarButtons": "Zlučovať tlačidlá panela úloh podľa skupín kariet",
   "GroupTaskbarButtonsNote": "Funguje iba pri zlučovaní tlačidiel panela úloh vo Windows (nastavenie so skrytými označeniami). Ak sú označenia zobrazené, má každé okno vlastné tlačidlo.",
   "TaskbarActiveTabFirst": "Umiestniť aktívnu kartu ako prvú v tlačidle panela úloh",
-  "HideInactiveTabs": "Zvýšiť priehľadnosť kariet neaktívnych okien",
   "HideTabsOnFullscreen": "Skryť karty pri zobrazení okna na celú obrazovku",
   "HideTabsWhileMoving": "Skryť karty pri presúvaní okna",
 

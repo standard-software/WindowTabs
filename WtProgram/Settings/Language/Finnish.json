@@ -168,7 +168,6 @@
   "GroupTaskbarButtons": "Yhdistä tehtäväpalkin painikkeet välilehtiryhmittäin",
   "GroupTaskbarButtonsNote": "Toimii vain, kun Windows yhdistää tehtäväpalkin painikkeet (tehtäväpalkin asetus, jossa selitteet piilotetaan). Kun selitteet näytetään, kullakin ikkunalla on oma painike.",
   "TaskbarActiveTabFirst": "Aseta aktiivinen välilehti ensimmäiseksi tehtäväpalkin painikkeessa",
-  "HideInactiveTabs": "Himmennä passiivisten ikkunoiden välilehdet",
   "HideTabsOnFullscreen": "Piilota välilehdet ikkunan ollessa koko näytössä",
   "HideTabsWhileMoving": "Piilota välilehdet ikkunaa siirrettäessä",
 

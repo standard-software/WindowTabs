@@ -172,7 +172,6 @@
   "TaskbarOrderActive": "Aktiver Tab zuerst",
   "TaskbarOrderPosition": "Nach Position der Tab-Gruppen, dann nach Tab-Reihenfolge",
   "TaskbarOrderActiveNote": "Nach dem Wechsel des aktiven Tabs flackert die mit Alt+Tab angezeigte Taskumschaltung.",
-  "HideInactiveTabs": "Tabs auf inaktiven Fenstern ausblenden",
   "HideTabsOnFullscreen": "Tabs im Vollbildmodus ausblenden",
   "HideTabsWhileMoving": "Tabs beim Verschieben eines Fensters ausblenden",
 

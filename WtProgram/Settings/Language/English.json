@@ -180,7 +180,6 @@
   "TaskbarOrderActive": "Active tab first",
   "TaskbarOrderPosition": "Tab group position order, then tab order",
   "TaskbarOrderActiveNote": "After you switch the active tab, the task switcher shown with Alt+Tab flickers.",
-  "HideInactiveTabs": "Fade out tabs on inactive windows",
   "HideTabsOnFullscreen": "Hide tabs when window is fullscreen",
   "HideTabsWhileMoving": "Hide tabs while moving a window",
 

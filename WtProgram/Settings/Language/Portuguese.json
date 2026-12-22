@@ -172,7 +172,6 @@
   "TaskbarOrderActive": "Guia ativa primeiro",
   "TaskbarOrderPosition": "Ordem de posição dos grupos de guias, depois ordem das guias",
   "TaskbarOrderActiveNote": "Após trocar a guia ativa, a tela de alternância de tarefas exibida com Alt+Tab pisca.",
-  "HideInactiveTabs": "Esmaecer guias em janelas inativas",
   "HideTabsOnFullscreen": "Ocultar guias quando a janela estiver em tela cheia",
   "HideTabsWhileMoving": "Ocultar guias ao mover uma janela",
 

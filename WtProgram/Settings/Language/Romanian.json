@@ -168,7 +168,6 @@
   "GroupTaskbarButtons": "Combină butoanele barei de activități pe grupuri de file",
   "GroupTaskbarButtonsNote": "Funcționează doar când Windows combină butoanele barei de activități (setare cu etichete ascunse). Cu etichetele afișate, fiecare fereastră își păstrează propriul buton.",
   "TaskbarActiveTabFirst": "Pune fila activă prima în butonul barei de activități",
-  "HideInactiveTabs": "Estompează filele ferestrelor inactive",
   "HideTabsOnFullscreen": "Ascunde filele când fereastra este pe ecran complet",
   "HideTabsWhileMoving": "Ascunde filele la mutarea ferestrei",
 

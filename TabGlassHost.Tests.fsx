@@ -24,12 +24,12 @@ let runs alphas dimmed s d =
     let mask = match dimmed with Some m -> Array.ofList m | None -> Array.create n false
     TabGlassMath.glassRuns row mask n s d
 
-// ----- glassRuns: an inactive group (whole window at 0x80) -----
-check "inactive: 0 and 1 never" (runs [ 0; 1 ] None 128 128 = [])
-check "inactive: opaque tab pixel" (runs [ 255 ] None 128 128 = [ (0, 1) ])
-check "inactive: half covered edge" (runs [ 127; 128 ] None 128 128 = [ (1, 2) ])
-check "inactive: runs split by a gap" (runs [ 255; 255; 0; 255 ] None 128 128 = [ (0, 2); (3, 4) ])
-check "inactive: run reaching the end" (runs [ 0; 200; 200 ] None 128 128 = [ (1, 3) ])
+// ----- glassRuns: a half-opacity input window (0x80) -----
+check "half-opacity: 0 and 1 never" (runs [ 0; 1 ] None 128 128 = [])
+check "half-opacity: opaque tab pixel" (runs [ 255 ] None 128 128 = [ (0, 1) ])
+check "half-opacity: half covered edge" (runs [ 127; 128 ] None 128 128 = [ (1, 2) ])
+check "half-opacity: runs split by a gap" (runs [ 255; 255; 0; 255 ] None 128 128 = [ (0, 2); (3, 4) ])
+check "half-opacity: run reaching the end" (runs [ 0; 200; 200 ] None 128 128 = [ (1, 3) ])
 check "window at opacity 1: only what it still catches" (runs [ 254; 255 ] None 1 128 = [ (1, 2) ])
 check "window at opacity 0" (runs [ 255 ] None 0 128 = [])
 

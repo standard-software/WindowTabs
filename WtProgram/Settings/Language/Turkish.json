@@ -172,7 +172,6 @@
   "TaskbarOrderActive": "Etkin sekme önce",
   "TaskbarOrderPosition": "Sekme gruplarının konum sırası, ardından sekme sırası",
   "TaskbarOrderActiveNote": "Etkin sekmeyi değiştirdikten sonra Alt+Tab ile gösterilen görev değiştirici titrer.",
-  "HideInactiveTabs": "Etkin olmayan pencerelerdeki sekmeleri soluklaştır",
   "HideTabsOnFullscreen": "Pencere tam ekranken sekmeleri gizle",
   "HideTabsWhileMoving": "Pencere taşınırken sekmeleri gizle",
 

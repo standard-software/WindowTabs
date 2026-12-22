@@ -172,7 +172,6 @@
   "TaskbarOrderActive": "作用中分頁優先",
   "TaskbarOrderPosition": "依分頁群組的位置順序，再依分頁順序排列",
   "TaskbarOrderActiveNote": "切換作用中的分頁後，按 Alt+Tab 顯示的工作切換畫面會閃爍。",
-  "HideInactiveTabs": "將非活動視窗的分頁變為半透明",
   "HideTabsOnFullscreen": "全螢幕視窗時隱藏分頁",
   "HideTabsWhileMoving": "移動視窗時隱藏分頁",
 

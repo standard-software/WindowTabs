@@ -172,7 +172,6 @@
   "TaskbarOrderActive": "Scheda attiva per prima",
   "TaskbarOrderPosition": "Ordine di posizione dei gruppi di schede, poi ordine delle schede",
   "TaskbarOrderActiveNote": "Dopo il cambio della scheda attiva, la schermata di selezione delle attività mostrata con Alt+Tab sfarfalla.",
-  "HideInactiveTabs": "Dissolvi le schede delle finestre inattive",
   "HideTabsOnFullscreen": "Nascondi le schede quando la finestra è a schermo intero",
   "HideTabsWhileMoving": "Nascondi le schede durante lo spostamento di una finestra",
 

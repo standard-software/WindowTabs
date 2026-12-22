@@ -168,7 +168,6 @@
   "GroupTaskbarButtons": "Kombiner knapper på proceslinjen for fanegrupper",
   "GroupTaskbarButtonsNote": "Virker kun når Windows kombinerer knapper på proceslinjen (indstilling med skjulte etiketter). Når etiketter vises, beholder hvert vindue sin egen knap.",
   "TaskbarActiveTabFirst": "Placer den aktive fane først i proceslinjeknappen",
-  "HideInactiveTabs": "Nedton faner på inaktive vinduer",
   "HideTabsOnFullscreen": "Skjul faner når vinduet er i fuld skærm",
   "HideTabsWhileMoving": "Skjul faner mens et vindue flyttes",
 

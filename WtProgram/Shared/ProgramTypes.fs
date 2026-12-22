@@ -30,7 +30,6 @@ type SettingsRec = {
     version: string
     tabAppearance: TabAppearanceInfo
     runAtStartup: bool
-    hideInactiveTabs: bool
     groupTaskbarButtons: bool
     taskbarOrderMode: string
     taskbarOrderDelayMilliseconds: int

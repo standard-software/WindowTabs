@@ -23,17 +23,7 @@ type GroupInfo(seededCentered: Set<TabEdges.Edge>) as this =
 #endif
     let desktopInvoker = InvokerService.invoker
     let (_group, invoker) = ThreadHelper.startOnThreadAndWait <| fun() ->
-        let plugins = List2<_>([
-            None // MouseScrollPlugin disabled - mouse wheel tab switching removed
-            // Ctrl+1 .. Ctrl+9 used to be a low-level keyboard hook plugin
-            // here (NumericTabHotKeyPlugin). The number keys are
-            // RegisterHotKey hot keys now, owned by Program together with
-            // Next / Previous Tab: see HotKeyPolicy and Program.syncHotKeys.
-            Some(HideTabsOnInactiveGroupPlugin().cast<IPlugin>())
-            ])
-        let plugins = plugins.choose(id)
-
-        let _group = WindowGroup(plugins)
+        let _group = WindowGroup(List2<IPlugin>())
         _group.centeredTabEdges <- seededCentered
         _group.exited.Add <| fun _ ->
             _isExited <- true 

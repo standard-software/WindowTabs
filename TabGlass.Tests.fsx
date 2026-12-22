@@ -70,7 +70,7 @@ let compose (pixel: byte * byte * byte * byte) (back: byte * byte * byte * byte)
 let black = 0uy, 0uy, 0uy, 255uy
 let noBackdrop = 0uy, 0uy, 0uy, 0uy
 
-// Whole strip faded (inactive group).
+// Shared compositor math with a half-opacity input window.
 check "faded opaque tab pixel: half tab, half backdrop, opaque"
     (compose (0uy, 100uy, 200uy, 255uy) black false 128 = (0uy, 50uy, 100uy, 255uy))
 check "faded strip background (alpha 1) stays click-through like before"

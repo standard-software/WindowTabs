@@ -172,7 +172,6 @@
   "TaskbarOrderActive": "Pestaña activa primero",
   "TaskbarOrderPosition": "Orden de posición de los grupos de pestañas, luego orden de pestañas",
   "TaskbarOrderActiveNote": "Después de cambiar la pestaña activa, el selector de tareas que se muestra con Alt+Tab parpadea.",
-  "HideInactiveTabs": "Atenuar pestañas en ventanas inactivas",
   "HideTabsOnFullscreen": "Ocultar pestañas cuando la ventana está en pantalla completa",
   "HideTabsWhileMoving": "Ocultar pestañas al mover una ventana",
 

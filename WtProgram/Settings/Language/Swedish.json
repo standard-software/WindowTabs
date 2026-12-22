@@ -168,7 +168,6 @@
   "GroupTaskbarButtons": "Kombinera knappar i aktivitetsfältet för flikgrupper",
   "GroupTaskbarButtonsNote": "Fungerar endast när Windows kombinerar knappar i aktivitetsfältet (inställning med dolda etiketter). När etiketter visas, behåller varje fönster sin egen knapp.",
   "TaskbarActiveTabFirst": "Placera den aktiva fliken först i aktivitetsfältsknappen",
-  "HideInactiveTabs": "Tona ned flikar på inaktiva fönster",
   "HideTabsOnFullscreen": "Dölj flikar när fönstret är i helskärmsläge",
   "HideTabsWhileMoving": "Dölj flikar när ett fönster flyttas",
 

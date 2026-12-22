@@ -297,7 +297,6 @@ type GeneralView() =
             ("GroupTaskbarButtons", taskbarButtons :> Control)
             ("TaskbarOrderMode", orderControls)
             ("", new Panel() :> Control)
-            ("HideInactiveTabs", settingsCheckbox "hideInactiveTabs")
             ("HideTabsOnFullscreen", settingsCheckbox "hideTabsOnFullscreen")
             ("HideTabsWhileMoving", settingsCheckbox "hideTabsWhileMoving")
         ])

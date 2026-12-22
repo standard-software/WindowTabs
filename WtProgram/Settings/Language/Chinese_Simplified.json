@@ -172,7 +172,6 @@
   "TaskbarOrderActive": "活动标签页优先",
   "TaskbarOrderPosition": "按标签组的位置顺序，再按标签顺序排列",
   "TaskbarOrderActiveNote": "切换活动标签后，按 Alt+Tab 显示的任务切换界面会闪烁。",
-  "HideInactiveTabs": "将非活动窗口的标签页变为半透明",
   "HideTabsOnFullscreen": "全屏窗口时隐藏标签页",
   "HideTabsWhileMoving": "移动窗口时隐藏标签页",
 

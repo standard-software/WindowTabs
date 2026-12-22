@@ -168,7 +168,6 @@
   "GroupTaskbarButtons": "Ühenda tegumiriba nupud vahekaardirühmade kaupa",
   "GroupTaskbarButtonsNote": "Toimib ainult siis, kui Windows ühendab tegumiriba nupud (tegumiriba säte peidetud siltidega). Nähtavate siltide korral jääb igale aknale oma nupp.",
   "TaskbarActiveTabFirst": "Aseta aktiivne vahekaart tegumiriba nupus esimeseks",
-  "HideInactiveTabs": "Muuda passiivsete akende vahekaardid läbipaistvamaks",
   "HideTabsOnFullscreen": "Peida vahekaardid täisekraanil",
   "HideTabsWhileMoving": "Peida vahekaardid akna liigutamisel",
 

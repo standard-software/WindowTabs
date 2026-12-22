@@ -168,7 +168,6 @@
   "GroupTaskbarButtons": "Tálcagombok összevonása lapcsoportonként",
   "GroupTaskbarButtonsNote": "Csak akkor működik, ha a Windows összevonja a tálcagombokat (rejtett címkékkel). Látható címkéknél minden ablaknak saját gombja marad.",
   "TaskbarActiveTabFirst": "Az aktív lap legyen az első a tálcagombon",
-  "HideInactiveTabs": "Inaktív ablakok lapjainak halványítása",
   "HideTabsOnFullscreen": "Lapok elrejtése teljes képernyős ablaknál",
   "HideTabsWhileMoving": "Lapok elrejtése ablak mozgatásakor",
 

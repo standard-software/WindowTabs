@@ -168,7 +168,6 @@
   "GroupTaskbarButtons": "Kombinuj dugmad trake zadataka za grupe kartica",
   "GroupTaskbarButtonsNote": "Radi samo kada Windows kombinuje dugmad trake zadataka (postavka sa skrivenim oznakama). Kada su oznake prikazane, svaki prozor zadržava sopstveno dugme.",
   "TaskbarActiveTabFirst": "Postavi aktivnu karticu prvu u dugmetu trake zadataka",
-  "HideInactiveTabs": "Učini kartice neaktivnih prozora poluprovidnim",
   "HideTabsOnFullscreen": "Sakrij kartice kada je prozor preko celog ekrana",
   "HideTabsWhileMoving": "Sakrij kartice pri pomeranju prozora",
 

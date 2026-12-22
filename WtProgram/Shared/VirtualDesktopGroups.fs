@@ -50,8 +50,7 @@ module VirtualDesktopGroups =
     /// desktop it arrived on.
     let mutable keepAway = true
 
-    /// How much of a dimmed tab is left: half. The strip of an inactive group
-    /// is drawn at the same ratio, so a dimmed tab in one is left a quarter.
+    /// How much of a tab on another virtual desktop is left: half.
     let dimmedAlpha = 0x80
 
     // ------------------------------------------------------------ reading --

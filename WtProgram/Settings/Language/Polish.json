@@ -172,7 +172,6 @@
   "TaskbarOrderActive": "Aktywna karta najpierw",
   "TaskbarOrderPosition": "Według położenia grup kart, następnie według kolejności kart",
   "TaskbarOrderActiveNote": "Po zmianie aktywnej karty ekran przełączania zadań wyświetlany skrótem Alt+Tab migocze.",
-  "HideInactiveTabs": "Wygaszaj karty nieaktywnych okien",
   "HideTabsOnFullscreen": "Ukrywaj karty, gdy okno jest w trybie pełnoekranowym",
   "HideTabsWhileMoving": "Ukrywaj karty podczas przenoszenia okna",
 

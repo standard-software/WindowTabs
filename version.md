@@ -2,6 +2,10 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.22.1_next5
+
+- Removed fading the tabs of inactive windows, with its setting
+
 ## version ss_2026.12.22.1_next4
 
 - Snap panel: pick where the group goes on a map of your displays

@@ -172,7 +172,6 @@
   "TaskbarOrderActive": "활성 탭 먼저",
   "TaskbarOrderPosition": "탭 그룹 배치 순서, 그다음 탭 순서로 정렬",
   "TaskbarOrderActiveNote": "활성 탭을 전환한 후 Alt+Tab 키로 표시되는 작업 전환 화면이 깜박입니다.",
-  "HideInactiveTabs": "비활성 창의 탭을 흐리게 표시",
   "HideTabsOnFullscreen": "창이 전체 화면일 때 탭 숨기기",
   "HideTabsWhileMoving": "창을 이동하는 동안 탭 숨기기",
 

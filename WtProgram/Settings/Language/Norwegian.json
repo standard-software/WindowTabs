@@ -168,7 +168,6 @@
   "GroupTaskbarButtons": "Kombiner oppgavelinjeknapper for fanegrupper",
   "GroupTaskbarButtonsNote": "Virker bare når Windows kombinerer oppgavelinjeknapper (innstilling med skjulte etiketter). Når etiketter vises, beholder hvert vindu sin egen knapp.",
   "TaskbarActiveTabFirst": "Plasser den aktive fanen først i oppgavelinjeknappen",
-  "HideInactiveTabs": "Ton ned faner på inaktive vinduer",
   "HideTabsOnFullscreen": "Skjul faner når vinduet er i fullskjerm",
   "HideTabsWhileMoving": "Skjul faner mens et vindu flyttes",
 

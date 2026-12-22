@@ -168,7 +168,6 @@
   "GroupTaskbarButtons": "Apvienot uzdevumjoslas pogas pēc ciļņu grupām",
   "GroupTaskbarButtonsNote": "Darbojas tikai tad, ja Windows apvieno uzdevumjoslas pogas (uzdevumjoslas iestatījums ar slēptām etiķetēm). Ja etiķetes ir redzamas, katram logam paliek sava poga.",
   "TaskbarActiveTabFirst": "Novietot aktīvo cilni pirmo uzdevumjoslas pogā",
-  "HideInactiveTabs": "Padarīt neaktīvo logu cilnes caurspīdīgākas",
   "HideTabsOnFullscreen": "Paslēpt cilnes, kad logs ir pilnekrāna režīmā",
   "HideTabsWhileMoving": "Paslēpt cilnes pārvietojot logu",
 

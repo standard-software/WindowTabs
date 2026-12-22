@@ -172,7 +172,6 @@
   "TaskbarOrderActive": "Tab aktif di awal",
   "TaskbarOrderPosition": "Urutan posisi grup tab, lalu urutan tab",
   "TaskbarOrderActiveNote": "Setelah Anda mengganti tab aktif, pengalih tugas yang ditampilkan dengan Alt+Tab berkedip.",
-  "HideInactiveTabs": "Pudarkan tab pada jendela yang tidak aktif",
   "HideTabsOnFullscreen": "Sembunyikan tab saat jendela layar penuh",
   "HideTabsWhileMoving": "Sembunyikan tab saat memindahkan jendela",
 

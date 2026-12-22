@@ -259,7 +259,6 @@ if $(ConfigurationName) == Release (
     <Compile Include="WindowGroup.fs" />
     <Compile Include="TopEdgeGuard.fs" />
     <Compile Include="TabStripDecorator.fs" />
-    <Compile Include="GroupPlugins/HideTabsOnInactiveGroupPlugin.fs" />
     <Compile Include="Desktop.fs" />
     <Compile Include="Launcher.fs" />
     <Compile Include="Workspace\WorkspaceModel.fs" />

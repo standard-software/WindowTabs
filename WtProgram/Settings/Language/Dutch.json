@@ -168,7 +168,6 @@
   "GroupTaskbarButtons": "Taakbalkknoppen combineren voor tabbladgroepen",
   "GroupTaskbarButtonsNote": "Werkt alleen wanneer Windows taakbalkknoppen combineert (taakbalkinstelling met verborgen labels). Als labels worden weergegeven, behoudt elk venster zijn eigen knop.",
   "TaskbarActiveTabFirst": "Actief tabblad als eerste in de taakbalkknop plaatsen",
-  "HideInactiveTabs": "Tabbladen van inactieve vensters vervagen",
   "HideTabsOnFullscreen": "Tabbladen verbergen bij volledig scherm",
   "HideTabsWhileMoving": "Tabbladen verbergen tijdens verplaatsen van venster",
 

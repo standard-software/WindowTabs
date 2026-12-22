@@ -168,7 +168,6 @@
   "GroupTaskbarButtons": "Jungti užduočių juostos mygtukus pagal skirtukų grupes",
   "GroupTaskbarButtonsNote": "Veikia tik tada, kai Windows jungia užduočių juostos mygtukus (užduočių juostos parametras su paslėptomis žymomis). Kai žymos rodomos, kiekvienas langas turi savo mygtuką.",
   "TaskbarActiveTabFirst": "Aktyvų skirtuką rodyti pirmą užduočių juostos mygtuke",
-  "HideInactiveTabs": "Padaryti neaktyvių langų skirtukus permatomus",
   "HideTabsOnFullscreen": "Slėpti skirtukus, kai langas rodomas visame ekrane",
   "HideTabsWhileMoving": "Slėpti skirtukus perkeliant langą",
 

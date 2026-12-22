@@ -175,7 +175,6 @@ module Localization_English =
         ("TaskbarOrderActiveNote", "After you switch the active tab, the task switcher shown with Alt+Tab flickers.")
         ("GroupTaskbarButtons", "Combine taskbar buttons for tab groups")
         ("GroupTaskbarButtonsNote", "Works only when Windows combines taskbar buttons (taskbar setting with labels hidden). With labels shown, each window keeps its own button.")
-        ("HideInactiveTabs", "Fade out tabs on inactive windows")
         ("IsTabbingEnabledForAllProcessesByDefault", "Enable tabs for all programs by default")
         ("EnableCtrlNumberHotKey", "Enable Ctrl+1, ...Ctrl+9 to activate tab")
         ("EnableHoverActivate", "Switch the active tab by mouse hover")

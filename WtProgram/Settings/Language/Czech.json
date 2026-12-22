@@ -168,7 +168,6 @@
   "GroupTaskbarButtons": "Slučovat tlačítka hlavního panelu podle skupin karet",
   "GroupTaskbarButtonsNote": "Funguje pouze při slučování tlačítek hlavního panelu ve Windows (nastavení se skrytými popisky). Pokud jsou popisky zobrazené, má každé okno vlastní tlačítko.",
   "TaskbarActiveTabFirst": "Umístit aktivní kartu jako první v tlačítku hlavního panelu",
-  "HideInactiveTabs": "Zprůhlednit karty neaktivních oken",
   "HideTabsOnFullscreen": "Skrýt karty při zobrazení okna na celou obrazovku",
   "HideTabsWhileMoving": "Skrýt karty při přesouvání okna",
 

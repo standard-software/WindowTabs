@@ -168,7 +168,6 @@
   "GroupTaskbarButtons": "Kombiniraj gumbe programske trake za grupe kartica",
   "GroupTaskbarButtonsNote": "Radi samo kada Windows kombinira gumbe programske trake (postavka sa skrivenim oznakama). Kada su oznake prikazane, svaki prozor zadržava vlastiti gumb.",
   "TaskbarActiveTabFirst": "Postavi aktivnu karticu prvu u gumbu programske trake",
-  "HideInactiveTabs": "Učini kartice neaktivnih prozora poluprozirnima",
   "HideTabsOnFullscreen": "Sakrij kartice kada je prozor na cijelom zaslonu",
   "HideTabsWhileMoving": "Sakrij kartice pri pomicanju prozora",
 

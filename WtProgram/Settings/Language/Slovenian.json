@@ -168,7 +168,6 @@
   "GroupTaskbarButtons": "Združi gumbe opravilne vrstice za skupine zavihkov",
   "GroupTaskbarButtonsNote": "Deluje le pri združevanju gumbov opravilne vrstice v sistemu Windows (nastavitev s skritimi oznakami). Pri prikazanih oznakah se gumbi ne združujejo, vsako okno ohrani svoj gumb.",
   "TaskbarActiveTabFirst": "Postavi aktivni zavihek na prvo mesto v gumbu opravilne vrstice",
-  "HideInactiveTabs": "Naredi zavihke neaktivnih oken polprosojne",
   "HideTabsOnFullscreen": "Skrij zavihke pri celozaslonskem oknu",
   "HideTabsWhileMoving": "Skrij zavihke med premikanjem okna",
 

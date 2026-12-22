@@ -883,7 +883,6 @@ type Settings(isStandAlone) as this =
                         licenseKey = settingsJson.getString("LicenseKey").def("")
                         ticket = settingsJson.getString("Ticket")
                         runAtStartup = runAtStartup
-                        hideInactiveTabs = settingsJson.getBool("HideInactiveTabs").def(false)
                         groupTaskbarButtons = settingsJson.getBool("GroupTaskbarButtons").def(false)
                         taskbarOrderMode =
                             TaskbarOrderPolicy.loadMode
@@ -1004,7 +1003,6 @@ type Settings(isStandAlone) as this =
                         licenseKey = ""
                         ticket = None
                         runAtStartup = runAtStartup
-                        hideInactiveTabs = false
                         groupTaskbarButtons = false
                         taskbarOrderMode = "position"
                         taskbarOrderDelayMilliseconds = 2000
@@ -1055,7 +1053,6 @@ type Settings(isStandAlone) as this =
             settingsJson.setString("Version", settings.version)
             settingsJson.setString("LicenseKey", settings.licenseKey)
             settings.ticket.iter <| fun ticket -> settingsJson.setString("Ticket", ticket)
-            settingsJson.setBool("HideInactiveTabs", settings.hideInactiveTabs)
             settingsJson.setBool("GroupTaskbarButtons", settings.groupTaskbarButtons)
             settingsJson.setString("TaskbarOrderMode", TaskbarOrderPolicy.normalizeMode settings.taskbarOrderMode)
             settingsJson.setInt32("TaskbarOrderDelayMilliseconds", max 100 (min 10000 settings.taskbarOrderDelayMilliseconds))
