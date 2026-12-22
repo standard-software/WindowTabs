@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.22.1_next4
+
+- Snap panel: pick where the group goes on a map of your displays
+  - Move, Standard, 90%, 70%, 50% and 30%; from a tool button or the menus
+
 ## version ss_2026.12.22.1_next3
 
 - Settings: the colour page headings drop the word "colour"

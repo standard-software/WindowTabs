@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Bảng ghép cửa sổ...",
+  "SnapPanelTitle": "Bảng ghép cửa sổ",
+  "SnapPanelStandard": "Tiêu chuẩn",
+  "SnapPanelHint": "Di chuột để xem trước · Nhấp để ghép · Esc để đóng",
   "CloseAllDirections": "Thẻ ở mọi hướng",
   "CloseTopOnly": "Chỉ thẻ trên",
   "CloseLeftOnly": "Chỉ thẻ trái",

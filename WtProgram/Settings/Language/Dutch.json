@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Inpassingspaneel...",
+  "SnapPanelTitle": "Inpassingspaneel",
+  "SnapPanelStandard": "Standaard",
+  "SnapPanelHint": "Aanwijzen voor voorbeeld · Klikken om in te passen · Esc sluit",
   "CloseAllDirections": "Tabbladen aan alle zijden",
   "CloseTopOnly": "Alleen bovenste tabbladen",
   "CloseLeftOnly": "Alleen linkertabbladen",

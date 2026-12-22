@@ -649,6 +649,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let settings = this.effectiveToolButtons
             [ if settings.groupMenu then yield AddTabButton.GroupMenu
               if settings.settingsButton then yield AddTabButton.Settings
+              if settings.snapPanelButton then yield AddTabButton.SnapPanel
               if settings.snapLeftButton then yield AddTabButton.SnapLeft
               if settings.snapRightButton then yield AddTabButton.SnapRight
               if settings.snapUpButton then yield AddTabButton.SnapUp
@@ -1712,7 +1713,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member private this.addTabClicked (edge: TabEdges.Edge, slot: AddTabButton.Slot, btn: MouseButton, pt: Pt) =
         monitor.beforeToolButtonClick(slot, btn)
         match slot with
-        | AddTabButton.Settings | AddTabButton.SnapLeft | AddTabButton.SnapRight | AddTabButton.SnapUp | AddTabButton.SnapDown | AddTabButton.SnapTopLeft | AddTabButton.SnapTopRight | AddTabButton.SnapBottomLeft | AddTabButton.SnapBottomRight | AddTabButton.SnapMaximize -> monitor.toolButtonClick(edge, slot, btn, this.screenPointOn(edge, this.logicalPt edge pt))
+        | AddTabButton.Settings | AddTabButton.SnapLeft | AddTabButton.SnapRight | AddTabButton.SnapUp | AddTabButton.SnapDown | AddTabButton.SnapTopLeft | AddTabButton.SnapTopRight | AddTabButton.SnapBottomLeft | AddTabButton.SnapBottomRight | AddTabButton.SnapMaximize | AddTabButton.SnapPanel -> monitor.toolButtonClick(edge, slot, btn, this.screenPointOn(edge, this.logicalPt edge pt))
         | AddTabButton.GroupMenu -> monitor.groupMenuClick(this.screenPointOn(edge, this.logicalPt edge pt))
         | AddTabButton.CloseAll _ -> monitor.closeAllClick(btn, this.screenPointOn(edge, this.logicalPt edge pt))
         | _ ->
@@ -2244,12 +2245,10 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                             pt.x pt.y (action = MouseDown) (action = MouseUp) (btn = MouseLeft) (btn = MouseRight))
             traceMenuPress "before-capture"
 #endif
-            // The close-all button accepts left and right clicks, but
-            // not by the second press of a double click: one double click
-            // must not close the group's windows twice.
+            // Toggles and menus accept either button, once per double click.
             let isDown =
-                if (match addHit with Some(AddTabButton.CloseAll _) | Some AddTabButton.GroupMenu | Some AddTabButton.Settings -> true | _ -> false) then action = MouseDown && (btn = MouseLeft || btn = MouseRight)
-                else (action = MouseDown || action = MouseDblClick) && (btn = MouseLeft || btn = MouseRight)
+                (action = MouseDown || (action = MouseDblClick && AddTabButton.acceptsDoubleClick addHit)) &&
+                (btn = MouseLeft || btn = MouseRight)
             let releasesPress = action = MouseUp && addPressed.IsSome
             let nextPress, clicked =
                 AddTabButton.press isDown (action = MouseUp)

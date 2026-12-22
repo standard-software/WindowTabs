@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Painel de ajuste...",
+  "SnapPanelTitle": "Painel de ajuste",
+  "SnapPanelStandard": "Padrão",
+  "SnapPanelHint": "Passe o cursor para visualizar · Clique para ajustar · Esc fecha",
   "CloseAllDirections": "Abas em todas as direções",
   "CloseTopOnly": "Somente abas superiores",
   "CloseLeftOnly": "Somente abas à esquerda",

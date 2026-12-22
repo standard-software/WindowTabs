@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Panel de acoplamiento...",
+  "SnapPanelTitle": "Panel de acoplamiento",
+  "SnapPanelStandard": "Estándar",
+  "SnapPanelHint": "Pase el cursor para previsualizar · Haga clic para acoplar · Esc cierra",
   "CloseAllDirections": "Pestañas en todas las direcciones",
   "CloseTopOnly": "Solo pestañas superiores",
   "CloseLeftOnly": "Solo pestañas izquierdas",

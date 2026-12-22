@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Tõmbamispaneel...",
+  "SnapPanelTitle": "Tõmbamispaneel",
+  "SnapPanelStandard": "Tavaline",
+  "SnapPanelHint": "Eelvaateks osutage · Tõmbamiseks klõpsake · Esc sulgeb",
   "CloseAllDirections": "Kõigi suundade vahekaardid",
   "CloseTopOnly": "Ainult ülemised vahekaardid",
   "CloseLeftOnly": "Ainult vasakpoolsed vahekaardid",

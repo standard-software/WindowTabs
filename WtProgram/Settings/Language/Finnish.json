@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Kohdistuspaneeli...",
+  "SnapPanelTitle": "Kohdistuspaneeli",
+  "SnapPanelStandard": "Tavallinen",
+  "SnapPanelHint": "Esikatsele osoittamalla · Kohdista napsauttamalla · Esc sulkee",
   "CloseAllDirections": "Välilehdet kaikilla sivuilla",
   "CloseTopOnly": "Vain ylävälilehdet",
   "CloseLeftOnly": "Vain vasemmat välilehdet",

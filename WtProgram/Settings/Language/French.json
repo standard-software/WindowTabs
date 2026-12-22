@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Panneau d’ancrage...",
+  "SnapPanelTitle": "Panneau d’ancrage",
+  "SnapPanelStandard": "Standard",
+  "SnapPanelHint": "Survolez pour prévisualiser · Cliquez pour ancrer · Échap ferme",
   "CloseAllDirections": "Onglets de toutes les directions",
   "CloseTopOnly": "Onglets du haut uniquement",
   "CloseLeftOnly": "Onglets de gauche uniquement",

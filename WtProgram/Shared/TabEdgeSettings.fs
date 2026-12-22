@@ -264,6 +264,7 @@ module TabEdgeSettings =
         snapBottomLeftButton: bool
         snapBottomRightButton: bool
         snapMaximizeButton: bool
+        snapPanelButton: bool
         closeAll: bool
         hideGroupItems: bool
     }
@@ -295,7 +296,7 @@ module TabEdgeSettings =
 
     /// Repair empty content on read without changing position or writing settings.
     let restoreDefaultToolButton settings =
-        if settings.groupMenu || settings.settingsButton || settings.snapLeftButton || settings.snapRightButton || settings.snapUpButton || settings.snapDownButton || settings.snapTopLeftButton || settings.snapTopRightButton || settings.snapBottomLeftButton || settings.snapBottomRightButton || settings.snapMaximizeButton || settings.closeAll then settings else { settings with closeAll = true }
+        if settings.groupMenu || settings.settingsButton || settings.snapLeftButton || settings.snapRightButton || settings.snapUpButton || settings.snapDownButton || settings.snapTopLeftButton || settings.snapTopRightButton || settings.snapBottomLeftButton || settings.snapBottomRightButton || settings.snapMaximizeButton || settings.snapPanelButton || settings.closeAll then settings else { settings with closeAll = true }
     let inheritToolButtonOverride position =
         position |> Option.filter (fun value -> List.contains value toolButtonPositions)
     let snapCursorEnabled settings =
@@ -337,6 +338,7 @@ module TabEdgeSettings =
           snapBottomLeftButton = item "SnapBottomLeft" false
           snapBottomRightButton = item "SnapBottomRight" false
           snapMaximizeButton = item "SnapMaximize" false
+          snapPanelButton = item "SnapPanel" true
           closeAll = item "CloseAll" closeDefault
           hideGroupItems = position <> "none" && menu && defaultArg (boolIn root "HideGroupItemsInTabMenu") true }
         |> restoreDefaultToolButton
@@ -451,7 +453,7 @@ module TabEdgeSettings =
         | None -> o.Add(key, value)
 
     let private removeOldToolButtonItems (root: JObject) =
-        let keys = [ "ToolButtonsGroupMenu"; "ToolButtonsSettings"; "ToolButtonsSnapLeft"; "ToolButtonsSnapRight"; "ToolButtonsCloseAll" ]
+        let keys = [ "ToolButtonsGroupMenu"; "ToolButtonsSettings"; "ToolButtonsSnapLeft"; "ToolButtonsSnapRight"; "ToolButtonsSnapPanel"; "ToolButtonsCloseAll" ]
         root.Properties()
         |> Seq.filter (fun p -> keys |> List.exists (fun key -> String.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)))
         |> Seq.toList
@@ -470,6 +472,7 @@ module TabEdgeSettings =
         put items "SnapBottomLeft" (JValue(settings.snapBottomLeftButton))
         put items "SnapBottomRight" (JValue(settings.snapBottomRightButton))
         put items "SnapMaximize" (JValue(settings.snapMaximizeButton))
+        put items "SnapPanel" (JValue(settings.snapPanelButton))
         put items "CloseAll" (JValue(settings.closeAll))
         put root toolButtonItemsKey items
         removeOldToolButtonItems root

@@ -60,7 +60,7 @@ for index in [0; 1] do
         let opposite = if direction = "snapleft" then "snapright" else "snapleft"
         check "equal horizontal centers prefer the current display" (Some(index,opposite))
             (SnapGeometry.horizontalStep 1.0 3 index (x,24+index*900,600,876) stacked direction)
-let slots = [AddTabButton.GroupMenu; AddTabButton.Settings; AddTabButton.SnapLeft; AddTabButton.SnapRight; AddTabButton.SnapUp; AddTabButton.SnapDown; AddTabButton.SnapTopLeft; AddTabButton.SnapTopRight; AddTabButton.SnapBottomLeft; AddTabButton.SnapBottomRight; AddTabButton.SnapMaximize]
+let slots = [AddTabButton.GroupMenu; AddTabButton.Settings; AddTabButton.SnapPanel; AddTabButton.SnapLeft; AddTabButton.SnapRight; AddTabButton.SnapUp; AddTabButton.SnapDown; AddTabButton.SnapTopLeft; AddTabButton.SnapTopRight; AddTabButton.SnapBottomLeft; AddTabButton.SnapBottomRight; AddTabButton.SnapMaximize]
 for width in [0; 20; 120; 400; 1000] do
  for closeStart in [false; true] do
   for closeEnd in [false; true] do
@@ -81,8 +81,8 @@ printfn "PASS: horizontal snap decisions and tool button layout"
 
 // Hidden intermediate states must not reuse a different button's cached glyph.
 let leadingLayout slots = AddTabButton.layoutWithTools 24 400 true false false false slots (0,0)
-for first in [AddTabButton.GroupMenu; AddTabButton.Settings; AddTabButton.SnapLeft; AddTabButton.SnapRight; AddTabButton.SnapUp; AddTabButton.SnapDown; AddTabButton.SnapTopLeft; AddTabButton.SnapTopRight; AddTabButton.SnapBottomLeft; AddTabButton.SnapBottomRight; AddTabButton.SnapMaximize] do
- for second in [AddTabButton.GroupMenu; AddTabButton.Settings; AddTabButton.SnapLeft; AddTabButton.SnapRight; AddTabButton.SnapUp; AddTabButton.SnapDown; AddTabButton.SnapTopLeft; AddTabButton.SnapTopRight; AddTabButton.SnapBottomLeft; AddTabButton.SnapBottomRight; AddTabButton.SnapMaximize] do
+for first in [AddTabButton.GroupMenu; AddTabButton.Settings; AddTabButton.SnapPanel; AddTabButton.SnapLeft; AddTabButton.SnapRight; AddTabButton.SnapUp; AddTabButton.SnapDown; AddTabButton.SnapTopLeft; AddTabButton.SnapTopRight; AddTabButton.SnapBottomLeft; AddTabButton.SnapBottomRight; AddTabButton.SnapMaximize] do
+ for second in [AddTabButton.GroupMenu; AddTabButton.Settings; AddTabButton.SnapPanel; AddTabButton.SnapLeft; AddTabButton.SnapRight; AddTabButton.SnapUp; AddTabButton.SnapDown; AddTabButton.SnapTopLeft; AddTabButton.SnapTopRight; AddTabButton.SnapBottomLeft; AddTabButton.SnapBottomRight; AddTabButton.SnapMaximize] do
     let a, b = leadingLayout [first], leadingLayout [second]
     check "single tool reservations stay equal" a.menuEnds b.menuEnds
     check "cache distinguishes glyphs at identical positions" (first=second)
@@ -114,10 +114,10 @@ if queued.TryDequeue(&callback) then callback()
 check "next independent press is accepted" 2 executed
 printfn "PASS: bounded cross-thread step requests and reentrancy"
 
-// Corner and maximize buttons have distinct, nonempty glyphs at each scale.
+// Corner, maximize and panel buttons have distinct, nonempty glyphs at each scale.
 for size in [16;24;36;48] do
  let signatures =
-  [AddTabButton.SnapTopLeft;AddTabButton.SnapTopRight;AddTabButton.SnapBottomLeft;AddTabButton.SnapBottomRight;AddTabButton.SnapMaximize]
+  [AddTabButton.SnapTopLeft;AddTabButton.SnapTopRight;AddTabButton.SnapBottomLeft;AddTabButton.SnapBottomRight;AddTabButton.SnapMaximize;AddTabButton.SnapPanel]
   |> List.map (fun slot ->
    use bitmap = new System.Drawing.Bitmap(size,size)
    use graphics = System.Drawing.Graphics.FromImage(bitmap)
@@ -126,5 +126,29 @@ for size in [16;24;36;48] do
    let pixels = [for y in 0..size-1 do for x in 0..size-1 -> bitmap.GetPixel(x,y).ToArgb()]
    check "corner glyph is visible" true (pixels |> List.exists ((<>) (System.Drawing.Color.White.ToArgb())))
    pixels)
- check "corner and maximize glyphs are distinct" 5 (signatures |> List.distinct |> List.length)
-printfn "PASS: distinct corner and maximize button glyphs at four sizes"
+ check "corner, maximize and panel glyphs are distinct" 6 (signatures |> List.distinct |> List.length)
+printfn "PASS: distinct corner, maximize and panel button glyphs at four sizes"
+
+// Replay down/up/double-click/up through the production press decisions.
+for right in [false; true] do
+    let hit = Some(AddTabButton.SnapPanel,right)
+    let mutable pressed = None
+    let mutable opened = false
+    let mutable clicks = 0
+    for down, up in [true,false; false,true; AddTabButton.acceptsDoubleClick (Some AddTabButton.SnapPanel),false; false,true] do
+        let next, clicked = AddTabButton.press down up hit pressed
+        pressed <- next
+        if clicked.IsSome then
+            clicks <- clicks + 1
+            opened <- not opened
+    check "double click leaves snap panel open" true opened
+    check "double click toggles once" 1 clicks
+    let next, _ = AddTabButton.press true false hit pressed
+    let _, clicked = AddTabButton.press false true hit next
+    if clicked.IsSome then opened <- not opened
+    check "next independent click closes panel" false opened
+for slot in [AddTabButton.Settings; AddTabButton.GroupMenu; AddTabButton.CloseAll true; AddTabButton.CloseAll false] do
+    check "existing single-action buttons suppress double click" false (AddTabButton.acceptsDoubleClick (Some slot))
+for slot in [AddTabButton.SnapLeft; AddTabButton.SnapRight; AddTabButton.SnapUp; AddTabButton.SnapDown; AddTabButton.SnapTopLeft; AddTabButton.SnapTopRight; AddTabButton.SnapBottomLeft; AddTabButton.SnapBottomRight; AddTabButton.SnapMaximize; AddTabButton.AtStart; AddTabButton.AtEnd] do
+    check "existing repeat buttons still accept double click" true (AddTabButton.acceptsDoubleClick (Some slot))
+printfn "PASS: snap panel double-click and independent-click sequences"

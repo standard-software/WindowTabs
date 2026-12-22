@@ -91,7 +91,7 @@ let setLanguage name =
     for p in json.Properties() do dict.[p.Name]<-p.Value.ToString()
     let prop=typeof<AppearanceView>.Assembly.GetType("Bemo.Localization").GetProperty("loadedStrings",BindingFlags.Static ||| BindingFlags.NonPublic ||| BindingFlags.Public)
     prop.SetValue(null,Some(dict :> Collections.Generic.IDictionary<string,string>),null)
-let keys = ["ToolButtonsGroupMenu";"ToolButtonsSettings";"ToolButtonsSnapLeft";"ToolButtonsSnapRight";"ToolButtonsSnapUp";"ToolButtonsSnapDown";"ToolButtonsSnapTopLeft";"ToolButtonsSnapTopRight";"ToolButtonsSnapBottomLeft";"ToolButtonsSnapBottomRight";"ToolButtonsSnapMaximize";"ToolButtonsCloseAll"]
+let keys = ["ToolButtonsGroupMenu";"ToolButtonsSettings";"SnapPanelTitle";"ToolButtonsSnapLeft";"ToolButtonsSnapRight";"ToolButtonsSnapUp";"ToolButtonsSnapDown";"ToolButtonsSnapTopLeft";"ToolButtonsSnapTopRight";"ToolButtonsSnapBottomLeft";"ToolButtonsSnapBottomRight";"ToolButtonsSnapMaximize";"ToolButtonsCloseAll"]
 // Original wording takes precedence over width; only these captions may wrap.
 let wrappingCaptions =
     [ "Bulgarian", ["ToolButtonsDisplay",2; "HideGroupItemsInTabMenu",3; "CloseAllTabsButtonBehavior",3; "SnapButtonMoveCursor",3; "TabCloseButton",2; "TabPinButton",2]
@@ -179,37 +179,37 @@ for dark in [false; true] do
         content.PerformLayout()
         printfn "PASS: 35 languages, explicit wrapping exceptions and unclipped rows at %g%%" (scale*100.0)
     let list = content.GetControlFromPosition(1,1) :?> ToolButtonCheckList
-    check "one twelve-choice list in the control column" (list.Items.Count=12 && content.GetColumnSpan(list)=1 && list.Left >= content.GetColumnWidths().[0])
+    check "one thirteen-choice list in the control column" (list.Items.Count=13 && content.GetColumnSpan(list)=1 && list.Left >= content.GetColumnWidths().[0])
     check "content fits page" (content.Right <= tabs.SelectedTab.ClientSize.Width && content.Bottom <= tabs.SelectedTab.ClientSize.Height)
-    for index in 0..11 do
+    for index in 0..12 do
         list.TopIndex <- index
         let r = list.choiceBounds index
         check "each choice is reachable by scrolling" (r.Top>=0 && r.Bottom<=list.ClientSize.Height)
         check "localized item name" (string list.Items.[index]=Localization.getString keys.[index])
         let size = TextRenderer.MeasureText(string list.Items.[index],list.Font)
         check "item text fits without clipping" (size.Width + SettingsDpi.px 64 <= r.Width && size.Height <= r.Height)
-    list.TopIndex <- 9
-    let last = list.choiceBounds 11
-    let previous = list.choiceBounds 10
+    list.TopIndex <- 10
+    let last = list.choiceBounds 12
+    let previous = list.choiceBounds 11
     check "close all follows the previous item without a gap" (last.Top=previous.Bottom)
     check "bottom has four complete choices and no empty strip"
-        (list.TopIndex=8 && (list.choiceBounds 8).Top=0 && last.Bottom=list.ClientSize.Height)
+        (list.TopIndex=9 && (list.choiceBounds 9).Top=0 && last.Bottom=list.ClientSize.Height)
     let referenceGap = content.GetControlFromPosition(1,7).Top - content.GetControlFromPosition(1,6).Bottom
     check "checklist matches stacked combo gap"
         (list.Top-content.GetControlFromPosition(1,0).Bottom=referenceGap)
     let fixedHeight = list.Height
-    for index in 0..11 do
+    for index in 0..12 do
         list.TopIndex <- index
         check "scrolling preserves the four-row height" (list.Height=fixedHeight && list.ClientSize.Height=4*list.GetItemHeight(0))
         check "every item has the same height" (list.GetItemHeight(index)=list.GetItemHeight(0))
         let first = list.TopIndex
         check "four complete choices at every scroll position"
             ((list.choiceBounds first).Top=0 && (list.choiceBounds (first+3)).Bottom=list.ClientSize.Height)
-    list.TopIndex <- 9
+    list.TopIndex <- 10
     // Tab-style entry selects the first enabled row; Space acts immediately.
     list.SelectedIndex <- -1
     typeof<ToolButtonCheckList>.GetMethod("OnEnter", flags ||| BindingFlags.Public).Invoke(list,[|box EventArgs.Empty|]) |> ignore
-    let first = [0..11] |> List.find (fun i -> list.choiceEnabled i)
+    let first = [0..12] |> List.find (fun i -> list.choiceEnabled i)
     check "keyboard entry selects first enabled item" (list.SelectedIndex=first)
     let checkedBefore = list.choiceChecked first
     space list
@@ -219,22 +219,28 @@ for dark in [false; true] do
     check "accessible checked state" (((accessible.State &&& AccessibleStates.Checked) <> AccessibleStates.None)=list.choiceChecked first)
     space list
     // A click anywhere in the item toggles immediately, even when first selecting it.
-    clickRow list 2
+    clickRow list 3
     check "single click toggles left snap" (TabEdgeSettings.toolButtons root).snapLeftButton
-    list.SelectedIndex <- 3
+    check "snap panel is checked by default" (list.choiceChecked 2)
+    list.SelectedIndex <- 4
     space list
     check "space toggles right snap" (TabEdgeSettings.toolButtons root).snapRightButton
-    list.SelectedIndex <- 10
+    list.SelectedIndex <- 1
     Bemo.WinUserApi.SendMessage(list.Handle,0x100,IntPtr(int Keys.Down),IntPtr.Zero) |> ignore
-    check "down reaches close item" (list.SelectedIndex=11)
+    check "down from settings reaches panel item" (list.SelectedIndex=2)
+    space list
+    check "space turns default-on snap panel off" (not (TabEdgeSettings.toolButtons root).snapPanelButton)
+    list.SelectedIndex <- 11
+    Bemo.WinUserApi.SendMessage(list.Handle,0x100,IntPtr(int Keys.Down),IntPtr.Zero) |> ignore
+    check "down reaches close item" (list.SelectedIndex=12)
     Bemo.WinUserApi.SendMessage(list.Handle,0x100,IntPtr(int Keys.Up),IntPtr.Zero) |> ignore
-    check "up reaches maximize snap item" (list.SelectedIndex=10)
-    // All twelve options obey the same minimum-one rule and persist independently.
-    for keep in 0..11 do
+    check "up reaches maximize snap item" (list.SelectedIndex=11)
+    // All thirteen options obey the same minimum-one rule and persist independently.
+    for keep in 0..12 do
         if not (list.choiceChecked keep) then clickRow list keep
-        for index in 0..11 do
+        for index in 0..12 do
             if index<>keep && list.choiceChecked index then clickRow list index
-        check "only the last checked option is locked" ([0..11] |> List.forall (fun i -> list.choiceEnabled i = (i<>keep)))
+        check "only the last checked option is locked" ([0..12] |> List.forall (fun i -> list.choiceEnabled i = (i<>keep)))
         let before = root.ToString()
         clickRow list keep
         list.SelectedIndex <- keep
@@ -242,7 +248,7 @@ for dark in [false; true] do
         check "last checked option cannot be cleared" (root.ToString()=before && list.choiceChecked keep)
         root <- Newtonsoft.Json.Linq.JObject.Parse(root.ToString())
         view.refresh()
-        check "twelve choices reload independently" ([0..11] |> List.forall (fun i -> list.choiceChecked i = (i=keep)))
+        check "thirteen choices reload independently" ([0..12] |> List.forall (fun i -> list.choiceChecked i = (i=keep)))
     let position = content.GetControlFromPosition(1,0) :?> ComboBox
     position.SelectedIndex <- 0
     let hidden = root.ToString()
@@ -250,7 +256,7 @@ for dark in [false; true] do
     space list
     check "hidden choices cannot change" (not list.Enabled && root.ToString()=hidden)
     position.SelectedIndex <- 1
-    check "show restores saved selection" (list.choiceChecked 11 && not (list.choiceEnabled 11))
+    check "show restores saved selection" (list.choiceChecked 12 && not (list.choiceEnabled 12))
     let cursor = content.GetControlFromPosition(1,4) :?> CheckBox
     let caption = content.GetControlFromPosition(0,4)
     check "cursor uses normal label and input columns" (cursor.Text="" && caption.Text=Localization.getString "SnapButtonMoveCursor" && content.GetColumnSpan(cursor)=1)
@@ -275,7 +281,7 @@ for dark in [false; true] do
         check "cursor UI preserves snap options" (TabEdgeSettings.toolButtons root=toolSettings)
     // Use a representative enabled selection for the visual contact sheet.
     clickRow list 0
-    clickRow list 2
+    clickRow list 3
     list.SelectedIndex <- -1
     let bitmap = new Bitmap(content.Width,content.Height)
     // Draw hidden children explicitly: WM_PRINT skips invisible descendants.

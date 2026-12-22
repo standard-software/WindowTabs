@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Panou de ancorare...",
+  "SnapPanelTitle": "Panou de ancorare",
+  "SnapPanelStandard": "Standard",
+  "SnapPanelHint": "Indicați pentru previzualizare · Clic pentru ancorare · Esc închide",
   "CloseAllDirections": "File în toate direcțiile",
   "CloseTopOnly": "Doar filele de sus",
   "CloseLeftOnly": "Doar filele din stânga",

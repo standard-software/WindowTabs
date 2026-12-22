@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "แผงสแนป...",
+  "SnapPanelTitle": "แผงสแนป",
+  "SnapPanelStandard": "มาตรฐาน",
+  "SnapPanelHint": "ชี้เพื่อดูตัวอย่าง · คลิกเพื่อสแนป · Esc เพื่อปิด",
   "CloseAllDirections": "แท็บทุกทิศทาง",
   "CloseTopOnly": "เฉพาะแท็บด้านบน",
   "CloseLeftOnly": "เฉพาะแท็บด้านซ้าย",

@@ -88,7 +88,8 @@ for file in System.IO.Directory.GetFiles(languageRoot,"*.json") do
                 let needed = System.Windows.Forms.TextRenderer.MeasureText(caption,combo.Font).Width + SettingsDpi.px 24
                 equal "closed choice fits full text and arrow" true (combo.Width >= needed)
                 equal "dropdown fits full text and arrow" true (combo.DropDownWidth >= needed)
-equal "all language dictionaries checked" 16 languageCount
+let listedLanguages = JArray.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(languageRoot,"FileList.json")))
+equal "all language dictionaries checked" listedLanguages.Count languageCount
 SettingsDpi.setCurrent 1.0
 printfn "Workspace modes, timer and localized widths: %d checks, 0 failures" checks
 

@@ -186,6 +186,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         closeTabsDialog |> Option.iter (fun form -> form.CancelWithoutFocus())
     let os = OS()
     let snapRoomClock = System.Diagnostics.Stopwatch.StartNew()
+    let mutable snapPanel: SnapPanelWindow option = None
     let mutable snapRoomChangedAt = 0L
     let mutable snapRoomSettleMs = 3000
     let mutable snapRoomFront : IntPtr option = None
@@ -2818,7 +2819,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     member private this.screenMovePlacementBounds(source: MonitorScreen, target: MonitorScreen, position, bounds: Rect) =
         let sourceArea, targetArea = source.WorkingArea, target.WorkingArea
         let scale =
-            if position = Some "movecenter" && not (source.Equals(target)) then
+            if not (source.Equals(target)) then
                 Some(Dpi.scaleForRect(Rect(Pt(targetArea.X, targetArea.Y), Sz(targetArea.Width, targetArea.Height))))
             else None
         let x,y = SnapGeometry.sizePosition (source.Equals(target))
@@ -2828,11 +2829,11 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         let x,y = this.clampPositionInWorkArea(position, targetArea, x, y, bounds.width, bounds.height, ofGroup = true, ?scale = scale)
         x,y,bounds.width,bounds.height
 
-    member this.moveTabGroupToScreen(hwnd: IntPtr, targetScreen: MonitorScreen, position: Option<string>) =
+    member this.moveTabGroupToScreen(hwnd: IntPtr, targetScreen: MonitorScreen, position: Option<string>, ?keepSize: bool) =
         group.beginUserPlacement()
         let active = os.windowFromHwnd(group.topWindow)
         let source = this.getCurrentScreenForWindow(active.hwnd)
-        if position = Some "movecenter" then
+        if defaultArg keepSize false || position = Some "movecenter" then
             this.placeTabGroup(targetScreen, fun source bounds ->
                 Some(this.screenMovePlacementBounds(source, targetScreen, position, bounds)))
             position |> Option.iter this.applyGroupSnapRealign
@@ -3303,11 +3304,73 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             group.recordMarginApplied(activeHwnd, finalBounds2.width, finalBounds2.height)
         this.applyGroupSnapRealign(snapDirection)
 
+    member private this.closeSnapPanel() =
+        match snapPanel with
+        | Some panel when not panel.IsDisposed -> panel.Close(); true
+        | _ -> false
+
+    member private this.showSnapPanel(anchor: SnapPanelLayout.Anchor) =
+        let screens = this.getAllScreensSorted()
+        if not (this.closeSnapPanel()) && screens.Length > 0 then
+            let readTarget () =
+                group.tryTopWindow |> Option.filter WinUserApi.IsWindow |> Option.map (fun seed ->
+                    seed, this.getCurrentScreenForWindow(seed))
+            let currentTarget () =
+                readTarget() |> Option.map (fun (seed, source) ->
+                    let window = os.windowFromHwnd(seed)
+                    ({ Window = seed;
+                       Display = screens |> Array.tryFindIndex (fun s -> s.Equals(source)) |> Option.defaultValue 0
+                       Bounds = window.bounds.Rectangle
+                       Restored = (FramePlacement.restoredBounds window).Rectangle
+                       Minimized = window.isMinimized
+                       Maximized = window.isMaximized } : SnapPanel.TargetState))
+            let target source i = if screens.[i].Equals(source) then None else Some screens.[i]
+            let preview i (direction: string) (percent: int option) =
+                match readTarget() with
+                | None -> Rectangle.Empty
+                | Some (seed, source) ->
+                    match SnapPanelLayout.pureMovePosition direction with
+                    | Some position ->
+                        this.menuPlacementPreview(seed, false, target source i, Some position, None, None, keepSize = true).Rectangle
+                    | _ -> this.menuPlacementPreview(seed, false, target source i, None, Some direction, percent).Rectangle
+            let snap i (direction: string) (percent: int option) =
+                match readTarget() with
+                | None -> ()
+                | Some (seed, source) ->
+                    match SnapPanelLayout.pureMovePosition direction with
+                    | Some position ->
+                        match target source i with
+                        | None -> this.moveTabGroupToPosition(seed, Some position)
+                        | Some screen -> this.moveTabGroupToScreen(seed, screen, Some position, keepSize = true)
+                    | _ ->
+                        match target source i, percent with
+                        | None, None -> this.moveTabGroupToSnap(seed, direction)
+                        | None, Some pct -> this.moveTabGroupToSnapWithPercent(seed, direction, pct)
+                        | Some screen, None -> this.moveTabGroupToScreenSnap(seed, screen, direction)
+                        | Some screen, Some pct -> this.moveTabGroupToScreenSnapWithPercent(seed, screen, direction, pct)
+            let at = SnapPanelLayout.anchorPoint anchor
+            let point = Pt(at.X,at.Y)
+            // Preserve only the snap button's same-group toggle press.
+            let keepOpen rightButton (p: Point) =
+                this.ts.ownsHwnd(WinUserApi.WindowFromPoint(POINT(p.X,p.Y))) &&
+                (TabEdges.edgesOf this.ts.allowedEdges |> List.exists (fun edge ->
+                    this.ts.toolButtonRect(edge,AddTabButton.SnapPanel)
+                    |> Option.exists (fun r -> SnapPanel.keepOpenForButton rightButton r.Rectangle p)))
+            Mon.nearestFromPoint(point) |> Option.iter (fun monitor ->
+                let work = monitor.workRect.Rectangle
+                let panel = SnapPanel.create currentTarget (screens |> Array.map (fun s -> s.Mon.hMonitor,s.Bounds))
+                                anchor keepOpen work (Dpi.scaleForPoint point) DarkMode.darkModeEnabled Localization.getString preview (fun () -> this.currentPreviewFrame()) snap
+                snapPanel <- Some panel
+                panel.Disposed.Add(fun _ ->
+                    if snapPanel |> Option.exists (fun current -> obj.ReferenceEquals(current,panel)) then snapPanel <- None)
+                try SnapPanel.showExclusive panel
+                with _ -> panel.Dispose(); reraise())
+
     // Resolve geometry without restoring, detaching, or moving any window.
     member private this.menuPlacementPreview(hwnd: IntPtr, detached: bool, target: MonitorScreen option,
                                              position: string option, direction: string option, percent: int option,
-                                             ?singleWindow: bool, ?freshGroup: bool, ?outerFrame: bool) : Rect =
-        let pureMove = position = Some "movecenter"
+                                             ?singleWindow: bool, ?freshGroup: bool, ?outerFrame: bool, ?keepSize: bool) : Rect =
+        let pureMove = defaultArg keepSize false || position = Some "movecenter"
         let targets =
             if not detached then []
             elif defaultArg singleWindow false then [hwnd]
@@ -4626,6 +4689,17 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 (fun dir pct -> this.moveTabGroupToSnapWithPercent(hwnd, dir, pct))
             @ [buildSizeSubMenu (this.getCurrentScreenForWindow(group.topWindow))]
 
+        let snapPanelMenuItem =
+            CmiAtMenuWindowRect({ text = Localization.getString("SnapPanel"); image = None; flags = List2(); click = ignore },
+                fun rect ->
+                    // Do not substitute a cursor or item position for an unavailable popup rectangle.
+                    rect |> Option.iter (fun bounds ->
+                        let anchor = SnapPanelLayout.MenuWindow bounds
+                        // Open after the native menu has completed its cleanup.
+                        this.invokeAsync(fun () ->
+                            // Menu entry always opens; the menu already dismissed any panel.
+                            this.closeSnapPanel() |> ignore
+                            this.showSnapPanel(anchor))))
         let positionMoveMenuItems =
             let moveFn = (fun pos -> this.moveTabGroupToPosition(hwnd, pos))
             let snapFn = (fun dir -> this.moveTabGroupToSnap(hwnd, dir))
@@ -4749,7 +4823,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             let header = CmiRegular({ text = String.Format(Localization.getString("GroupMenuHeader"), this.ts.visualOrder.count);
                                      image = None; flags = List2([MenuFlags.MF_GRAYED]); click = fun() -> () })
             List2([header; CmiSeparator] @
-                  (if positionMoveMenuItems.IsEmpty then [] else positionMoveMenuItems @ [CmiSeparator]) @
+                  (if positionMoveMenuItems.IsEmpty then [] else snapPanelMenuItem :: positionMoveMenuItems @ [CmiSeparator]) @
                   [moveTabGroupToGroupMenu; linkTabsFromGroupMenu; CmiSeparator; groupBehaviorMenu; toolbarMenu
                    CmiSeparator; managerItem])
         else
@@ -4777,7 +4851,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 ]
                 // The group-wide entries follow: moving the window, then linking.
                 @ (if not showGroupItems || positionMoveMenuItems.IsEmpty then []
-                   else (positionMoveMenuItems |> List.map Some) @ [ Some CmiSeparator ])
+                   else ((snapPanelMenuItem :: positionMoveMenuItems) |> List.map Some) @ [ Some CmiSeparator ])
                 @ [
                 (if showGroupItems then Some(moveTabGroupToGroupMenu) else None)
                 (if showGroupItems then Some(linkTabsFromGroupMenu) else None)
@@ -5009,6 +5083,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             group.invokeAsync <| fun () -> edgeHideSettings.value <- readHideSettings ()
         let hideSubscription = TabEdgeSettings.changed.Publish.Subscribe(fun root ->
             group.invokeAsync <| fun () -> edgeHideSettings.value <- hideSettingsFromRoot root)
+        group.exited.Add <| fun () -> this.closeSnapPanel() |> ignore
         group.exited.Add <| fun () -> hideSubscription.Dispose()
         // WindowGroup's existing mode notification always writes this key.
         // This group-owned subscription is released on exit.
@@ -5746,6 +5821,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             | AddTabButton.SnapBottomLeft, MouseLeft -> this.stepSnap("snapbottomleft", Some(edge, slot))
             | AddTabButton.SnapBottomRight, MouseLeft -> this.stepSnap("snapbottomright", Some(edge, slot))
             | AddTabButton.SnapMaximize, MouseLeft -> this.stepSnap("snapmaximizedisplay", Some(edge, slot))
+            | AddTabButton.SnapPanel, _ ->
+                let anchor = this.menuAnchor(fun () -> this.ts.toolButtonRect(edge, slot)) |> Option.map (fun r -> SnapPanelLayout.ToolButton r.Rectangle)
+                             |> Option.defaultWith (fun () -> SnapPanelLayout.Cursor System.Windows.Forms.Cursor.Position)
+                this.invokeAsync(fun () -> this.showSnapPanel(anchor))
             | _ -> ()
         member x.groupMenuClick(point) =
             if not this.ts.visualOrder.isEmpty then

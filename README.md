@@ -6,6 +6,15 @@
 
 https://github.com/user-attachments/assets/89d04d51-f0cf-4160-81b2-069f421262a6
 
+### Snap panel
+
+<img src="README_Image/SnapPanel.png" width="720" alt="Snap panel with 70% selected and the pointer on the left destination">
+
+- Pick a destination on a map of your displays to place the tab group.
+- Switch between Move, Standard, 90%, 70%, 50% and 30%.
+- Hover to light up the destination, click to move. Press Esc or Cancel to close.
+- Open it from "Snap panel..." in the group menu or from its tool button.
+
 WindowTabs brings windows from different apps together in a tabbed interface on Windows.
 
 <details>
@@ -73,7 +82,7 @@ If you have any feedback, I'd love to hear it on GitHub Issues.
 ## Download
 
 Supported: Windows 10 / Windows 11  
-Latest version: ss_2026.12.22.1_next3 · [Release notes version.md](version.md)
+Latest version: ss_2026.12.22.1_next4 · [Release notes version.md](version.md)
 
 <a href="https://github.com/standard-software/WindowTabs/releases">![GitHub Downloads (all assets, all releases)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstandard-software%2FWindowTabs%2Fbadge-data%2Fdownloads.json)</a>
 

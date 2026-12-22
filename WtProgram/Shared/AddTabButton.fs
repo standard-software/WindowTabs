@@ -72,7 +72,14 @@ module AddTabButton =
         | SnapBottomLeft
         | SnapBottomRight
         | SnapMaximize
+        | SnapPanel
         | CloseAll of atStart: bool
+
+    // Toggles and menus act once per double click; snap steps may repeat.
+    let acceptsDoubleClick hit =
+        match hit with
+        | Some(CloseAll _) | Some GroupMenu | Some Settings | Some SnapPanel -> false
+        | _ -> true
 
     // Tool buttons suppress both visible and pending tooltips.
     let suppressTooltip hit =
@@ -88,6 +95,16 @@ module AddTabButton =
             for offset, atRoot in [ -30.0, true; -23.0, true; -15.0, false; 15.0, false; 23.0, true ] do
                 let radians = (angle + offset) * System.Math.PI / 180.0
                 yield float32 (cos radians), float32 (sin radians), atRoot |]
+
+    let private drawSnapPanel (g: System.Drawing.Graphics) (pen: System.Drawing.Pen) cx cy half =
+        // Four placement cells, with the upper-left cell selected.
+        let height = half * 0.8f
+        use fill = new System.Drawing.SolidBrush(pen.Color)
+        g.FillRectangle(fill, cx - half, cy - height, half, height)
+        pen.LineJoin <- System.Drawing.Drawing2D.LineJoin.Round
+        g.DrawRectangle(pen, cx - half, cy - height, half * 2.0f, height * 2.0f)
+        g.DrawLine(pen, cx, cy - height, cx, cy + height)
+        g.DrawLine(pen, cx - half, cy, cx + half, cy)
 
     /// Shared transparent glyph for strip buttons and settings previews.
     let drawGlyph (g: System.Drawing.Graphics) (r: System.Drawing.Rectangle) (scale: float) (color: System.Drawing.Color) slot =
@@ -161,6 +178,8 @@ module AddTabButton =
                 // The full work-area frame distinguishes maximize from corner arrows.
                 g.DrawRectangle(plus, cx - half, cy - half, half * 2.0f, half * 2.0f)
                 g.DrawLine(plus, cx - half, cy - half * 0.55f, cx + half, cy - half * 0.55f)
+            elif slot = SnapPanel then
+                drawSnapPanel g plus cx cy half
             elif (match slot with CloseAll _ -> true | _ -> false) then
                 // 10 px across on a 24 px button, with a slightly heavier stroke.
                 let arm = thickness * (5.0f / 24.0f)
@@ -332,7 +351,7 @@ module AddTabButton =
             let area = max 0 area
             slots hasStart hasEnd |> List.choose (fun slot ->
                 match slot with
-                | CloseAll _ | GroupMenu | Settings | SnapLeft | SnapRight | SnapUp | SnapDown | SnapTopLeft | SnapTopRight | SnapBottomLeft | SnapBottomRight | SnapMaximize -> None
+                | CloseAll _ | GroupMenu | Settings | SnapLeft | SnapRight | SnapUp | SnapDown | SnapTopLeft | SnapTopRight | SnapBottomLeft | SnapBottomRight | SnapMaximize | SnapPanel -> None
                 | AtEnd -> Some(AtEnd, area)
                 | AtStart ->
                     let at = max 0 (int (ceil startEnd))

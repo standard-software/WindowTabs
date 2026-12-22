@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Forankringspanel...",
+  "SnapPanelTitle": "Forankringspanel",
+  "SnapPanelStandard": "Standard",
+  "SnapPanelHint": "Hold markøren over for forhåndsvisning · Klik for at forankre · Esc lukker",
   "CloseAllDirections": "Faner på alle sider",
   "CloseTopOnly": "Kun øverste faner",
   "CloseLeftOnly": "Kun venstre faner",

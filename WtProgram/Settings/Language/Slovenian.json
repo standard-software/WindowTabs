@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Plošča za pripenjanje...",
+  "SnapPanelTitle": "Plošča za pripenjanje",
+  "SnapPanelStandard": "Običajno",
+  "SnapPanelHint": "Predogled ob kazanju · Klik za pripenjanje · Esc zapre",
   "CloseAllDirections": "Zavihki v vseh smereh",
   "CloseTopOnly": "Samo zgornji zavihki",
   "CloseLeftOnly": "Samo levi zavihki",

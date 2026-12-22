@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Πίνακας συγκράτησης...",
+  "SnapPanelTitle": "Πίνακας συγκράτησης",
+  "SnapPanelStandard": "Τυπικό",
+  "SnapPanelHint": "Προεπισκόπηση με κατάδειξη · Κλικ για συγκράτηση · Esc για κλείσιμο",
   "CloseAllDirections": "Καρτέλες σε όλες τις κατευθύνσεις",
   "CloseTopOnly": "Μόνο επάνω καρτέλες",
   "CloseLeftOnly": "Μόνο αριστερές καρτέλες",

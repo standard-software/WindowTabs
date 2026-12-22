@@ -6,6 +6,15 @@
 
 https://github.com/user-attachments/assets/89d04d51-f0cf-4160-81b2-069f421262a6
 
+### スナップパネル
+
+<img src="README_Image/SnapPanel_Japanese.png" width="720" alt="70% を選び、左の行き先にマウスを重ねたスナップパネル">
+
+- ディスプレイの並びを映した図から行き先を選んで、タブグループを配置します。
+- 移動・通常・90%・70%・50%・30% を切り替えられます。
+- マウスを重ねると行き先が光り、クリックで移動します。Esc かキャンセルで閉じます。
+- グループメニューの「スナップパネル...」やツールボタンから開きます。
+
 WindowTabs は、さまざまなアプリのウィンドウをタブでまとめて操作する Windows 用ツールです。
 
 <details>
@@ -73,7 +82,7 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 ## ダウンロード
 
 対応: Windows 10 / Windows 11  
-最新バージョン: ss_2026.12.22.1_next3 · [変更履歴 version_Japanese.md](version_Japanese.md)
+最新バージョン: ss_2026.12.22.1_next4 · [変更履歴 version_Japanese.md](version_Japanese.md)
 
 <a href="https://github.com/standard-software/WindowTabs/releases">![GitHub Downloads (all assets, all releases)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstandard-software%2FWindowTabs%2Fbadge-data%2Fdownloads.json)</a>
 

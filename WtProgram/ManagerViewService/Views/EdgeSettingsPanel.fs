@@ -1011,6 +1011,7 @@ type TabGroupCommonPanel() =
     let rows = [
         ToolButtonChoice(AddTabButton.GroupMenu, "ToolButtonsGroupMenu", check "")
         ToolButtonChoice(AddTabButton.Settings, "ToolButtonsSettings", check "")
+        ToolButtonChoice(AddTabButton.SnapPanel, "SnapPanelTitle", check "")
         ToolButtonChoice(AddTabButton.SnapLeft, "ToolButtonsSnapLeft", check "")
         ToolButtonChoice(AddTabButton.SnapRight, "ToolButtonsSnapRight", check "")
         ToolButtonChoice(AddTabButton.SnapUp, "ToolButtonsSnapUp", check "")
@@ -1024,6 +1025,7 @@ type TabGroupCommonPanel() =
     let choice slot = rows |> List.pick (function ToolButtonChoice(s,_,check) when s = slot -> Some check | _ -> None)
     let menu = choice AddTabButton.GroupMenu
     let settingsButton = choice AddTabButton.Settings
+    let snapPanel = choice AddTabButton.SnapPanel
     let snapLeft = choice AddTabButton.SnapLeft
     let snapRight = choice AddTabButton.SnapRight
     let snapUp = choice AddTabButton.SnapUp
@@ -1105,12 +1107,13 @@ type TabGroupCommonPanel() =
             let settings = TabEdgeSettings.toolButtons root
             position.SetAllowedEdges(TabEdgeSettings.allowedOf root)
             position.SelectedIndex <- TabEdgeSettings.toolButtonPositions |> List.findIndex ((=) settings.position)
-            let checks = [menu; settingsButton; snapLeft; snapRight; snapUp; snapDown; snapTopLeft; snapTopRight; snapBottomLeft; snapBottomRight; snapMaximize; close]
-            let enabled = TabEdgeSettings.toolButtonChecksEnabled (settings.position <> "none") [settings.groupMenu; settings.settingsButton; settings.snapLeftButton; settings.snapRightButton; settings.snapUpButton; settings.snapDownButton; settings.snapTopLeftButton; settings.snapTopRightButton; settings.snapBottomLeftButton; settings.snapBottomRightButton; settings.snapMaximizeButton; settings.closeAll]
+            let checks = [menu; settingsButton; snapPanel; snapLeft; snapRight; snapUp; snapDown; snapTopLeft; snapTopRight; snapBottomLeft; snapBottomRight; snapMaximize; close]
+            let enabled = TabEdgeSettings.toolButtonChecksEnabled (settings.position <> "none") [settings.groupMenu; settings.settingsButton; settings.snapPanelButton; settings.snapLeftButton; settings.snapRightButton; settings.snapUpButton; settings.snapDownButton; settings.snapTopLeftButton; settings.snapTopRightButton; settings.snapBottomLeftButton; settings.snapBottomRightButton; settings.snapMaximizeButton; settings.closeAll]
             List.iter2 (fun (check: SettingsCheckBox) isEnabled -> check.Enabled <- isEnabled) checks enabled
             choices.Enabled <- settings.position <> "none"
             table.GetControlFromPosition(0, 1).Enabled <- choices.Enabled
             settingsButton.Checked <- settings.settingsButton
+            snapPanel.Checked <- settings.snapPanelButton
             snapLeft.Checked <- settings.snapLeftButton
             snapRight.Checked <- settings.snapRightButton
             snapUp.Checked <- settings.snapUpButton
@@ -1138,7 +1141,7 @@ type TabGroupCommonPanel() =
             let root = Services.settings.root
             let previous = TabEdgeSettings.toolButtons root
             let requested = { previous with position = TabEdgeSettings.toolButtonPositions.[position.SelectedIndex]
-                                            groupMenu = menu.Checked; settingsButton = settingsButton.Checked; snapLeftButton = snapLeft.Checked; snapRightButton = snapRight.Checked; snapUpButton = snapUp.Checked; snapDownButton = snapDown.Checked; snapTopLeftButton = snapTopLeft.Checked; snapTopRightButton = snapTopRight.Checked; snapBottomLeftButton = snapBottomLeft.Checked; snapBottomRightButton = snapBottomRight.Checked; snapMaximizeButton = snapMaximize.Checked; closeAll = close.Checked; hideGroupItems = hide.Checked }
+                                            groupMenu = menu.Checked; settingsButton = settingsButton.Checked; snapPanelButton = snapPanel.Checked; snapLeftButton = snapLeft.Checked; snapRightButton = snapRight.Checked; snapUpButton = snapUp.Checked; snapDownButton = snapDown.Checked; snapTopLeftButton = snapTopLeft.Checked; snapTopRightButton = snapTopRight.Checked; snapBottomLeftButton = snapBottomLeft.Checked; snapBottomRightButton = snapBottomRight.Checked; snapMaximizeButton = snapMaximize.Checked; closeAll = close.Checked; hideGroupItems = hide.Checked }
             let settings, resetConfirmation = TabEdgeSettings.transitionToolButtons previous requested
             refreshing <- true
             try
@@ -1151,7 +1154,7 @@ type TabGroupCommonPanel() =
     do
         refreshControls()
         position.SelectedIndexChanged.Add(fun _ -> save())
-        for check in [menu; settingsButton; snapLeft; snapRight; snapUp; snapDown; snapTopLeft; snapTopRight; snapBottomLeft; snapBottomRight; snapMaximize; close; hide] do check.CheckedChanged.Add(fun _ -> save())
+        for check in [menu; settingsButton; snapPanel; snapLeft; snapRight; snapUp; snapDown; snapTopLeft; snapTopRight; snapBottomLeft; snapBottomRight; snapMaximize; close; hide] do check.CheckedChanged.Add(fun _ -> save())
         mode.SelectedIndexChanged.Add(fun _ ->
             if not refreshing && mode.SelectedIndex >= 0 then
                 let root = Services.settings.root

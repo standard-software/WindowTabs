@@ -7,6 +7,7 @@ type ContextMenuItem =
     | CmiRegular of CmiRegular
     | CmiPreview of CmiRegular * (unit -> Rect option)
     | CmiPreviewFrom of CmiRegular * (unit -> Rect option) * (unit -> Rect option)
+    | CmiAtMenuWindowRect of CmiRegular * (Rectangle option -> unit)
     | CmiSeparator
     | CmiPopUp of CmiPopUp
 
@@ -25,6 +26,10 @@ and CmiPopUp = {
     }
 
 module Win32Menu =
+    let private beforeShowEvent = Event<unit>()
+    // Runs on the menu caller's thread before native menu setup.
+    let beforeShow = beforeShowEvent.Publish
+
     // Geometry uses physical screen pixels, including negative monitor origins.
     let menuAnchorPosition (work: Rectangle) (target: Rectangle) (size: Size) =
         let candidates =
@@ -84,6 +89,7 @@ module Win32Menu =
     /// for whatever it draws into the menu, so no picture is produced at one
     /// scale and displayed at another.
     let showAnchoredWithLeftDismiss (consumeDismissPress: Pt -> bool) (anchor: Rect option) (hwnd:IntPtr) (pt:Pt) (scale:float) (items:List2<_>) (enableDarkMode:bool) =
+        beforeShowEvent.Trigger()
         let placement = anchor |> Option.bind (fun target ->
             let mutable rect = target.RECT
             let monitor = WinUserApi.MonitorFromRect(&rect, MonitorFlags.MONITOR_DEFAULTTONEAREST)
@@ -121,6 +127,9 @@ module Win32Menu =
                         safely (fun () -> WinGdiApi.DeleteObject(hBitmap).ignore) }
 
         // Track item ID to (menuHandle, zero-based position) for GetMenuItemRect
+        let cachedItemRects = ref (Map.empty<int, RECT>)
+        // Retain measured popup bounds after native tracking destroys its windows.
+        let cachedMenuRects = ref (Map.empty<IntPtr, Rectangle>)
         let idToMenuPos = ref (Map.empty<int, IntPtr * int>)
         let menuPosCounter = ref (Map.empty<IntPtr, int>)
 
@@ -155,7 +164,9 @@ module Win32Menu =
                     | CmiPreview(_, calculate) -> Some(calculate, fun () -> None)
                     | CmiPreviewFrom(_, calculate, source) -> Some(calculate, source)
                     | _ -> None
+                let anchoredClick = match item with CmiAtMenuWindowRect(_, click) -> Some click | _ -> None
                 match item with
+                | CmiAtMenuWindowRect(item, _)
                 | CmiRegular(item)
                 | CmiPreview(item, _)
                 | CmiPreviewFrom(item, _, _) ->
@@ -167,7 +178,12 @@ module Win32Menu =
                         item.flags.append(MenuFlags.MF_STRING).reduce((|||)),
                         id, item.text).ignore
                     addImage id item.image
-                    handlers := handlers.Value.add id item.click
+                    let click =
+                        match anchoredClick with
+                        | Some invoke -> fun () ->
+                            invoke ((!cachedMenuRects).TryFind(hMenu))
+                        | None -> item.click
+                    handlers := handlers.Value.add id click
                 | CmiSeparator ->
                     let id = nextId()
                     WinUserApi.AppendMenu(hMenu, MenuFlags.MF_SEPARATOR, id, "").ignore
@@ -192,6 +208,12 @@ module Win32Menu =
             let mutable r = RECT()
             WinUserApi.GetWindowRect(w, &r) |> ignore
             r
+        let cacheMenuWindowRect (window: IntPtr) =
+            let menu = WinUserApi.SendMessage(window, WindowMessages.MN_GETHMENU, IntPtr.Zero, IntPtr.Zero)
+            if menus.Value.contains(menu) then
+                let mutable rect = RECT()
+                if WinUserApi.GetWindowRect(window, &rect) && rect.Right > rect.Left && rect.Bottom > rect.Top then
+                    cachedMenuRects := (!cachedMenuRects).Add(menu, Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom))
         let centerX (r:RECT) = (r.Left + r.Right) / 2
         // Map our currently visible menus to their windows (class #32768)
 #if DEBUG
@@ -283,9 +305,17 @@ module Win32Menu =
             if msg = WindowMessages.WM_NCDESTROY then
                 MenuTrace.log (fun () -> sprintf "menu-window-destroy owner=%X window=%X" (hwnd.ToInt64()) (hwndMenu.ToInt64()))
 #endif
+            // Capture before teardown, including selection by keyboard between timer ticks.
+            if msg = WindowMessages.WM_DESTROY then
+                try cacheMenuWindowRect hwndMenu with _ -> ()
             if msg = WindowMessages.WM_NCDESTROY then removeSubclass hwndMenu
-            if orig = IntPtr.Zero then 0
-            else WinUserApi.CallWindowProc(orig, hwndMenu, msg, wParam, lParam))
+            let result =
+                if orig = IntPtr.Zero then 0
+                else WinUserApi.CallWindowProc(orig, hwndMenu, msg, wParam, lParam)
+            // Read the actual position after native placement and cascade corrections.
+            if msg = WindowMessages.WM_WINDOWPOSCHANGED then
+                try cacheMenuWindowRect hwndMenu with _ -> ()
+            result)
         let cbtProc = HOOKPROC(fun nCode wParam lParam ->
 #if DEBUG
             // HCBT_ACTIVATE and HCBT_SETFOCUS carry the affected HWND.
@@ -419,11 +449,19 @@ module Win32Menu =
         // "no foreground window" - and the next submenu to open from there is
         // taken down together with the whole menu. The press is swallowed
         // instead, so that state is never entered.
+        let cacheItemRects () =
+            visibleMenuWindows() |> Map.iter (fun _ window -> cacheMenuWindowRect window)
+            for kvp in !idToMenuPos do
+                let menu, position = kvp.Value
+                let mutable rect = RECT()
+                if WinUserApi.GetMenuItemRect(hwnd, menu, position, &rect) then
+                    cachedItemRects := (!cachedItemRects).Add(kvp.Key, rect)
         let mouseHookProc = HOOKPROC(fun nCode wParam lParam ->
             let mutable swallow = false
             if nCode >= 0 then
                 try
                     let msg = wParam.ToInt32()
+                    if msg = 0x0201 || msg = 0x0202 then cacheItemRects()
                     // MSLLHOOKSTRUCT starts with the point, in physical pixels
                     let x = Marshal.ReadInt32(lParam, 0)
                     let y = Marshal.ReadInt32(lParam, 4)
@@ -466,18 +504,13 @@ module Win32Menu =
 
         // Timer to cache cursor position and item rects while menu is displayed
         let cachedCursor = ref (POINT())
-        let cachedItemRects = ref (Map.empty<int, RECT>)
         let trackTimer = new System.Windows.Forms.Timer(Interval = 16)
         trackTimer.Tick.Add(fun _ ->
             let mutable pt = POINT()
             WinUserApi.GetCursorPos(&pt) |> ignore
             cachedCursor := pt
             try closeOnOutsideInput pt with _ -> ()
-            for kvp in !idToMenuPos do
-                let (menuHandle, pos) = kvp.Value
-                let mutable rect = RECT()
-                if WinUserApi.GetMenuItemRect(hwnd, menuHandle, pos, &rect) then
-                    cachedItemRects := (!cachedItemRects).Add(kvp.Key, rect)
+            try cacheItemRects() with _ -> ()
             try
                 let hovered =
                     menuAtPoint pt.X pt.Y |> Option.bind (fun menu ->

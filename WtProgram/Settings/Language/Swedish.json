@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Dockningspanel...",
+  "SnapPanelTitle": "Dockningspanel",
+  "SnapPanelStandard": "Standard",
+  "SnapPanelHint": "Hovra för förhandsvisning · Klicka för att docka · Esc stänger",
   "CloseAllDirections": "Flikar på alla sidor",
   "CloseTopOnly": "Endast övre flikar",
   "CloseLeftOnly": "Endast vänstra flikar",

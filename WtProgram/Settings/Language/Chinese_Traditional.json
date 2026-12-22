@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "貼靠面板...",
+  "SnapPanelTitle": "貼靠面板",
+  "SnapPanelStandard": "標準",
+  "SnapPanelHint": "游標停留可預覽 · 按一下貼靠 · Esc 關閉",
   "CloseAllDirections": "所有方向的分頁",
   "CloseTopOnly": "僅頂部分頁",
   "CloseLeftOnly": "僅左側分頁",

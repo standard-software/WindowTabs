@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Yaslama paneli...",
+  "SnapPanelTitle": "Yaslama paneli",
+  "SnapPanelStandard": "Standart",
+  "SnapPanelHint": "Önizlemek için üzerine gelin · Yaslamak için tıklayın · Esc kapatır",
   "CloseAllDirections": "Tüm yönlerdeki sekmeler",
   "CloseTopOnly": "Yalnızca üst sekmeler",
   "CloseLeftOnly": "Yalnızca sol sekmeler",

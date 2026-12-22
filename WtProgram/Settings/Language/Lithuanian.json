@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Fiksavimo skydelis...",
+  "SnapPanelTitle": "Fiksavimo skydelis",
+  "SnapPanelStandard": "Įprastas",
+  "SnapPanelHint": "Užveskite peržiūrai · Spustelėkite fiksuoti · Esc uždaro",
   "CloseAllDirections": "Skirtukai visomis kryptimis",
   "CloseTopOnly": "Tik viršutiniai skirtukai",
   "CloseLeftOnly": "Tik kairieji skirtukai",

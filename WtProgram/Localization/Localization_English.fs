@@ -2,6 +2,10 @@ namespace Bemo
 
 module Localization_English =
     let strings = dict [
+        ("SnapPanel", "Snap panel...")
+        ("SnapPanelTitle", "Snap panel")
+        ("SnapPanelStandard", "Standard")
+        ("SnapPanelHint", "Hover to preview · Click to snap · Esc to close")
         ("EnableTabPreview", "Show window preview on mouse hover over a tab")
         ("TabPreviewSize", "Long edge size")
         ("StartupRegistrationFailed", "Could not change startup registration. Check access permissions and try again.")

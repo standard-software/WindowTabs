@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "스냅 패널...",
+  "SnapPanelTitle": "스냅 패널",
+  "SnapPanelStandard": "기본",
+  "SnapPanelHint": "마우스를 올려 미리 보기 · 클릭하여 스냅 · Esc로 닫기",
   "CloseAllDirections": "모든 방향의 탭",
   "CloseTopOnly": "위쪽 탭만",
   "CloseLeftOnly": "왼쪽 탭만",

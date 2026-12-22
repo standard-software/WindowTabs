@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Panel przyciągania...",
+  "SnapPanelTitle": "Panel przyciągania",
+  "SnapPanelStandard": "Standardowy",
+  "SnapPanelHint": "Najedź, aby podejrzeć · Kliknij, aby przyciągnąć · Esc zamyka",
   "CloseAllDirections": "Karty we wszystkich kierunkach",
   "CloseTopOnly": "Tylko górne karty",
   "CloseLeftOnly": "Tylko lewe karty",

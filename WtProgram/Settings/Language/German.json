@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Andockbereich...",
+  "SnapPanelTitle": "Andockbereich",
+  "SnapPanelStandard": "Standard",
+  "SnapPanelHint": "Vorschau beim Zeigen · Klicken zum Andocken · Esc schließt",
   "CloseAllDirections": "Tabs aller Richtungen",
   "CloseTopOnly": "Nur obere Tabs",
   "CloseLeftOnly": "Nur linke Tabs",

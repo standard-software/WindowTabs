@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Fiksēšanas panelis...",
+  "SnapPanelTitle": "Fiksēšanas panelis",
+  "SnapPanelStandard": "Standarta",
+  "SnapPanelHint": "Norādiet priekšskatījumam · Noklikšķiniet fiksēšanai · Esc aizver",
   "CloseAllDirections": "Cilnes visos virzienos",
   "CloseTopOnly": "Tikai augšējās cilnes",
   "CloseLeftOnly": "Tikai kreisās cilnes",

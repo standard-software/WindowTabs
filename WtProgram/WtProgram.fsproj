@@ -230,7 +230,9 @@ if $(ConfigurationName) == Release (
     <Compile Include="Shared/DarkMode.fs" />
     <Compile Include="Shared/ThemedTooltip.fs" />
     <Compile Include="Shared/SnapPreview.fs" />
+    <Compile Include="Shared/SnapPanelLayout.fs" />
     <Compile Include="Shared/Win32Menu.fs" />
+    <Compile Include="Shared/SnapPanel.fs" />
     <Compile Include="Shared/Services.fs" />
     <Compile Include="Shared/SettingsTiming.fs" />
     <Compile Include="Shared/AnimationWindow.fs" />

@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Panel přichycení...",
+  "SnapPanelTitle": "Panel přichycení",
+  "SnapPanelStandard": "Standardní",
+  "SnapPanelHint": "Náhled při najetí · Kliknutím přichytíte · Esc zavře",
   "CloseAllDirections": "Karty ve všech směrech",
   "CloseTopOnly": "Pouze horní karty",
   "CloseLeftOnly": "Pouze levé karty",

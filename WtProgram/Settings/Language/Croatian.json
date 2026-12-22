@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Ploča za sidrenje...",
+  "SnapPanelTitle": "Ploča za sidrenje",
+  "SnapPanelStandard": "Standardno",
+  "SnapPanelHint": "Zadržite pokazivač za pregled · Kliknite za sidrenje · Esc zatvara",
   "CloseAllDirections": "Kartice u svim smjerovima",
   "CloseTopOnly": "Samo gornje kartice",
   "CloseLeftOnly": "Samo lijeve kartice",

@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Панель фіксації...",
+  "SnapPanelTitle": "Панель фіксації",
+  "SnapPanelStandard": "Стандартний",
+  "SnapPanelHint": "Наведіть для перегляду · Клацніть для фіксації · Esc закриває",
   "CloseAllDirections": "Вкладки в усіх напрямках",
   "CloseTopOnly": "Лише верхні вкладки",
   "CloseLeftOnly": "Лише ліві вкладки",

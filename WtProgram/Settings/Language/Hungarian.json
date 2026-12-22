@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Dokkolási panel...",
+  "SnapPanelTitle": "Dokkolási panel",
+  "SnapPanelStandard": "Normál",
+  "SnapPanelHint": "Előnézet rámutatással · Dokkolás kattintással · Esc bezár",
   "CloseAllDirections": "Lapok minden irányban",
   "CloseTopOnly": "Csak felső lapok",
   "CloseLeftOnly": "Csak bal oldali lapok",

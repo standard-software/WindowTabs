@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Панел за прилепване...",
+  "SnapPanelTitle": "Панел за прилепване",
+  "SnapPanelStandard": "Стандартно",
+  "SnapPanelHint": "Посочете за преглед · Щракнете за прилепване · Esc затваря",
   "CloseAllDirections": "Раздели във всички посоки",
   "CloseTopOnly": "Само горните раздели",
   "CloseLeftOnly": "Само левите раздели",

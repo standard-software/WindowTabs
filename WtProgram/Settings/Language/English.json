@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Snap panel...",
+  "SnapPanelTitle": "Snap panel",
+  "SnapPanelStandard": "Standard",
+  "SnapPanelHint": "Hover to preview · Click to snap · Esc to close",
   "CloseAllDirections": "Tabs in all directions",
   "CloseTopOnly": "Top tabs only",
   "CloseLeftOnly": "Left tabs only",

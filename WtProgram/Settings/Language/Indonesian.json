@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Panel snap...",
+  "SnapPanelTitle": "Panel snap",
+  "SnapPanelStandard": "Standar",
+  "SnapPanelHint": "Arahkan untuk pratinjau · Klik untuk melakukan snap · Esc untuk menutup",
   "CloseAllDirections": "Tab di semua arah",
   "CloseTopOnly": "Hanya tab atas",
   "CloseLeftOnly": "Hanya tab kiri",

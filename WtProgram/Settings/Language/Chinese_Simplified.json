@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "贴靠面板...",
+  "SnapPanelTitle": "贴靠面板",
+  "SnapPanelStandard": "标准",
+  "SnapPanelHint": "悬停预览 · 点击贴靠 · Esc 关闭",
   "CloseAllDirections": "所有方向的标签页",
   "CloseTopOnly": "仅顶部标签页",
   "CloseLeftOnly": "仅左侧标签页",

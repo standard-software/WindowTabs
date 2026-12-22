@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Panel prichytenia...",
+  "SnapPanelTitle": "Panel prichytenia",
+  "SnapPanelStandard": "Štandardné",
+  "SnapPanelHint": "Ukázaním zobrazíte náhľad · Kliknutím prichytíte · Esc zavrie",
   "CloseAllDirections": "Karty vo všetkých smeroch",
   "CloseTopOnly": "Iba horné karty",
   "CloseLeftOnly": "Iba ľavé karty",

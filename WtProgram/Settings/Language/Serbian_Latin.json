@@ -1,4 +1,8 @@
 {
+  "SnapPanel": "Panel za sidrenje...",
+  "SnapPanelTitle": "Panel za sidrenje",
+  "SnapPanelStandard": "Standardno",
+  "SnapPanelHint": "Pređite pokazivačem za pregled · Kliknite za sidrenje · Esc zatvara",
   "CloseAllDirections": "Kartice u svim smerovima",
   "CloseTopOnly": "Samo gornje kartice",
   "CloseLeftOnly": "Samo leve kartice",
