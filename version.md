@@ -4,6 +4,8 @@
 
 ## version ss_2026.12.22.1_next2
 
+- Tabs: rectangle tab shapes now draw the border on the window side too, at the same tab size
+
 ## version ss_2026.12.22.1_next1
 
 - Programs: a per-app option to put a reopened closed tab back in its group

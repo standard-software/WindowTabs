@@ -71,6 +71,11 @@ module TabShape =
             | Some name -> name
             | None -> scurve
 
+    // Closed rectangles have inward corners; vertical-line shapes keep their open feet.
+    let isRectangle (shape: string) =
+        let s = normalize shape
+        s = rectangle || s = roundedRectangle || s = strongRoundedRectangle || s = angularRectangle
+
     let isBox (shape: string) =
         let s = normalize shape
         s = rounded || s = rectangle || s = roundedRectangle || s = strongRoundedRectangle || s = angularRectangle
@@ -353,10 +358,11 @@ module TabShape =
     /// squeezing them into the text height or rotating the content bitmap.
     let sideOutline shape width length standsOnRight edgeWidth =
         let shape = normalize shape
-        // The window side stands one pixel past the image, as a top tab's
-        // base does, so the body fills the last column between the corners.
+        // Bring closed rectangles' window edge into the image by one device pixel.
+        // Other shapes retain their open base one pixel beyond the image.
+        let inset = if isRectangle shape then 1.0f else 0.0f
         let bottom, top =
-            if standsOnRight then width, 0.0f else -1.0f, width - 1.0f
+            if standsOnRight then width - inset, 0.0f else -1.0f + inset, width - 1.0f
         let turn (p: PointF) = PointF(p.Y, p.X)
         outline shape length bottom top edgeWidth
         |> List.map (function

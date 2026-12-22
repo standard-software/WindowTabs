@@ -313,12 +313,16 @@ type TabSprite<'id> = {
 
     member private this.borderPath =
         let path = new GraphicsPath()
+        // Match the unscaled border pen without changing the tab or content layout.
+        let closed = TabShape.isRectangle this.appearance.tabShape
+        let inset = if closed then 1.0f else 0.0f
         let bottom,top =
             match this.direction with
-            | TabUp -> float32(this.size.height),float32(0)
-            | TabDown -> float32(-1), float32(this.size.height - 1)
+            | TabUp -> float32(this.size.height) - inset, float32(0)
+            | TabDown -> float32(-1) + inset, float32(this.size.height - 1)
         TabShape.outline this.appearance.tabShape (float32(this.size.width)) bottom top (float32(this.edgeWidth))
         |> TabShape.addToPath path
+        if closed then path.CloseFigure()
         path
 
     member private this.iconSize =
@@ -1351,6 +1355,7 @@ type AcrossTabSprite<'id> = {
         TabShape.sideOutline this.appearance.tabShape (float32 this.size.width)
             (float32 this.size.height) this.standsOnRight (float32 this.band)
         |> TabShape.addToPath path
+        if TabShape.isRectangle this.appearance.tabShape then path.CloseFigure()
         path
 
     member this.containsOutline (local: Pt, includeBorder: bool) =

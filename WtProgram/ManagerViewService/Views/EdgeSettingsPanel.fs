@@ -268,7 +268,8 @@ module EdgeRows =
             TabShape.sideOutline shape width height ((edge = TabEdges.Edge.Left) <> inside) band
         else
             let pointsDown = if edge = TabEdges.Edge.Top then inside else not inside
-            let bottom, top = if pointsDown then -1.0f, height - 1.0f else height, 0.0f
+            let inset = if TabShape.isRectangle shape then 1.0f else 0.0f
+            let bottom, top = if pointsDown then -1.0f + inset, height - 1.0f else height - inset, 0.0f
             TabShape.outline shape width bottom top band
 
     let private previewGeometry edge orientation height count overlap =
@@ -315,6 +316,7 @@ module EdgeRows =
         for i in 0 .. count - 1 do
             use path = new Drawing2D.GraphicsPath()
             previewOutline edge orientation inside shape w (if across then rowLength + reach + lowerReach else h) band |> TabShape.addToPath path
+            if TabShape.isRectangle shape then path.CloseFigure()
             use m = new Drawing2D.Matrix()
             m.Translate((if sideways then 0.0f else float32 i * step), (if sideways then float32 i * step - reach else 0.0f))
             path.Transform(m)
