@@ -2,7 +2,10 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
-## version ss_2026.12.24_next3
+## version ss_2026.12.24_next4
+
+- Update notification: slides in from and out to the right edge of the
+  screen, like Windows notifications
 
 ## version ss_2026.12.24
 
