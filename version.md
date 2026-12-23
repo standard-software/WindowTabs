@@ -2,7 +2,7 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
-## version ss_2026.12.24_next2
+## version ss_2026.12.24_next3
 
 ## version ss_2026.12.24
 
