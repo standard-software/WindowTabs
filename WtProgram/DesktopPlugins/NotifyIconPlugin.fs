@@ -822,7 +822,9 @@ type NotifyIconPlugin() as this =
         if not updating then
             updating <- true
             try
-                this.closeUpdateToast()
+                // A toast button already started its visual dismissal; keep its timer alive.
+                if not (updateToast |> Option.exists (fun form -> form.IsDismissing)) then
+                    this.closeUpdateToast()
                 let invoker = InvokerService.invoker
                 let useMsi = UpdateChecker.isMsiInstall()
                 match (if useMsi then release.msiUrl else release.zipUrl) with

@@ -15,12 +15,82 @@ module private UpdateToastNative =
 type UpdateToastForm() =
     inherit Form()
     let resources = ResizeArray<IDisposable>()
+    let mutable animationTimer: Timer option = None
+    let mutable animationArea: Rectangle option = None
+    let mutable animationShape: Region option = None
+    let mutable dismissing = false
+    let stopAnimation () =
+        let timer = animationTimer
+        animationTimer <- None
+        timer |> Option.iter (fun value -> value.Stop(); value.Dispose())
+    member _.IsDismissing = dismissing
+    member private this.MoveClipped(x: int) =
+        match animationArea, animationShape with
+        | Some area, Some shape ->
+            let clipAt left = Rectangle(area.Left - left, area.Top - this.Top, area.Width, area.Height)
+            // Clip for both positions before moving, so no intermediate frame leaks.
+            let transition = shape.Clone()
+            transition.Intersect(clipAt this.Left)
+            transition.Intersect(clipAt x)
+            this.Region <- transition
+            this.Left <- x
+            let visible = shape.Clone()
+            visible.Intersect(clipAt x)
+            this.Region <- visible
+        | _ -> this.Left <- x
+    member private this.AnimateTo(target: int, duration: float, entering: bool) =
+        stopAnimation()
+        let start = this.Left
+        let elapsed = System.Diagnostics.Stopwatch.StartNew()
+        let timer = new Timer(Interval = 15)
+        animationTimer <- Some timer
+        timer.Tick.Add(fun _ ->
+            if not this.IsDisposed && not this.Disposing &&
+               (animationTimer |> Option.exists (fun current -> Object.ReferenceEquals(current, timer))) then
+                let progress = min 1.0 (elapsed.Elapsed.TotalMilliseconds / duration)
+                let eased = if entering then 1.0 - Math.Pow(1.0 - progress, 3.0) else progress * progress * progress
+                this.MoveClipped(start + int (Math.Round(float (target - start) * eased)))
+                if progress >= 1.0 then
+                    stopAnimation()
+                    if not entering then
+                        this.Close()
+                        this.Dispose())
+        timer.Start()
+    member this.PrepareSlide(workArea: Rectangle, destination: Point) =
+        stopAnimation()
+        animationShape |> Option.iter (fun shape -> shape.Dispose())
+        animationShape <- Some (if isNull this.Region then new Region(this.ClientRectangle) else this.Region.Clone())
+        animationArea <- Some workArea
+        // Start with an empty region before creating or showing the native window.
+        let hidden = new Region()
+        hidden.MakeEmpty()
+        this.Region <- hidden
+        this.Location <- Point(workArea.Right, destination.Y)
+    member this.SlideIn(target: int) =
+        if not dismissing && not this.IsDisposed && not this.Disposing then
+            this.AnimateTo(target, 300.0, true)
+    member this.Dismiss() =
+        if dismissing || this.IsDisposed || this.Disposing then false
+        else
+            dismissing <- true
+            this.Enabled <- false
+            match animationArea with
+            | Some area -> this.AnimateTo(area.Right, 200.0, false)
+            | None -> this.Close(); this.Dispose()
+            true
     member _.Own(resource: #IDisposable) =
         resources.Add(resource :> IDisposable)
         resource
     override this.Dispose(disposing: bool) =
         try
             if disposing then
+                stopAnimation()
+                // Hide before the regions are cleared: an unclipped frame would flash
+                // the full toast, possibly on the neighbouring monitor.
+                if this.IsHandleCreated then UpdateToastNative.ShowWindow(this.Handle, 0) |> ignore // SW_HIDE
+                let shape = animationShape
+                animationShape <- None
+                shape |> Option.iter (fun value -> value.Dispose())
                 let rec clearRegions (control: Control) =
                     // The setter disposes the previous Region; base disposal sees null.
                     control.Region <- null
@@ -130,9 +200,8 @@ module UpdateToast =
                     use pen = new Pen((if primary then DarkMode.darkAccent else border), 1.0f)
                     e.Graphics.DrawPath(pen, outline))
                 b.Click.Add(fun _ ->
-                    if not primary || canUpdate() then
-                        if closeOnClick then form.Close()
-                        action())
+                    if not form.IsDismissing && (not primary || canUpdate()) then
+                        if not closeOnClick || form.Dismiss() then action())
                 b
             let close = button "Close" "×" false true (Rectangle(width - margin - px 28, margin, px 28, px 28)) ignore
             close.AccessibleName <- "Close"
@@ -191,7 +260,9 @@ module UpdateToast =
 
     let show (form: UpdateToastForm) (workArea: Rectangle) scale =
         let margin = int (16.0 * scale)
-        form.Location <- Point(workArea.Right - form.Width - margin, workArea.Bottom - form.Height - margin)
+        let destination = Point(workArea.Right - form.Width - margin, workArea.Bottom - form.Height - margin)
+        form.PrepareSlide(workArea, destination)
         let hwnd = form.Handle
         UpdateToastNative.ShowWindow(hwnd, 4) |> ignore // SW_SHOWNOACTIVATE
         UpdateToastNative.SetWindowPos(hwnd, nativeint -1, form.Left, form.Top, form.Width, form.Height, 0x10u) |> ignore
+        form.SlideIn(destination.X)
