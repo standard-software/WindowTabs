@@ -98,10 +98,9 @@ module Watchdog =
 
     // The replacement waits before creating any windows or acquiring the mutex.
     let awaitRestartParent (args: string[]) =
-        let graceful = args.Length = 3 && args.[0] = "--shutdown-restart"
-        let request = if graceful then [| "--watchdog-restart"; args.[1]; args.[2] |] else args
-        match RestartRequest.parse request with
-        | Some(parentId, started) ->
+        match RestartRequest.parse args with
+        | Some(parentId, started, _) ->
+            let graceful = args.[0] = "--shutdown-restart"
             try
                 use parent = Process.GetProcessById(parentId)
                 try
@@ -236,10 +235,14 @@ module Watchdog =
             log (fun () -> sprintf "UI stack diagnostic failed: %s" (ex.GetType().Name))
 #endif
 
-    // Not WINDOWTABS_*: that prefix is reserved for debug-only variables, which the release check rejects.
-    let private restartMarker = "WindowTabsLastAutomaticRestartTicks"
-    // Inherited only by the replacement; no settings or marker file is written.
-    let private previousRestart = Environment.GetEnvironmentVariable(restartMarker)
+    // Capture the marker before crash handling; ordinary restarts carry it forward.
+    let private previousRestart =
+        match RestartRequest.parse (Environment.GetCommandLineArgs() |> Array.skip 1) with
+        | Some(_, _, marker) -> marker
+        | None -> ""
+
+    let shutdownRestartArguments pid started =
+        RestartRequest.arguments "--shutdown-restart" pid started previousRestart
     let mutable private restartClaimed = 0
 
     let private trySaveAndRestart crashRestart =
@@ -278,7 +281,7 @@ module Watchdog =
                 let startInfo = ProcessStartInfo(exePath)
                 startInfo.UseShellExecute <- false
                 startInfo.WorkingDirectory <- Path.GetDirectoryName(exePath)
-                startInfo.Arguments <- sprintf "--watchdog-restart %d %d" current.Id (current.StartTime.ToUniversalTime().Ticks)
+                startInfo.Arguments <- RestartRequest.arguments "--watchdog-restart" current.Id (current.StartTime.ToUniversalTime().Ticks) (string DateTime.UtcNow.Ticks)
 #if DEBUG
                 startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_FREEZE_UI_AFTER_MS")
                 startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_RESTART_EXIT_DELAY_MS")
@@ -286,7 +289,6 @@ module Watchdog =
                 startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SHUTDOWN_STALL_MS")
                 startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SETTINGS_PIN_BLOCK_MS")
 #endif
-                startInfo.EnvironmentVariables.[restartMarker] <- string DateTime.UtcNow.Ticks
                 use restartProcess = Process.Start(startInfo)
                 if isNull restartProcess then failwith "Restart process was not created."
                 if crashRestart then writeLog "restart: exception dialog Abort; replacement started"
@@ -854,7 +856,7 @@ type NotifyIconPlugin() as this =
         let startInfo = ProcessStartInfo(exePath)
         startInfo.UseShellExecute <- false
         startInfo.WorkingDirectory <- Path.GetDirectoryName(exePath)
-        startInfo.Arguments <- sprintf "--shutdown-restart %d %d" current.Id (current.StartTime.ToUniversalTime().Ticks)
+        startInfo.Arguments <- Watchdog.shutdownRestartArguments current.Id (current.StartTime.ToUniversalTime().Ticks)
 #if DEBUG
         startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SHUTDOWN_AFTER_MS")
         startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SHUTDOWN_STALL_MS")

@@ -5,12 +5,27 @@ open System
 // A start-time identity prevents a recycled process ID from being terminated.
 module RestartRequest =
     let parse (args: string[]) =
-        match args with
-        | [| "--watchdog-restart"; pid; started |] ->
+        let request =
+            match args with
+            | [| command; pid; started |] -> Some(command, pid, started, "")
+            | [| command; pid; started; marker |] ->
+                // An explicitly empty marker is invalid, not an ordinary launch.
+                Some(command, pid, started, if marker = "" then "0" else marker)
+            | _ -> None
+        match request with
+        | Some(command, pid, started, marker)
+            when command = "--watchdog-restart" || command = "--shutdown-restart" ->
             match Int32.TryParse(pid), Int64.TryParse(started) with
-            | (true, p), (true, s) when p > 0 && s > 0L -> Some(p, s)
+            | (true, p), (true, s) when p > 0 && s > 0L -> Some(p, s, marker)
             | _ -> None
         | _ -> None
+
+    let arguments command (pid: int) (started: int64) (marker: string) =
+        let parent = sprintf "%s %d %d" command pid started
+        if String.IsNullOrEmpty(marker) then parent else
+        // Emit a single numeric argument, preserving invalid markers as fail-closed.
+        let ticks = match Int64.TryParse(marker) with true, value -> value | _ -> 0L
+        sprintf "%s %d" parent ticks
 
     // A missing marker is an ordinary launch. Invalid/future markers fail closed.
     let canRestartAfterCrash (previous: string) (nowTicks: int64) =
