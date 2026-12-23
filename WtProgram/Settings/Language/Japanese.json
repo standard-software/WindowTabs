@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "{0}から{1}に変更中です…",
+  "ThemeChangeCompletedFormat": "{0}に変更しました。",
+  "ThemeChangeFailedFormat": "{0}に変更できませんでした。",
+  "DarkModeName": "ダークモード",
+  "LightModeName": "ライトモード",
+
   "SnapPanel": "スナップパネル...",
   "SnapPanelTitle": "スナップパネル",
   "SnapPanelStandard": "通常",

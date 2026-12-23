@@ -144,10 +144,13 @@ module AppDialog =
     let showReserved title message buttons defaultButton =
         run None title message buttons defaultButton
 
-    /// Language recovery messages must remain readable regardless of selection.
-    let showReservedEnglish title message =
-        use form = build None None title message OkOnly DefaultOk true
+    /// Language prompts must remain readable regardless of selection.
+    let showReservedEnglishWithButtons title message buttons defaultButton =
+        use form = build None None title message buttons defaultButton true
         form.ShowDialog()
+
+    let showReservedEnglish title message =
+        showReservedEnglishWithButtons title message OkOnly DefaultOk
 
     /// A new top-level request is rejected while another dialog is open.
     let show (title: string) (message: string) (buttons: Buttons) (defaultButton: DefaultButton) : DialogResult =

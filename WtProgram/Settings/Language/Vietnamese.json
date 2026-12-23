@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Đang chuyển từ {0} sang {1}…",
+  "ThemeChangeCompletedFormat": "Đã chuyển sang {0}.",
+  "ThemeChangeFailedFormat": "Không thể chuyển sang {0}.",
+  "DarkModeName": "chế độ tối",
+  "LightModeName": "chế độ sáng",
+
   "SnapPanel": "Bảng ghép cửa sổ...",
   "SnapPanelTitle": "Bảng ghép cửa sổ",
   "SnapPanelStandard": "Tiêu chuẩn",

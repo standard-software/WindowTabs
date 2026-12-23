@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Cambiando de {0} a {1}…",
+  "ThemeChangeCompletedFormat": "Se ha cambiado a {0}.",
+  "ThemeChangeFailedFormat": "No se pudo cambiar a {0}.",
+  "DarkModeName": "modo oscuro",
+  "LightModeName": "modo claro",
+
   "SnapPanel": "Panel de acoplamiento...",
   "SnapPanelTitle": "Panel de acoplamiento",
   "SnapPanelStandard": "Estándar",

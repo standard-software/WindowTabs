@@ -72,9 +72,13 @@ type AppearanceView() as this =
                             | None -> defaultValue
                         with | _ -> defaultValue
                     and set(value) =
-                        let json = Services.settings.root
-                        json.setBool(name, value)
-                        Services.settings.root <- json
+                        let save() =
+                            let json = Services.settings.root
+                            json.setBool(name, value)
+                            Services.settings.root <- json
+                            if (Services.settings.root.getBool(name) |> Option.defaultValue defaultValue) <> value then
+                                failwith "The setting was not saved."
+                        save()
         }
 
     let colorConfig key displayText =

@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Režīma maiņa: {0} → {1}…",
+  "ThemeChangeCompletedFormat": "Jaunais režīms: {0}.",
+  "ThemeChangeFailedFormat": "Neizdevās ieslēgt režīmu “{0}”.",
+  "DarkModeName": "Tumšais režīms",
+  "LightModeName": "Gaišais režīms",
+
   "SnapPanel": "Fiksēšanas panelis...",
   "SnapPanelTitle": "Fiksēšanas panelis",
   "SnapPanelStandard": "Standarta",

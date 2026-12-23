@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Zmiana z „{0}” na „{1}”…",
+  "ThemeChangeCompletedFormat": "Zmieniono na „{0}”.",
+  "ThemeChangeFailedFormat": "Nie udało się zmienić na „{0}”.",
+  "DarkModeName": "Tryb ciemny",
+  "LightModeName": "Tryb jasny",
+
   "SnapPanel": "Panel przyciągania...",
   "SnapPanelTitle": "Panel przyciągania",
   "SnapPanelStandard": "Standardowy",

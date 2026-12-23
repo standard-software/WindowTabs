@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Bytter fra {0} til {1}…",
+  "ThemeChangeCompletedFormat": "Byttet til {0}.",
+  "ThemeChangeFailedFormat": "Kunne ikke bytte til {0}.",
+  "DarkModeName": "mørk modus",
+  "LightModeName": "lys modus",
+
   "SnapPanel": "Forankringspanel...",
   "SnapPanelTitle": "Forankringspanel",
   "SnapPanelStandard": "Standard",

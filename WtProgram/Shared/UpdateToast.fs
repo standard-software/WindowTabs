@@ -15,29 +15,36 @@ module private UpdateToastNative =
 type UpdateToastForm() =
     inherit Form()
     let resources = ResizeArray<IDisposable>()
+    let presented = Event<unit>()
+    let themeChanged = Event<bool>()
     let mutable animationTimer: Timer option = None
     let mutable animationArea: Rectangle option = None
     let mutable animationShape: Region option = None
     let mutable dismissing = false
+    let mutable stackTimer: Timer option = None
     let stopAnimation () =
         let timer = animationTimer
         animationTimer <- None
         timer |> Option.iter (fun value -> value.Stop(); value.Dispose())
     member _.IsDismissing = dismissing
-    member private this.MoveClipped(x: int) =
+    member _.Presented = presented.Publish
+    member _.ThemeChanged = themeChanged.Publish
+    member _.SetTheme dark = themeChanged.Trigger dark
+    member _.NotifyPresented() = presented.Trigger()
+    member private this.MoveClipped(x: int, y: int) =
         match animationArea, animationShape with
         | Some area, Some shape ->
-            let clipAt left = Rectangle(area.Left - left, area.Top - this.Top, area.Width, area.Height)
+            let clipAt left top = Rectangle(area.Left - left, area.Top - top, area.Width, area.Height)
             // Clip for both positions before moving, so no intermediate frame leaks.
             let transition = shape.Clone()
-            transition.Intersect(clipAt this.Left)
-            transition.Intersect(clipAt x)
+            transition.Intersect(clipAt this.Left this.Top)
+            transition.Intersect(clipAt x y)
             this.Region <- transition
-            this.Left <- x
+            this.Location <- Point(x, y)
             let visible = shape.Clone()
-            visible.Intersect(clipAt x)
+            visible.Intersect(clipAt x y)
             this.Region <- visible
-        | _ -> this.Left <- x
+        | _ -> this.Location <- Point(x, y)
     member private this.AnimateTo(target: int, duration: float, entering: bool) =
         stopAnimation()
         let start = this.Left
@@ -49,7 +56,7 @@ type UpdateToastForm() =
                (animationTimer |> Option.exists (fun current -> Object.ReferenceEquals(current, timer))) then
                 let progress = min 1.0 (elapsed.Elapsed.TotalMilliseconds / duration)
                 let eased = if entering then 1.0 - Math.Pow(1.0 - progress, 3.0) else progress * progress * progress
-                this.MoveClipped(start + int (Math.Round(float (target - start) * eased)))
+                this.MoveClipped(start + int (Math.Round(float (target - start) * eased)), this.Top)
                 if progress >= 1.0 then
                     stopAnimation()
                     if not entering then
@@ -66,9 +73,30 @@ type UpdateToastForm() =
         hidden.MakeEmpty()
         this.Region <- hidden
         this.Location <- Point(workArea.Right, destination.Y)
+    member this.RefreshShape(shape: Region) =
+        animationShape |> Option.iter (fun old -> old.Dispose())
+        animationShape <- Some (shape.Clone())
+        if animationArea.IsSome then this.MoveClipped(this.Left, this.Top)
+        else this.Region <- shape.Clone()
     member this.SlideIn(target: int) =
         if not dismissing && not this.IsDisposed && not this.Disposing then
             this.AnimateTo(target, 300.0, true)
+    member this.MoveStack(target: int) =
+        stackTimer |> Option.iter (fun timer -> timer.Stop(); timer.Dispose())
+        let start = this.Top
+        let elapsed = System.Diagnostics.Stopwatch.StartNew()
+        let timer = new Timer(Interval = 15)
+        stackTimer <- Some timer
+        timer.Tick.Add(fun _ ->
+            if not this.IsDisposed then
+                let progress = min 1.0 (elapsed.Elapsed.TotalMilliseconds / 300.0)
+                let y = start + int (Math.Round(float (target - start) * (1.0 - Math.Pow(1.0 - progress, 3.0))))
+                this.MoveClipped(this.Left, y)
+                if progress >= 1.0 then
+                    timer.Stop()
+                    timer.Dispose()
+                    stackTimer <- None)
+        timer.Start()
     member this.Dismiss() =
         if dismissing || this.IsDisposed || this.Disposing then false
         else
@@ -85,6 +113,8 @@ type UpdateToastForm() =
         try
             if disposing then
                 stopAnimation()
+                stackTimer |> Option.iter (fun timer -> timer.Stop(); timer.Dispose())
+                stackTimer <- None
                 // Hide before the regions are cleared: an unclipped frame would flash
                 // the full toast, possibly on the neighbouring monitor.
                 if this.IsHandleCreated then UpdateToastNative.ShowWindow(this.Handle, 0) |> ignore // SW_HIDE
@@ -139,6 +169,7 @@ module UpdateToast =
     let build scale dark (icon: Icon) (title: string) (message: string)
               (updateText: string) (deferText: string) (settingsText: string) (settingsName: string) canOpenSettings onSettings canUpdate onUpdate onDefer =
         let form = new UpdateToastForm()
+        let mutable dark = dark
         try
             let attach (control: #Control) =
                 try form.Controls.Add(control); control
@@ -160,7 +191,13 @@ module UpdateToast =
             form.Font <- font
             form.BackColor <- if dark then DarkMode.darkPanel else Color.FromArgb(243, 243, 243)
             form.ForeColor <- if dark then DarkMode.darkText else Color.FromArgb(26, 26, 26)
-            let border = if dark then DarkMode.darkBorder else Color.FromArgb(210, 210, 210)
+            let mutable border = if dark then DarkMode.darkBorder else Color.FromArgb(210, 210, 210)
+            form.ThemeChanged.Add(fun value ->
+                dark <- value
+                form.BackColor <- if dark then DarkMode.darkPanel else Color.FromArgb(243, 243, 243)
+                form.ForeColor <- if dark then DarkMode.darkText else Color.FromArgb(26, 26, 26)
+                border <- if dark then DarkMode.darkBorder else Color.FromArgb(210, 210, 210)
+                form.Invalidate(true))
             let margin, gap = px 16, px 8
             let textWidth text = (TextRenderer.MeasureText(text, font, Size(Int32.MaxValue, Int32.MaxValue), TextFormatFlags.SingleLine ||| TextFormatFlags.NoPrefix)).Width
             let buttonWidth = max ((px 364 - 2 * margin - gap) / 2) (max (textWidth updateText) (textWidth deferText) + px 24)
@@ -184,13 +221,20 @@ module UpdateToast =
                 b.UseVisualStyleBackColor <- false
                 b.UseMnemonic <- false
                 b.Bounds <- bounds
-                let background = if primary then DarkMode.darkAccent elif dark then Color.FromArgb(60, 60, 60) else Color.FromArgb(250, 250, 250)
-                let hover = if primary then Color.FromArgb(25, 135, 220) elif dark then Color.FromArgb(76, 76, 76) else Color.FromArgb(228, 228, 228)
+                let mutable background = if primary then DarkMode.darkAccent elif dark then Color.FromArgb(60, 60, 60) else Color.FromArgb(250, 250, 250)
+                let mutable hover = if primary then Color.FromArgb(25, 135, 220) elif dark then Color.FromArgb(76, 76, 76) else Color.FromArgb(228, 228, 228)
                 b.BackColor <- background
                 b.ForeColor <- if primary then Color.White else form.ForeColor
                 b.FlatAppearance.BorderSize <- 0
                 b.FlatAppearance.MouseOverBackColor <- hover
                 b.FlatAppearance.MouseDownBackColor <- if dark then Color.FromArgb(90, 90, 90) else Color.FromArgb(205, 205, 205)
+                form.ThemeChanged.Add(fun _ ->
+                    background <- if primary then DarkMode.darkAccent elif dark then Color.FromArgb(60, 60, 60) else Color.FromArgb(250, 250, 250)
+                    hover <- if primary then Color.FromArgb(25, 135, 220) elif dark then Color.FromArgb(76, 76, 76) else Color.FromArgb(228, 228, 228)
+                    b.BackColor <- background
+                    b.ForeColor <- if primary then Color.White else form.ForeColor
+                    b.FlatAppearance.MouseOverBackColor <- hover
+                    b.FlatAppearance.MouseDownBackColor <- if dark then Color.FromArgb(90, 90, 90) else Color.FromArgb(205, 205, 205))
                 b.MouseEnter.Add(fun _ -> b.BackColor <- hover)
                 b.MouseLeave.Add(fun _ -> b.BackColor <- background)
                 let outline = form.Own(roundedPath b.Width b.Height (px 8))
@@ -200,7 +244,7 @@ module UpdateToast =
                     use pen = new Pen((if primary then DarkMode.darkAccent else border), 1.0f)
                     e.Graphics.DrawPath(pen, outline))
                 b.Click.Add(fun _ ->
-                    if not form.IsDismissing && (not primary || canUpdate()) then
+                    if not form.IsDismissing && (name = "Close" || not (DialogState.isSwitching())) && (not primary || canUpdate()) then
                         if not closeOnClick || form.Dismiss() then action())
                 b
             let close = button "Close" "×" false true (Rectangle(width - margin - px 28, margin, px 28, px 28)) ignore
@@ -211,7 +255,7 @@ module UpdateToast =
             menu.ShowImageMargin <- false
             let item = new ToolStripMenuItem(settingsText)
             item.Name <- "OpenAutoUpdateSetting"
-            item.Click.Add(fun _ -> onSettings())
+            item.Click.Add(fun _ -> if not (DialogState.isSwitching()) && canOpenSettings() then onSettings())
             menu.Items.Add(item) |> ignore
             menu.Opening.Add(fun _ -> item.Enabled <- canOpenSettings())
             if dark then DarkMode.attachDarkContextMenuStripTheme menu
@@ -222,6 +266,7 @@ module UpdateToast =
             settings.Paint.Add(fun e ->
                 AddTabButton.drawGlyph e.Graphics settings.ClientRectangle scale settings.ForeColor AddTabButton.Settings)
             settings.Click.Add(fun _ ->
+                if DialogState.isSwitching() then () else
                 let workArea = Screen.FromControl(form).WorkingArea
                 // ToolStrip constrains exceptionally large menus to the same work area.
                 menu.MaximumSize <- workArea.Size
@@ -249,12 +294,33 @@ module UpdateToast =
             let defer = button "Defer" deferText false true (Rectangle(update.Right + gap, top, buttonWidth, px 34)) onDefer
             defer.TabIndex <- 3
             form.ClientSize <- Size(width, update.Bottom + margin)
-            let outline = form.Own(roundedPath form.Width form.Height (px 16))
+            use outline = roundedPath form.Width form.Height (px 16)
             setRegion form outline
             form.Paint.Add(fun e ->
                 e.Graphics.SmoothingMode <- SmoothingMode.AntiAlias
+                use outline = roundedPath form.Width form.Height (px 16)
                 use pen = new Pen(border, 1.0f)
                 e.Graphics.DrawPath(pen, outline))
+            form
+        with _ -> form.Dispose(); reraise()
+
+    let updateStatus scale (form: UpdateToastForm) text =
+        let body = form.Controls.["Message"]
+        body.Text <- text
+        body.Top <- form.Controls.["Close"].Bottom + Dpi.px scale 12
+        let measured = TextRenderer.MeasureText(text, body.Font, Size(body.Width, Int32.MaxValue), TextFormatFlags.WordBreak ||| TextFormatFlags.NoPrefix)
+        body.Height <- measured.Height + Dpi.px scale 4
+        form.ClientSize <- Size(form.ClientSize.Width, body.Bottom + Dpi.px scale 16)
+        use outline = roundedPath form.Width form.Height (Dpi.px scale 16)
+        use shape = new Region(outline)
+        form.RefreshShape shape
+        form.Invalidate()
+
+    let buildStatus scale dark icon text =
+        let form = build scale dark icon "" text "" "" "" "" (fun () -> false) ignore (fun () -> false) ignore ignore
+        for name in ["Settings"; "Update"; "Defer"; "Title"] do form.Controls.[name].Visible <- false
+        try
+            updateStatus scale form text
             form
         with _ -> form.Dispose(); reraise()
 
@@ -266,3 +332,4 @@ module UpdateToast =
         UpdateToastNative.ShowWindow(hwnd, 4) |> ignore // SW_SHOWNOACTIVATE
         UpdateToastNative.SetWindowPos(hwnd, nativeint -1, form.Left, form.Top, form.Width, form.Height, 0x10u) |> ignore
         form.SlideIn(destination.X)
+        form.NotifyPresented()

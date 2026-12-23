@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Wechsel von „{0}“ zu „{1}“…",
+  "ThemeChangeCompletedFormat": "Zu „{0}“ gewechselt.",
+  "ThemeChangeFailedFormat": "Wechsel zu „{0}“ fehlgeschlagen.",
+  "DarkModeName": "Dunkelmodus",
+  "LightModeName": "Hellmodus",
+
   "SnapPanel": "Andockbereich...",
   "SnapPanelTitle": "Andockbereich",
   "SnapPanelStandard": "Standard",

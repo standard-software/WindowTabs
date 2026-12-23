@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Αλλαγή από «{0}» σε «{1}»…",
+  "ThemeChangeCompletedFormat": "Έγινε αλλαγή σε «{0}».",
+  "ThemeChangeFailedFormat": "Δεν ήταν δυνατή η αλλαγή σε «{0}».",
+  "DarkModeName": "Σκούρα λειτουργία",
+  "LightModeName": "Φωτεινή λειτουργία",
+
   "SnapPanel": "Πίνακας συγκράτησης...",
   "SnapPanelTitle": "Πίνακας συγκράτησης",
   "SnapPanelStandard": "Τυπικό",

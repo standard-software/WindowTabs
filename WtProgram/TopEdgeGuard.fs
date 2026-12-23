@@ -139,7 +139,7 @@ type TopEdgeGuard(os: OS) =
         | Some(w) -> w
         | None ->
             let w =
-                os.createWindow this.wndProc
+                os.createWindow (SwitchCursor.wrap this.wndProc)
                     WindowsStyles.WS_POPUP
                     (WindowsExtendedStyles.WS_EX_LAYERED |||
                      WindowsExtendedStyles.WS_EX_TOOLWINDOW |||

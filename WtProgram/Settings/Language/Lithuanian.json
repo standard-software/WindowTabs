@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Režimo keitimas: {0} → {1}…",
+  "ThemeChangeCompletedFormat": "Naujas režimas: {0}.",
+  "ThemeChangeFailedFormat": "Nepavyko įjungti režimo „{0}“.",
+  "DarkModeName": "Tamsusis režimas",
+  "LightModeName": "Šviesusis režimas",
+
   "SnapPanel": "Fiksavimo skydelis...",
   "SnapPanelTitle": "Fiksavimo skydelis",
   "SnapPanelStandard": "Įprastas",

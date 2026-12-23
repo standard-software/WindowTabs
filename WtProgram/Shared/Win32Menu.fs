@@ -89,6 +89,7 @@ module Win32Menu =
     /// for whatever it draws into the menu, so no picture is produced at one
     /// scale and displayed at another.
     let showAnchoredWithLeftDismiss (consumeDismissPress: Pt -> bool) (anchor: Rect option) (hwnd:IntPtr) (pt:Pt) (scale:float) (items:List2<_>) (enableDarkMode:bool) =
+        if DialogState.isSwitching() then () else
         beforeShowEvent.Trigger()
         let placement = anchor |> Option.bind (fun target ->
             let mutable rect = target.RECT
@@ -506,6 +507,7 @@ module Win32Menu =
         let cachedCursor = ref (POINT())
         let trackTimer = new System.Windows.Forms.Timer(Interval = 16)
         trackTimer.Tick.Add(fun _ ->
+            if DialogState.isSwitching() then EndMenu() |> ignore
             let mutable pt = POINT()
             WinUserApi.GetCursorPos(&pt) |> ignore
             cachedCursor := pt
@@ -617,7 +619,7 @@ module Win32Menu =
 
         if id <> 0 then
             match handlers.Value.tryFind id with
-            | Some(click) -> click()
+            | Some(click) -> if not (DialogState.isSwitching()) then click()
             | None -> ()
 
     let showAnchored anchor hwnd pt scale items enableDarkMode =

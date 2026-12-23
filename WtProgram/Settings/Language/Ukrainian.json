@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Перемикання з режиму «{0}» на «{1}»…",
+  "ThemeChangeCompletedFormat": "Режим змінено на «{0}».",
+  "ThemeChangeFailedFormat": "Не вдалося перейти до режиму «{0}».",
+  "DarkModeName": "Темний режим",
+  "LightModeName": "Світлий режим",
+
   "SnapPanel": "Панель фіксації...",
   "SnapPanelTitle": "Панель фіксації",
   "SnapPanelStandard": "Стандартний",

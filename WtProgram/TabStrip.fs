@@ -442,7 +442,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let styleExe =
                 WindowsExtendedStyles.WS_EX_LAYERED ||| 
                 WindowsExtendedStyles.WS_EX_TOOLWINDOW
-            Some(_os.createWindow this.wndProc style styleExe)
+            Some(_os.createWindow (SwitchCursor.wrap this.wndProc) style styleExe)
         hwndRef := layeredWindowCell.value.Value.hwnd
         
         isMouseOverExport.init()
@@ -521,7 +521,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             WheelSwitchTargets.set hwnd wheelEnabled
 
     member private this.wheelSwitch(delta) =
-        if wheelEnabled then
+        if DialogState.isSwitching() then true
+        elif wheelEnabled then
             dismissPreview()
             let steps, remainder = WheelSwitchTab.accumulate wheelRemainder delta
             wheelRemainder <- remainder
@@ -1006,7 +1007,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             | _ ->
                 let style = WindowsStyles.WS_POPUP
                 let styleExe = WindowsExtendedStyles.WS_EX_LAYERED ||| WindowsExtendedStyles.WS_EX_TOOLWINDOW
-                let w = _os.createWindow (this.edgeWndProc edge) style styleExe
+                let w = _os.createWindow (SwitchCursor.wrap (this.edgeWndProc edge)) style styleExe
                 edgeWindows.[edge] <- w
                 WheelSwitchTargets.set w.hwnd wheelEnabled
                 edgeHwndsSnapshot.publish(this.edgeHwnds)

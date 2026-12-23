@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Byter från {0} till {1}…",
+  "ThemeChangeCompletedFormat": "Bytte till {0}.",
+  "ThemeChangeFailedFormat": "Det gick inte att byta till {0}.",
+  "DarkModeName": "mörkt läge",
+  "LightModeName": "ljust läge",
+
   "SnapPanel": "Dockningspanel...",
   "SnapPanelTitle": "Dockningspanel",
   "SnapPanelStandard": "Standard",

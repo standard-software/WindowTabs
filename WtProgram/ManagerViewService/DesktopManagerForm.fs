@@ -10,19 +10,7 @@ module DesktopManagerFormState =
     let mutable selectedView = SettingsViewType.ProgramSettings
     let mutable currentForm : Form option = None
     let mutable mutex : Mutex option = None
-    let log message =
-#if DEBUG
-        try
-            let directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WindowTabs")
-            Directory.CreateDirectory(directory).ignore
-            let path = Path.Combine(directory, "settings_dialog_trace.log")
-            if File.Exists(path) && FileInfo(path).Length > 256L * 1024L then
-                File.WriteAllText(path, "")
-            File.AppendAllText(path, sprintf "%s [t%d] %s%s" (DateTime.Now.ToString("HH:mm:ss.fff")) Thread.CurrentThread.ManagedThreadId message Environment.NewLine)
-        with _ -> ()
-#else
-        ()
-#endif
+    let log = SettingsTrace.log
 
 // The settings window is a Form subclass for one reason: WM_DPICHANGED.
 //
@@ -128,17 +116,22 @@ type SettingsDialogWindow(initialScale: float) =
         base.WndProc(&m)
 
 type DesktopManagerForm() =
+    // Compare the saved value at close with the colors this instance was born with.
+    let presentationDark = Services.settings.root.getBool("EnableDarkMode").def(false)
+    let mutable closePending = false
     let mutable dialogSession: IDisposable option = None
     let releaseSession() =
         let session = dialogSession
         dialogSession <- None
-        DesktopManagerFormState.currentForm <- None
-        match DesktopManagerFormState.mutex with
-        | Some mutex ->
-            DesktopManagerFormState.mutex <- None
-            try mutex.ReleaseMutex() with _ -> ()
-            mutex.Dispose()
-        | None -> ()
+        // A hidden replacement never owns the visible form's session or mutex.
+        if session.IsSome then
+            DesktopManagerFormState.currentForm <- None
+            match DesktopManagerFormState.mutex with
+            | Some mutex ->
+                DesktopManagerFormState.mutex <- None
+                try mutex.ReleaseMutex() with _ -> ()
+                mutex.Dispose()
+            | None -> ()
         session |> Option.iter (fun value -> value.Dispose())
     // Flip code-path flags BEFORE the views are constructed so child
     // controls are born in their dark-aware variants:
@@ -317,8 +310,33 @@ type DesktopManagerForm() =
         form.FormClosing.Add(fun e ->
             if e.CloseReason = CloseReason.UserClosing && not Services.program.isShuttingDown then
                 e.Cancel <- true
-                form.Hide()
-                releaseSession())
+                if not closePending then
+                    let changed = Services.settings.root.getBool("EnableDarkMode").def(false) <> presentationDark
+                    form.Hide()
+                    if changed && dialogSession.IsSome then
+                        closePending <- true
+                        try
+                            // Keep the dialog gate until the deferred callback takes
+                            // the switch gate. No reopen can race the hidden rebuild.
+                            form.BeginInvoke(MethodInvoker(fun () ->
+                                try
+                                    if not form.IsDisposed && not Services.program.isShuttingDown then
+                                        let targetDark = Services.settings.root.getBool("EnableDarkMode").def(false)
+                                        let finish = ToastHost.beginChange presentationDark targetDark
+                                        try
+                                            use _busy = Watchdog.expectBusy 60000
+                                            releaseSession()
+                                            Services.managerView.preparePresentation()
+                                            finish true
+                                        with _ -> finish false
+                                finally
+                                    closePending <- false
+                                    releaseSession())) |> ignore
+                        with _ ->
+                            closePending <- false
+                            releaseSession()
+                            reraise()
+                    else releaseSession())
         form.FormClosed.Add(fun _ -> releaseSession())
         form.Disposed.Add(fun _ -> releaseSession())
         form
@@ -422,6 +440,7 @@ type DesktopManagerForm() =
     member this.preload() = prepareHidden()
     member this.dispose() = form.Dispose()
     member this.isDisposed = form.IsDisposed
+    member this.isVisible = form.Visible
 
     member this.show(session: IDisposable) =
         DesktopManagerFormState.log("show requested")

@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Se trece de la {0} la {1}…",
+  "ThemeChangeCompletedFormat": "S-a trecut la {0}.",
+  "ThemeChangeFailedFormat": "Nu s-a putut trece la {0}.",
+  "DarkModeName": "modul întunecat",
+  "LightModeName": "modul luminos",
+
   "SnapPanel": "Panou de ancorare...",
   "SnapPanelTitle": "Panou de ancorare",
   "SnapPanelStandard": "Standard",

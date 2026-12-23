@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Промяна от „{0}“ към „{1}“…",
+  "ThemeChangeCompletedFormat": "Режимът е променен на „{0}“.",
+  "ThemeChangeFailedFormat": "Неуспешна промяна към „{0}“.",
+  "DarkModeName": "Тъмен режим",
+  "LightModeName": "Светъл режим",
+
   "SnapPanel": "Панел за прилепване...",
   "SnapPanelTitle": "Панел за прилепване",
   "SnapPanelStandard": "Стандартно",

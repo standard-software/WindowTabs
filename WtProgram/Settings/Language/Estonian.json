@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Režiimi muutmine: {0} → {1}…",
+  "ThemeChangeCompletedFormat": "Uus režiim: {0}.",
+  "ThemeChangeFailedFormat": "Režiimi „{0}” ei saanud sisse lülitada.",
+  "DarkModeName": "Tume režiim",
+  "LightModeName": "Hele režiim",
+
   "SnapPanel": "Tõmbamispaneel...",
   "SnapPanelTitle": "Tõmbamispaneel",
   "SnapPanelStandard": "Tavaline",

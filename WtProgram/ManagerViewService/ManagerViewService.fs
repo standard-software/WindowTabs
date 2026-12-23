@@ -24,14 +24,12 @@ type ManagerViewService() =
             try
 #if DEBUG
                 let clock = System.Diagnostics.Stopwatch.StartNew()
-                DesktopManagerFormState.log "settings cache miss: disposal begin"
+                DesktopManagerFormState.log "settings cache miss: preparation begin"
 #endif
-                cached <- None
-                old |> Option.iter(fun (_, form) -> form.dispose())
-#if DEBUG
-                DesktopManagerFormState.log (sprintf "settings dispose old ms=%.1f" clock.Elapsed.TotalMilliseconds)
-                clock.Restart()
-#endif
+                // Theme changes run after the closing event has returned.
+                // Never replace a form while it still owns a visible session.
+                if old |> Option.exists(fun (_, form) -> form.isVisible) then
+                    invalidOp "Cannot prepare settings while the old form is visible."
                 let form = DesktopManagerForm()
                 try
 #if DEBUG
@@ -42,6 +40,11 @@ type ManagerViewService() =
 #if DEBUG
                     DesktopManagerFormState.log (sprintf "settings hidden preparation ms=%.1f" clock.Elapsed.TotalMilliseconds)
                     clock.Restart()
+#endif
+                    // Keep the old hidden form until the replacement is ready.
+                    old |> Option.iter(fun (_, previous) -> previous.dispose())
+#if DEBUG
+                    DesktopManagerFormState.log (sprintf "settings dispose old ms=%.1f" clock.Elapsed.TotalMilliseconds)
 #endif
                     cached <- Some(key, form)
                     form
@@ -158,8 +161,9 @@ type ManagerViewService() =
     // dialog-wide one - see WorkspaceModel.createWorkspace / restoreWorkspace.
     interface IManagerView with
         member x.preparePresentation() =
-            // The tray caller owns the dialog gate and settings is closed.
-            // Hidden preparation must not acquire that gate again.
+            // Language changes own the dialog gate. Theme changes own the switch
+            // gate and run after the old settings form has finished closing.
+            // Hidden preparation must not acquire the gate again.
             if not preparing then getForm() |> ignore
 
         member x.show() =

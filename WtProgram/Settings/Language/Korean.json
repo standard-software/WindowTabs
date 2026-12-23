@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "{0}에서 {1}로 변경 중…",
+  "ThemeChangeCompletedFormat": "{0}로 변경했습니다.",
+  "ThemeChangeFailedFormat": "{0}로 변경하지 못했습니다.",
+  "DarkModeName": "다크 모드",
+  "LightModeName": "라이트 모드",
+
   "SnapPanel": "스냅 패널...",
   "SnapPanelTitle": "스냅 패널",
   "SnapPanelStandard": "기본",

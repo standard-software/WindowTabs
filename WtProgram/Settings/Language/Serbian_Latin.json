@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Prebacivanje sa režima „{0}” na „{1}”…",
+  "ThemeChangeCompletedFormat": "Režim je promenjen u „{0}”.",
+  "ThemeChangeFailedFormat": "Nije moguće prebaciti na režim „{0}”.",
+  "DarkModeName": "Tamni režim",
+  "LightModeName": "Svetli režim",
+
   "SnapPanel": "Panel za sidrenje...",
   "SnapPanelTitle": "Panel za sidrenje",
   "SnapPanelStandard": "Standardno",

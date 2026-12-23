@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Prebacivanje s načina „{0}” na „{1}”…",
+  "ThemeChangeCompletedFormat": "Način je promijenjen u „{0}”.",
+  "ThemeChangeFailedFormat": "Nije moguće prebaciti na način „{0}”.",
+  "DarkModeName": "Tamni način",
+  "LightModeName": "Svijetli način",
+
   "SnapPanel": "Ploča za sidrenje...",
   "SnapPanelTitle": "Ploča za sidrenje",
   "SnapPanelStandard": "Standardno",

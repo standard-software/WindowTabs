@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Módváltás: {0} → {1}…",
+  "ThemeChangeCompletedFormat": "Új mód: {0}.",
+  "ThemeChangeFailedFormat": "Sikertelen módváltás: {0}.",
+  "DarkModeName": "Sötét mód",
+  "LightModeName": "Világos mód",
+
   "SnapPanel": "Dokkolási panel...",
   "SnapPanelTitle": "Dokkolási panel",
   "SnapPanelStandard": "Normál",

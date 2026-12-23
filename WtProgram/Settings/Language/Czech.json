@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Přepínání z režimu „{0}“ na „{1}“…",
+  "ThemeChangeCompletedFormat": "Režim byl změněn na „{0}“.",
+  "ThemeChangeFailedFormat": "Nepodařilo se přepnout na režim „{0}“.",
+  "DarkModeName": "Tmavý režim",
+  "LightModeName": "Světlý režim",
+
   "SnapPanel": "Panel přichycení...",
   "SnapPanelTitle": "Panel přichycení",
   "SnapPanelStandard": "Standardní",

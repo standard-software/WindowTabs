@@ -4492,6 +4492,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
             completed success)
 
     member this.tabActivate(Tab(hwnd), force, ?drag: bool, ?userInitiated: bool, ?mouseClick: bool) =
+        if DialogState.isSwitching() && defaultArg userInitiated false then () else
         // Keep selection aligned with the actual front; the user can click again after recovery.
         // Reject before placement waits, preview changes, or any native activation work.
         if not (defaultArg drag false) && not (this.allowResponsiveTabActivation(hwnd)) then () else

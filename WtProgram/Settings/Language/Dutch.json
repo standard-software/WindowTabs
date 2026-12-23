@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Omschakelen van {0} naar {1}…",
+  "ThemeChangeCompletedFormat": "Omgeschakeld naar {0}.",
+  "ThemeChangeFailedFormat": "Omschakelen naar {0} is mislukt.",
+  "DarkModeName": "donkere modus",
+  "LightModeName": "lichte modus",
+
   "SnapPanel": "Inpassingspaneel...",
   "SnapPanelTitle": "Inpassingspaneel",
   "SnapPanelStandard": "Standaard",

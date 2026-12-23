@@ -2,6 +2,11 @@ namespace Bemo
 
 module Localization_English =
     let strings = dict [
+        ("ThemeChangeInProgressFormat", "Changing from {0} to {1}…")
+        ("ThemeChangeCompletedFormat", "Changed to {0}.")
+        ("ThemeChangeFailedFormat", "Could not change to {0}.")
+        ("DarkModeName", "dark mode")
+        ("LightModeName", "light mode")
         ("SnapPanel", "Snap panel...")
         ("SnapPanelTitle", "Snap panel")
         ("SnapPanelStandard", "Standard")

@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Passage de « {0} » à « {1} »…",
+  "ThemeChangeCompletedFormat": "Passage à « {0} » effectué.",
+  "ThemeChangeFailedFormat": "Impossible de passer à « {0} ».",
+  "DarkModeName": "mode sombre",
+  "LightModeName": "mode clair",
+
   "SnapPanel": "Panneau d’ancrage...",
   "SnapPanelTitle": "Panneau d’ancrage",
   "SnapPanelStandard": "Standard",

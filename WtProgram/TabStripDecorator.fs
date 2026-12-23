@@ -1570,7 +1570,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 closeTabsDialog <- None
                 let checkedItems = form.CheckedItems
                 let mutable closingTargets = Set.empty
-                if form.DialogResult = System.Windows.Forms.DialogResult.OK then
+                if not (DialogState.isSwitching()) && form.DialogResult = System.Windows.Forms.DialogResult.OK then
                     let current = group.windows.items.list |> Set.ofList
                     CloseTabsSelection.targets snapshot checkedItems current
                     |> List.iter (fun hwnd ->
@@ -3310,6 +3310,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         | _ -> false
 
     member private this.showSnapPanel(anchor: SnapPanelLayout.Anchor) =
+        if DialogState.isSwitching() then () else
         let screens = this.getAllScreensSorted()
         if not (this.closeSnapPanel()) && screens.Length > 0 then
             let readTarget () =
@@ -3334,6 +3335,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                         this.menuPlacementPreview(seed, false, target source i, Some position, None, None, keepSize = true).Rectangle
                     | _ -> this.menuPlacementPreview(seed, false, target source i, None, Some direction, percent).Rectangle
             let snap i (direction: string) (percent: int option) =
+                if DialogState.isSwitching() then () else
                 match readTarget() with
                 | None -> ()
                 | Some (seed, source) ->
@@ -5791,6 +5793,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
     interface ITabStripMonitor with
         member x.beforeToolButtonClick(slot, button) =
+            if DialogState.isSwitching() then () else
             let closeAll = match slot with AddTabButton.CloseAll _ -> true | _ -> false
             let leftButton = button = MouseLeft
             let activate = CloseTabsPanel.activateBeforeClick closeAll leftButton closeTabsDialog.IsSome
@@ -5809,6 +5812,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             ignore slot
 #endif
         member x.toolButtonClick(edge, slot, button, point) =
+            if DialogState.isSwitching() then () else
             match slot, button with
             | AddTabButton.Settings, _ -> Services.managerView.toggle()
             | (AddTabButton.SnapLeft | AddTabButton.SnapRight | AddTabButton.SnapUp | AddTabButton.SnapDown | AddTabButton.SnapTopLeft | AddTabButton.SnapTopRight | AddTabButton.SnapBottomLeft | AddTabButton.SnapBottomRight | AddTabButton.SnapMaximize), MouseRight -> this.showSnapButtonMenu(edge, slot, point)
@@ -5827,6 +5831,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 this.invokeAsync(fun () -> this.showSnapPanel(anchor))
             | _ -> ()
         member x.groupMenuClick(point) =
+            if DialogState.isSwitching() then () else
             if not this.ts.visualOrder.isEmpty then
                 let anchor = this.menuAnchor(fun () -> this.ts.menuButtonRect point)
                 let scale = this.menuScale(anchor, point)
@@ -5841,12 +5846,16 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
         // Only the close-all button follows the configured confirmation mode.
         member x.closeAllClick(button, point) =
+            if DialogState.isSwitching() then () else
             match button with
             | MouseLeft -> this.onCloseAllButton(point = point)
             | MouseRight -> this.showCloseAllMenu(point)
             | _ -> ()
-        member x.addTabClick(button, edge, align, point) = this.addTabClick(button, edge, align, point)
+        member x.addTabClick(button, edge, align, point) =
+            if DialogState.isSwitching() then () else
+            this.addTabClick(button, edge, align, point)
         member x.tabClick((btn, tab, part, action, pt)) =
+            if DialogState.isSwitching() then () else
             let (Tab(hwnd)) = tab
             mouseEvent.Trigger(hwnd, btn, part, action, pt)
             let ptScreen = this.ts.screenPointOf(tab, pt)
@@ -6036,19 +6045,25 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 | _ -> ()
             | _ -> ()
 
-        member x.wheelSwitch steps = group.switchWindowByWheel steps
+        member x.wheelSwitch steps =
+            if DialogState.isSwitching() then () else
+            group.switchWindowByWheel steps
 
         // Activation by mouse hover: forced, as for the wheel.
         member x.tabActivate((tab)) =
+            if DialogState.isSwitching() then () else
             group.tabActivate(tab, true, userInitiated=true)
 
         member x.tabMoved(Tab(hwnd), index) =
+            if DialogState.isSwitching() then () else
             group.onTabMoved(hwnd, index)
 
         member x.tabPin(Tab(hwnd)) =
+            if DialogState.isSwitching() then () else
             group.unpinTab(hwnd)
 
         member x.tabClose(Tab(hwnd)) =
+            if DialogState.isSwitching() then () else
             // Get all tabs and current tab index before closing
             let currentTab = Tab(hwnd)
             let allTabs = this.ts.visualOrder

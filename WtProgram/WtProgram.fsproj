@@ -218,6 +218,8 @@ if $(ConfigurationName) == Release (
     <Compile Include="Shared/OffScreenTrap.fs" />
     <Compile Include="Shared/MemberZorder.fs" />
     <Compile Include="Shared/Win32.fs" />
+    <Compile Include="Shared/SettingsTrace.fs" />
+    <Compile Include="Shared/SwitchCursor.fs" />
     <Compile Include="Shared/TabGlass.fs" />
     <Compile Include="Shared/TopEdgeChildHit.fs" />
     <Compile Include="Shared/FollowerPlacementQueue.fs" />
@@ -246,7 +248,9 @@ if $(ConfigurationName) == Release (
     <Compile Include="Shared\AppDialog.fs" />
     <Compile Include="Shared/UpdateVersion.fs" />
     <Compile Include="Shared/AutoUpdate.fs" />
+    <Compile Include="Shared/ToastLogic.fs" />
     <Compile Include="Shared/UpdateToast.fs" />
+    <Compile Include="Shared/ToastHost.fs" />
     <Compile Include="NewWindowLaunch.fs" />
     <Compile Include="HotKeyManager.fs" />
     <Compile Include="DragDropController.fs" />
@@ -264,6 +268,7 @@ if $(ConfigurationName) == Release (
     <Compile Include="Workspace\WorkspaceModel.fs" />
     <Compile Include="Workspace\WorkspaceView.fs" />
     <Compile Include="ManagerViewService\Views\EdgeSettingsPanel.fs" />
+    <Compile Include="Shared/Watchdog.fs" />
     <Compile Include="ManagerViewService\Views\AppearanceView.fs" />
     <Compile Include="ManagerViewService\Views\BehaviorView.fs" />
     <Compile Include="ManagerViewService\Views\ShortcutKeysView.fs" />

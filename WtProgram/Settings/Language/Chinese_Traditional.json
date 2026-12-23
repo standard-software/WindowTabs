@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "正在從{0}切換為{1}…",
+  "ThemeChangeCompletedFormat": "已切換為{0}。",
+  "ThemeChangeFailedFormat": "無法切換為{0}。",
+  "DarkModeName": "深色模式",
+  "LightModeName": "淺色模式",
+
   "SnapPanel": "貼靠面板...",
   "SnapPanelTitle": "貼靠面板",
   "SnapPanelStandard": "標準",

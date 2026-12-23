@@ -1,4 +1,10 @@
 {
+  "ThemeChangeInProgressFormat": "Mod değiştiriliyor: {0} → {1}…",
+  "ThemeChangeCompletedFormat": "Yeni mod: {0}.",
+  "ThemeChangeFailedFormat": "Şuna geçilemedi: {0}.",
+  "DarkModeName": "Koyu mod",
+  "LightModeName": "Açık mod",
+
   "SnapPanel": "Yaslama paneli...",
   "SnapPanelTitle": "Yaslama paneli",
   "SnapPanelStandard": "Standart",
