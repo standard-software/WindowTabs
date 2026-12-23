@@ -2,31 +2,32 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
-## version ss_2026.12.22.1_next6
+## version ss_2026.12.24
 
-- Snap panel: from a tool button near the right edge, the panel now stops
-  at the display's right edge
-
-## version ss_2026.12.22.1_next5
-
-- Programs: a per-app option to put a reopened closed tab back in its group
-  and place (Issue#46)
-- Fix: New window (position) now starts from the source window's frame,
-  so every item shows a preview and Same position keeps the position
-- Fix: closing a tab right after a group was made could end WindowTabs
-  with an error
+- Christmas gift release
+  - We released many versions throughout December 2026 to celebrate Christmas.
+  - Thank you to everyone who enjoyed the various features.
+- Snap panel
+  - Choose the group's destination on a diagram of your display layout
+  - Move, Standard, 90% to 30%; open the panel from a tool button or a menu
+- Removed the feature that made inactive windows' tabs semi-transparent,
+  along with its setting
+- Tabs: design fix
+  - Rectangle tab shapes now draw the border on the window side too
+- Programs: a per-app setting to restore a reopened tab to its original
+  group and position (Issue#46)
+- Fix: New window (position) for newly launched windows now uses the source
+  window's position and size as the reference. Every option shows a preview,
+  and Same position opens the new window at the source window's position
+- Fix: closing a tab immediately after creating a group could cause
+  WindowTabs to exit with an error
 - Choosing Quit in the error dialog now restarts WindowTabs, as the watchdog
   does, unless it had just restarted
 - Fix: with an edge distance of 0, the first and last tab now meet the
   window's edge, as the tool buttons already did
-- Fix: a group holding a window that reports no invisible border (such as a
-  remote desktop app) drew its tabs 7 px past the visible frame
-- Tabs: rectangle tab shapes now draw the border on the window side too
-  - at the same tab size
+- Fix: in a group containing a window with no invisible border (such as a
+  remote desktop app), the tab strip extended 7 px beyond the visible frame
 - Settings: the colour page headings drop the word "colour"
-- Snap panel: pick where the group goes on a map of your displays
-  - Move, Standard, 90%, 70%, 50% and 30%; from a tool button or the menus
-- Removed fading the tabs of inactive windows, with its setting
 
 ## version ss_2026.12.22.1
 
