@@ -2,6 +2,11 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
+## version ss_2026.12.22.1_next6
+
+- Snap panel: from a tool button near the right edge, the panel now stops
+  at the display's right edge
+
 ## version ss_2026.12.22.1_next5
 
 - Programs: a per-app option to put a reopened closed tab back in its group
