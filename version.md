@@ -2,10 +2,14 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
-## version ss_2026.12.24_next4
+## version ss_2026.12.24_next5
 
 - Update notification: slides in from and out to the right edge of the
   screen, like Windows notifications
+- A notice shows while the language or dark mode changes, and tabs and
+  menus cannot be used until the change finishes
+  - Notices stack like Windows notifications
+  - Dark mode switches when the settings dialog closes
 
 ## version ss_2026.12.24
 
