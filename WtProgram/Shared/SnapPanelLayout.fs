@@ -119,9 +119,9 @@ module SnapPanelLayout =
         | MenuWindow r -> r.Location
         | Cursor p -> p
 
-    // Below the opener, left edges aligned; flip up or right-align once when it does not fit.
+    // Below the opener, left edges aligned; flip up when it does not fit, and stop at the work area's right edge.
     let private belowOrAbove (work: Rectangle) (size: Size) (r: Rectangle) =
-        Point((if r.Left + size.Width > work.Right then r.Right - size.Width else r.Left),
+        Point((if r.Left + size.Width > work.Right then work.Right - size.Width else r.Left),
               (if r.Bottom + size.Height > work.Bottom then r.Top - size.Height else r.Bottom))
 
     let placement (work: Rectangle) (size: Size) anchor =
