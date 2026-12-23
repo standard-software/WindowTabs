@@ -47,7 +47,7 @@ for x,expected in [(-100,false);(-90,false);(-89,true)] do
 let partial=decorator (0,0,130,100) [(10,-19,100,19);(0,0,200,200)] 20 0 10 20
 equal "full thickness required" true partial.shouldShowInside
 let split=decorator (0,0,130,100) [(10,-200,50,200);(60,-200,50,200);(0,0,200,200)] 20 0 10 20
-equal "coverage not pooled" true split.shouldShowInside
+equal "coverage pooled across adjacent displays" false split.shouldShowInside
 let overlap=decorator (0,0,130,100) [(0,-200,200,205);(0,0,200,200)] 20 5 10 20
 equal "height offset preserved" (10,-15,100,20) (box(overlap.boundsFor "auto"))
 for x in [-150;-20;0;20;150;220] do
