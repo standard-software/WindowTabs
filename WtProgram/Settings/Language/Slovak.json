@@ -469,7 +469,10 @@
   "UpdateUpToDateFormat": "Táto verzia je najnovšia. (verzia {0})",
   "UpdateAvailableFormat": "Je dostupná nová verzia: verzia {0}\nNainštalovať teraz?",
   "UpdateCheckFailed": "Vyhľadanie aktualizácií zlyhalo.",
+  "CopyText": "Kopírovať text",
+  "MoreOptions": "Ďalšie možnosti",
   "UpdateDownloading": "Sťahovanie aktualizácie...",
+  "UpdateDownloadCompleted": "Aktualizácia bola stiahnutá. Spúšťa sa inštalačný program.",
   "UpdateDownloadFailed": "Stiahnutie aktualizácie zlyhalo."
 
 }

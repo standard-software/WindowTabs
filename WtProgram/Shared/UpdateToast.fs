@@ -26,6 +26,11 @@ type UpdateToastForm() =
         let timer = animationTimer
         animationTimer <- None
         timer |> Option.iter (fun value -> value.Stop(); value.Dispose())
+    // Resolve captions on demand so a progress/result replacement is copied as shown.
+    member val ClipboardText = (fun () -> "") with get, set
+    member this.CopyText() =
+        if not dismissing && not this.IsDisposed then
+            try Clipboard.SetText(this.ClipboardText()) with _ -> ()
     member _.IsDismissing = dismissing
     member _.Presented = presented.Publish
     member _.ThemeChanged = themeChanged.Publish
@@ -133,6 +138,11 @@ type UpdateToastForm() =
                     let owned = resources.ToArray()
                     resources.Clear()
                     for resource in Array.rev owned do resource.Dispose()
+    override this.ProcessCmdKey(message: Message byref, keyData: Keys) =
+        if keyData = (Keys.Control ||| Keys.C) && not dismissing && not this.IsDisposed then
+            this.CopyText()
+            true
+        else base.ProcessCmdKey(&message, keyData)
     override _.ShowWithoutActivation = true
     override this.CreateParams =
         let cp = base.CreateParams
@@ -167,7 +177,7 @@ module UpdateToast =
 
     // Explicit resources keep construction independent of settings and localization I/O.
     let build scale dark (icon: Icon) (title: string) (message: string)
-              (updateText: string) (deferText: string) (settingsText: string) (settingsName: string) canOpenSettings onSettings canUpdate onUpdate onDefer =
+              (updateText: string) (deferText: string) (settingsText: string) (settingsName: string) (copyText: string) (moreOptions: string) canOpenSettings onSettings canUpdate onUpdate onDefer =
         let form = new UpdateToastForm()
         let mutable dark = dark
         try
@@ -253,30 +263,53 @@ module UpdateToast =
             let menu = form.Own(new ContextMenuStrip())
             menu.Font <- font
             menu.ShowImageMargin <- false
-            let item = new ToolStripMenuItem(settingsText)
-            item.Name <- "OpenAutoUpdateSetting"
-            item.Click.Add(fun _ -> if not (DialogState.isSwitching()) && canOpenSettings() then onSettings())
-            menu.Items.Add(item) |> ignore
-            menu.Opening.Add(fun _ -> item.Enabled <- canOpenSettings())
-            if dark then DarkMode.attachDarkContextMenuStripTheme menu
-            let settings = button "Settings" "" false false (Rectangle(close.Left - gap - px 28, margin, px 28, px 28)) ignore
-            settings.AccessibleName <- settingsName
-            settings.AccessibleRole <- AccessibleRole.ButtonMenu
-            settings.TabIndex <- 0
-            settings.Paint.Add(fun e ->
-                AddTabButton.drawGlyph e.Graphics settings.ClientRectangle scale settings.ForeColor AddTabButton.Settings)
-            settings.Click.Add(fun _ ->
-                if DialogState.isSwitching() then () else
+            let copy = new ToolStripMenuItem(copyText)
+            copy.Name <- "CopyText"
+            copy.Click.Add(fun _ -> form.CopyText())
+            menu.Items.Add(copy) |> ignore
+            if not (String.IsNullOrEmpty settingsText) then
+                menu.Items.Add(new ToolStripSeparator()) |> ignore
+                let item = new ToolStripMenuItem(settingsText)
+                item.Name <- "OpenAutoUpdateSetting"
+                item.Click.Add(fun _ -> if not (DialogState.isSwitching()) && canOpenSettings() then onSettings())
+                menu.Items.Add(item) |> ignore
+                menu.Opening.Add(fun _ -> item.Enabled <- not (DialogState.isSwitching()) && canOpenSettings())
+            let lightRenderer = menu.Renderer
+            let applyMenuTheme() =
+                if dark then DarkMode.attachDarkContextMenuStripTheme menu
+                else
+                    menu.Renderer <- lightRenderer
+                    menu.BackColor <- SystemColors.Control
+                    menu.ForeColor <- SystemColors.ControlText
+                    for item in menu.Items do
+                        item.BackColor <- SystemColors.Control
+                        item.ForeColor <- SystemColors.ControlText
+            applyMenuTheme()
+            form.ThemeChanged.Add(fun _ -> applyMenuTheme())
+            let options = button "MoreOptions" "" false false (Rectangle(close.Left - gap - px 28, margin, px 28, px 28)) ignore
+            options.AccessibleName <- moreOptions
+            options.AccessibleRole <- AccessibleRole.ButtonMenu
+            options.TabIndex <- 0
+            options.Paint.Add(fun e ->
+                e.Graphics.SmoothingMode <- SmoothingMode.AntiAlias
+                use brush = new SolidBrush(options.ForeColor)
+                let diameter = float32 (px 3)
+                let centerX = float32 options.ClientSize.Width / 2.0f
+                let centerY = float32 options.ClientSize.Height / 2.0f
+                for offset in [-6; 0; 6] do
+                    e.Graphics.FillEllipse(brush, centerX - diameter / 2.0f, centerY + float32 (px offset) - diameter / 2.0f, diameter, diameter))
+            options.Click.Add(fun _ ->
+                if form.IsDismissing then () else
                 let workArea = Screen.FromControl(form).WorkingArea
                 // ToolStrip constrains exceptionally large menus to the same work area.
                 menu.MaximumSize <- workArea.Size
                 let menuSize = menu.GetPreferredSize(Size.Empty)
-                let buttonBounds = settings.RectangleToScreen(settings.ClientRectangle)
+                let buttonBounds = options.RectangleToScreen(options.ClientRectangle)
                 let anchor, direction = menuPlacement workArea buttonBounds menuSize
                 // Foreground ownership lets outside clicks and Escape dismiss the menu.
                 WinUserApi.SetForegroundWindow(form.Handle) |> ignore
-                menu.Show(settings, settings.PointToClient(anchor), direction))
-            app.Width <- settings.Left - gap - app.Left
+                menu.Show(options, options.PointToClient(anchor), direction))
+            app.Width <- options.Left - gap - app.Left
             let label name text labelFont top =
                 let control = attach (new Label())
                 control.Name <- name
@@ -293,6 +326,15 @@ module UpdateToast =
             update.TabIndex <- 2
             let defer = button "Defer" deferText false true (Rectangle(update.Right + gap, top, buttonWidth, px 34)) onDefer
             defer.TabIndex <- 3
+            form.ClipboardText <- fun () ->
+                let title = [app.Text; heading.Text] |> List.filter (String.IsNullOrEmpty >> not) |> String.concat "\r\n"
+                DialogClipboard.format title body.Text [update.Text; defer.Text; settingsName]
+            // Only an explicit text click opts into keyboard input. Keep the native
+            // no-activate styles and button/close behavior unchanged.
+            for label in [app; heading; body] do
+                label.MouseDown.Add(fun e ->
+                    if e.Button = MouseButtons.Left && not form.IsDismissing then
+                        WinUserApi.SetForegroundWindow(form.Handle) |> ignore)
             form.ClientSize <- Size(width, update.Bottom + margin)
             use outline = roundedPath form.Width form.Height (px 16)
             setRegion form outline
@@ -316,9 +358,11 @@ module UpdateToast =
         form.RefreshShape shape
         form.Invalidate()
 
-    let buildStatus scale dark icon text =
-        let form = build scale dark icon "" text "" "" "" "" (fun () -> false) ignore (fun () -> false) ignore ignore
-        for name in ["Settings"; "Update"; "Defer"; "Title"] do form.Controls.[name].Visible <- false
+    let buildStatus scale dark icon text copyText moreOptions =
+        let form = build scale dark icon "" text "" "" "" "" copyText moreOptions (fun () -> false) ignore (fun () -> false) ignore ignore
+        for name in ["Update"; "Defer"; "Title"] do form.Controls.[name].Visible <- false
+        form.ClipboardText <- fun () ->
+            DialogClipboard.format form.Controls.["AppName"].Text form.Controls.["Message"].Text []
         try
             updateStatus scale form text
             form

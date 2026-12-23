@@ -469,7 +469,10 @@
   "UpdateUpToDateFormat": "นี่คือรุ่นล่าสุด (รุ่น {0})",
   "UpdateAvailableFormat": "มีรุ่นใหม่พร้อมใช้งาน: รุ่น {0}\nติดตั้งตอนนี้หรือไม่?",
   "UpdateCheckFailed": "ไม่สามารถตรวจหาการอัปเดตได้",
+  "CopyText": "คัดลอกข้อความ",
+  "MoreOptions": "ตัวเลือกเพิ่มเติม",
   "UpdateDownloading": "กำลังดาวน์โหลดการอัปเดต...",
+  "UpdateDownloadCompleted": "ดาวน์โหลดการอัปเดตแล้ว กำลังเริ่มตัวติดตั้ง",
   "UpdateDownloadFailed": "ไม่สามารถดาวน์โหลดการอัปเดตได้"
 
 }

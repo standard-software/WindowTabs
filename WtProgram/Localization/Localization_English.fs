@@ -479,6 +479,9 @@ module Localization_English =
         ("UpdateUpToDateFormat", "This version is the latest. (version {0})")
         ("UpdateAvailableFormat", "A new version is available: version {0}\nInstall it now?")
         ("UpdateCheckFailed", "Failed to check for updates.")
+        ("CopyText", "Copy text")
+        ("MoreOptions", "More options")
         ("UpdateDownloading", "Downloading the update...")
+        ("UpdateDownloadCompleted", "The update has been downloaded. Starting the installer.")
         ("UpdateDownloadFailed", "Failed to download the update.")
     ]

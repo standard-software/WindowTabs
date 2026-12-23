@@ -473,7 +473,10 @@
   "UpdateUpToDateFormat": "Phiên bản này là mới nhất. (phiên bản {0})",
   "UpdateAvailableFormat": "Đã có phiên bản mới: phiên bản {0}\nCài đặt ngay bây giờ?",
   "UpdateCheckFailed": "Không thể kiểm tra cập nhật.",
+  "CopyText": "Sao chép văn bản",
+  "MoreOptions": "Tùy chọn khác",
   "UpdateDownloading": "Đang tải xuống bản cập nhật...",
+  "UpdateDownloadCompleted": "Đã tải xuống bản cập nhật. Đang khởi chạy trình cài đặt.",
   "UpdateDownloadFailed": "Không thể tải xuống bản cập nhật."
 
 }

@@ -473,7 +473,10 @@
   "UpdateUpToDateFormat": "이 버전이 최신 버전입니다. (version {0})",
   "UpdateAvailableFormat": "새 버전이 있습니다: version {0}\n지금 설치하시겠습니까?",
   "UpdateCheckFailed": "업데이트 확인에 실패했습니다.",
+  "CopyText": "텍스트 복사",
+  "MoreOptions": "추가 옵션",
   "UpdateDownloading": "업데이트를 다운로드하는 중...",
+  "UpdateDownloadCompleted": "업데이트를 다운로드했습니다. 설치 프로그램을 시작합니다.",
   "UpdateDownloadFailed": "업데이트 다운로드에 실패했습니다."
 
 }

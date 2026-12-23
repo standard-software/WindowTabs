@@ -469,7 +469,10 @@
   "UpdateUpToDateFormat": "Tato verze je nejnovější. (verze {0})",
   "UpdateAvailableFormat": "Je dostupná nová verze: verze {0}\nNainstalovat nyní?",
   "UpdateCheckFailed": "Vyhledání aktualizací se nezdařilo.",
+  "CopyText": "Kopírovat text",
+  "MoreOptions": "Další možnosti",
   "UpdateDownloading": "Stahování aktualizace...",
+  "UpdateDownloadCompleted": "Aktualizace byla stažena. Spouští se instalační program.",
   "UpdateDownloadFailed": "Stažení aktualizace se nezdařilo."
 
 }

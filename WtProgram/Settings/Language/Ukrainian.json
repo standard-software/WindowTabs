@@ -469,7 +469,10 @@
   "UpdateUpToDateFormat": "Ця версія найновіша. (версія {0})",
   "UpdateAvailableFormat": "Доступна нова версія: версія {0}\nІнсталювати зараз?",
   "UpdateCheckFailed": "Не вдалося перевірити наявність оновлень.",
+  "CopyText": "Копіювати текст",
+  "MoreOptions": "Додаткові параметри",
   "UpdateDownloading": "Завантаження оновлення...",
+  "UpdateDownloadCompleted": "Оновлення завантажено. Запуск інсталятора.",
   "UpdateDownloadFailed": "Не вдалося завантажити оновлення."
 
 }

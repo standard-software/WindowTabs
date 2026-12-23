@@ -473,7 +473,10 @@
   "UpdateUpToDateFormat": "Bu sürüm en son sürümdür. (sürüm {0})",
   "UpdateAvailableFormat": "Yeni bir sürüm mevcut: sürüm {0}\nŞimdi yüklensin mi?",
   "UpdateCheckFailed": "Güncelleştirmeler denetlenemedi.",
+  "CopyText": "Metni kopyala",
+  "MoreOptions": "Diğer seçenekler",
   "UpdateDownloading": "Güncelleştirme indiriliyor...",
+  "UpdateDownloadCompleted": "Güncelleme indirildi. Yükleyici başlatılıyor.",
   "UpdateDownloadFailed": "Güncelleştirme indirilemedi."
 
 }

@@ -473,7 +473,10 @@
   "UpdateUpToDateFormat": "当前已是最新版本。(version {0})",
   "UpdateAvailableFormat": "有新版本可用：version {0}\n现在安装吗？",
   "UpdateCheckFailed": "检查更新失败。",
+  "CopyText": "复制文本",
+  "MoreOptions": "更多选项",
   "UpdateDownloading": "正在下载更新...",
+  "UpdateDownloadCompleted": "更新已下载。正在启动安装程序。",
   "UpdateDownloadFailed": "下载更新失败。"
 
 }

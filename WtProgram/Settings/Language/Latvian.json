@@ -469,7 +469,10 @@
   "UpdateUpToDateFormat": "Šī ir jaunākā versija. (versija {0})",
   "UpdateAvailableFormat": "Ir pieejama jauna versija: versija {0}\nVai instalēt tūlīt?",
   "UpdateCheckFailed": "Neizdevās pārbaudīt atjauninājumus.",
+  "CopyText": "Kopēt tekstu",
+  "MoreOptions": "Papildu opcijas",
   "UpdateDownloading": "Notiek atjauninājuma lejupielāde...",
+  "UpdateDownloadCompleted": "Atjauninājums ir lejupielādēts. Tiek palaista instalēšanas programma.",
   "UpdateDownloadFailed": "Neizdevās lejupielādēt atjauninājumu."
 
 }

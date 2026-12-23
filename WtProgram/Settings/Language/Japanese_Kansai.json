@@ -473,7 +473,10 @@
   "UpdateUpToDateFormat": "このバージョンが最新版やで。(version {0})",
   "UpdateAvailableFormat": "新しいバージョンあるで。version {0}\nインストールするか？",
   "UpdateCheckFailed": "更新のチェック失敗したわ。",
+  "CopyText": "テキストコピー",
+  "MoreOptions": "その他のオプション",
   "UpdateDownloading": "更新ダウンロード中やで...",
+  "UpdateDownloadCompleted": "ダウンロードできたで。インストーラーを起動するで。",
   "UpdateDownloadFailed": "更新のダウンロード失敗したわ。"
 
 }

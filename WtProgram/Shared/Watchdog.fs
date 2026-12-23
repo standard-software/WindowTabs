@@ -289,6 +289,8 @@ module Watchdog =
                 startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SHUTDOWN_STALL_MS")
                 startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SETTINGS_PIN_BLOCK_MS")
                 startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_FAKE_UPDATE_TAG")
+                startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_FAKE_DOWNLOAD")
+                startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_FAKE_WRITE_FAIL")
 #endif
                 use restartProcess = Process.Start(startInfo)
                 if isNull restartProcess then failwith "Restart process was not created."

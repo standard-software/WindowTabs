@@ -469,7 +469,10 @@
   "UpdateUpToDateFormat": "Tai naujausia versija. (versija {0})",
   "UpdateAvailableFormat": "Yra nauja versija: versija {0}\nĮdiegti dabar?",
   "UpdateCheckFailed": "Nepavyko patikrinti naujinimų.",
+  "CopyText": "Kopijuoti tekstą",
+  "MoreOptions": "Daugiau parinkčių",
   "UpdateDownloading": "Atsisiunčiamas naujinimas...",
+  "UpdateDownloadCompleted": "Atnaujinimas atsisiųstas. Paleidžiama diegimo programa.",
   "UpdateDownloadFailed": "Nepavyko atsisiųsti naujinimo."
 
 }

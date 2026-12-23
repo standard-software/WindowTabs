@@ -188,7 +188,7 @@ type NotifyIconPlugin() as this =
                                         let scale = Dpi.scaleForPoint(Pt(screen.Bounds.Left, screen.Bounds.Top))
                                         let update () =
 #if DEBUG
-                                            if Environment.GetEnvironmentVariable("WINDOWTABS_DEBUG_UPDATE_NOOP") = "1" || forceFake then
+                                            if Environment.GetEnvironmentVariable("WINDOWTABS_DEBUG_UPDATE_NOOP") = "1" then
                                                 DesktopManagerFormState.log "auto update: debug update action suppressed"
                                             else
 #endif
@@ -202,6 +202,7 @@ type NotifyIconPlugin() as this =
                                         let updateText, deferText = Localization.getString("UpdateNow"), Localization.getString("UpdateTomorrow")
                                         let settingsText = String.Format(Localization.getString("OpenAutoUpdateSettingFormat"), Localization.getString("AutoCheckForUpdates"))
                                         let settingsName = Localization.getString("Settings")
+                                        let copyText, moreOptions = Localization.getString("CopyText"), Localization.getString("MoreOptions")
                                         let invoke action () = invoker.tryAsyncInvoke(fun () -> if not disposed && not (DialogState.isSwitching()) then action()) |> ignore
                                         let toastId = Guid.NewGuid()
                                         let ended() = invoker.tryAsyncInvoke(fun () -> if updateToast = Some toastId then updateToast <- None) |> ignore
@@ -211,7 +212,7 @@ type NotifyIconPlugin() as this =
                                             let canOpenSettings() = DialogState.canOpenSettings Services.program.isDisabled
                                             let openSettings() =
                                                 if canOpenSettings() then Services.managerView.show(SettingsViewType.GeneralSettings)
-                                            let form = UpdateToast.build scale dark icon title message updateText deferText settingsText settingsName canOpenSettings (invoke openSettings) canUpdate (invoke update) (invoke defer)
+                                            let form = UpdateToast.build scale dark icon title message updateText deferText settingsText settingsName copyText moreOptions canOpenSettings (invoke openSettings) canUpdate (invoke update) (invoke defer)
                                             form
                                         updateToast <- ToastHost.show toastId build screen.WorkingArea scale ended
                                     | _ -> ()
@@ -351,28 +352,47 @@ type NotifyIconPlugin() as this =
                 // Dismiss on the toast owner; preserve an exit already in progress.
                 updateToast |> Option.iter ToastHost.dismiss
                 let invoker = InvokerService.invoker
-                let useMsi = UpdateChecker.isMsiInstall()
-                match (if useMsi then release.msiUrl else release.zipUrl) with
-                | None ->
-                    updating <- false
-                    AppDialog.info "WindowTabs" (Localization.getString("UpdateDownloadFailed"))
-                | Some(url) ->
-                    this.icon.ShowBalloonTip(1000, "WindowTabs", Localization.getString("UpdateDownloading"), ToolTipIcon.Info)
-                    ThreadHelper.queueBackground <| fun() ->
-                        let downloaded = try Some(UpdateChecker.download url) with _ -> None
-                        invoker.asyncInvoke <| fun() ->
-                            try
-                                match downloaded with
-                                | None ->
-                                    updating <- false
-                                    AppDialog.info "WindowTabs" (Localization.getString("UpdateDownloadFailed"))
-                                | Some(path) ->
-                                    if useMsi then
-                                        UpdateChecker.installMsi path
-                                        // The wizard can be cancelled; allow another attempt.
-                                        updating <- false
-                                    else UpdateChecker.installZipAndExit path
-                            with _ -> updating <- false; reraise()
+                let finish = ToastHost.beginDownload release.tag
+                let download() =
+                  let useMsi = UpdateChecker.isMsiInstall()
+                  match (if useMsi then release.msiUrl else release.zipUrl) with
+                  | None ->
+                      updating <- false
+                      finish false
+                  | Some(url) ->
+                      ThreadHelper.queueBackground <| fun() ->
+                          let downloaded = try Some(UpdateChecker.download url) with _ -> None
+                          invoker.asyncInvoke <| fun() ->
+                              try
+                                  match downloaded with
+                                  | None ->
+                                      updating <- false
+                                      finish false
+                                  | Some(path) ->
+                                      if useMsi then
+                                          UpdateChecker.installMsi path
+                                          // The wizard can be cancelled; allow another attempt.
+                                          updating <- false
+                                      else UpdateChecker.installZipAndExit path
+                                      finish true
+                              with _ ->
+                                  updating <- false
+                                  finish false
+                                  reraise()
+#if DEBUG
+                let fakeTag = Environment.GetEnvironmentVariable("WINDOWTABS_DEBUG_FAKE_UPDATE_TAG")
+                let fake = not (String.IsNullOrWhiteSpace fakeTag) && release.tag = fakeTag && release.msiUrl.IsNone && release.zipUrl.IsNone
+                if fake then
+                    ThreadHelper.queueBackground <| fun () ->
+                        Threading.Thread.Sleep(3000)
+                        let success = Environment.GetEnvironmentVariable("WINDOWTABS_DEBUG_FAKE_DOWNLOAD") <> "fail"
+                        invoker.asyncInvoke <| fun () ->
+                            finish success
+                            updating <- false
+                else download()
+#else
+                download()
+#endif
             with _ -> updating <- false; reraise()
 
     // Restart application using normal shutdown
@@ -389,6 +409,8 @@ type NotifyIconPlugin() as this =
         startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SHUTDOWN_STALL_MS")
         startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_SETTINGS_PIN_BLOCK_MS")
         startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_FAKE_UPDATE_TAG")
+        startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_FAKE_DOWNLOAD")
+        startInfo.EnvironmentVariables.Remove("WINDOWTABS_DEBUG_FAKE_WRITE_FAIL")
 #endif
         try
             Process.Start(startInfo) |> ignore
@@ -481,9 +503,17 @@ type NotifyIconPlugin() as this =
             AppDialog.initialize()
             this.startAutoUpdateTimer()
             let notifyIcon = this.icon
-            PortableSettings.writeFailed.Publish.Add(fun key ->
-                notifyIcon.ShowBalloonTip(5000, "WindowTabs", Localization.getString(key), ToolTipIcon.Warning))
+            PortableSettings.writeFailed.Publish.Add ToastHost.showFailure
             PortableSettings.writeNotificationReady()
+#if DEBUG
+            if Environment.GetEnvironmentVariable("WINDOWTABS_DEBUG_FAKE_WRITE_FAIL") = "1" then
+                let timer = new System.Windows.Forms.Timer(Interval = 30000)
+                timer.Tick.Add(fun _ ->
+                    timer.Stop()
+                    timer.Dispose()
+                    if not disposed then PortableSettings.writeFailed.Trigger("PortableWriteFailed"))
+                timer.Start()
+#endif
             let contextMenu = notifyIcon.ContextMenu
 
             // Create menu items

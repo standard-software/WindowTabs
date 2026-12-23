@@ -469,7 +469,10 @@
   "UpdateUpToDateFormat": "Aceasta este cea mai recentă versiune. (versiunea {0})",
   "UpdateAvailableFormat": "Este disponibilă o versiune nouă: versiunea {0}\nO instalați acum?",
   "UpdateCheckFailed": "Căutarea actualizărilor nu a reușit.",
+  "CopyText": "Copiază textul",
+  "MoreOptions": "Mai multe opțiuni",
   "UpdateDownloading": "Se descarcă actualizarea...",
+  "UpdateDownloadCompleted": "Actualizarea a fost descărcată. Se pornește programul de instalare.",
   "UpdateDownloadFailed": "Descărcarea actualizării nu a reușit."
 
 }

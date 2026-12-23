@@ -469,7 +469,10 @@
   "UpdateUpToDateFormat": "See on uusim versioon. (versioon {0})",
   "UpdateAvailableFormat": "Saadaval on uus versioon: versioon {0}\nKas installida kohe?",
   "UpdateCheckFailed": "Värskenduste otsimine nurjus.",
+  "CopyText": "Kopeeri tekst",
+  "MoreOptions": "Rohkem valikuid",
   "UpdateDownloading": "Värskenduse allalaadimine...",
+  "UpdateDownloadCompleted": "Värskendus on alla laaditud. Käivitatakse paigaldusprogramm.",
   "UpdateDownloadFailed": "Värskenduse allalaadimine nurjus."
 
 }

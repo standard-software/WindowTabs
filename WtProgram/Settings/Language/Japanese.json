@@ -481,7 +481,10 @@
   "UpdateUpToDateFormat": "このバージョンが最新版です。(version {0})",
   "UpdateAvailableFormat": "新しいバージョンがあります。version {0}\nインストールしますか？",
   "UpdateCheckFailed": "更新の確認に失敗しました。",
+  "CopyText": "テキストコピー",
+  "MoreOptions": "その他のオプション",
   "UpdateDownloading": "更新をダウンロードしています...",
+  "UpdateDownloadCompleted": "ダウンロードしました。インストーラーを起動します。",
   "UpdateDownloadFailed": "更新のダウンロードに失敗しました。"
 
 }

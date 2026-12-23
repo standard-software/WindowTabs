@@ -473,7 +473,10 @@
   "UpdateUpToDateFormat": "Versi ini adalah yang terbaru. (versi {0})",
   "UpdateAvailableFormat": "Versi baru tersedia: versi {0}\nInstal sekarang?",
   "UpdateCheckFailed": "Gagal memeriksa pembaruan.",
+  "CopyText": "Salin teks",
+  "MoreOptions": "Opsi lainnya",
   "UpdateDownloading": "Mengunduh pembaruan...",
+  "UpdateDownloadCompleted": "Pembaruan telah diunduh. Memulai penginstal.",
   "UpdateDownloadFailed": "Gagal mengunduh pembaruan."
 
 }

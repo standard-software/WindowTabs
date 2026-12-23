@@ -473,7 +473,10 @@
   "UpdateUpToDateFormat": "Esta versión es la más reciente. (versión {0})",
   "UpdateAvailableFormat": "Hay una nueva versión disponible: versión {0}\n¿Desea instalarla ahora?",
   "UpdateCheckFailed": "No se pudo buscar actualizaciones.",
+  "CopyText": "Copiar texto",
+  "MoreOptions": "Más opciones",
   "UpdateDownloading": "Descargando la actualización...",
+  "UpdateDownloadCompleted": "La actualización se ha descargado. Iniciando el instalador.",
   "UpdateDownloadFailed": "No se pudo descargar la actualización."
 
 }

@@ -3,6 +3,15 @@ open System
 open System.Drawing
 open System.Windows.Forms
 
+// Shared system-message-box layout for dialogs and toast notifications.
+module DialogClipboard =
+    let format title message buttons =
+        let rule = String('-', 27)
+        let captions = buttons |> List.map (fun caption -> caption + "   ") |> String.concat ""
+        // Toasts without buttons leave out the button block instead of an empty one.
+        if List.isEmpty buttons then String.Join("\r\n", [| rule; title; rule; message; rule; "" |])
+        else String.Join("\r\n", [| rule; title; rule; message; rule; captions; rule; "" |])
+
 // The one way WindowTabs puts a message in front of the user.
 //
 // The system MessageBox came up BEHIND the settings dialog, which is always
@@ -81,12 +90,8 @@ module AppDialog =
         // each caption followed by three spaces, CRLF line ends - so what
         // lands in a bug report looks like what people are used to.
         let clipboardText() =
-            let rule = String('-', 27)
-            let captions =
-                okBtn.Text :: (match cancelBtn with Some(c) -> [c.Text] | None -> [])
-                |> List.map (fun c -> c + "   ")
-                |> String.concat ""
-            String.Join("\r\n", [| rule; title; rule; message; rule; captions; rule; "" |])
+            let captions = okBtn.Text :: (match cancelBtn with Some(c) -> [c.Text] | None -> [])
+            DialogClipboard.format title message captions
         form.KeyDown.Add(fun e ->
             if e.Control && e.KeyCode = Keys.C then
                 (try Clipboard.SetText(clipboardText()) with _ -> ())

@@ -469,7 +469,10 @@
   "UpdateUpToDateFormat": "Ovo je najnovija verzija. (verzija {0})",
   "UpdateAvailableFormat": "Dostupna je nova verzija: verzija {0}\nInstalirati sada?",
   "UpdateCheckFailed": "Provera ispravki nije uspela.",
+  "CopyText": "Kopiraj tekst",
+  "MoreOptions": "Više opcija",
   "UpdateDownloading": "Preuzimanje ispravke...",
+  "UpdateDownloadCompleted": "Ažuriranje je preuzeto. Pokretanje programa za instalaciju.",
   "UpdateDownloadFailed": "Preuzimanje ispravke nije uspelo."
 
 }

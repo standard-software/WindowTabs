@@ -469,7 +469,10 @@
   "UpdateUpToDateFormat": "Ez a legújabb verzió. (verzió {0})",
   "UpdateAvailableFormat": "Új verzió érhető el: verzió {0}\nTelepíti most?",
   "UpdateCheckFailed": "A frissítések keresése sikertelen.",
+  "CopyText": "Szöveg másolása",
+  "MoreOptions": "További lehetőségek",
   "UpdateDownloading": "Frissítés letöltése...",
+  "UpdateDownloadCompleted": "A frissítés letöltődött. A telepítő indítása.",
   "UpdateDownloadFailed": "A frissítés letöltése sikertelen."
 
 }

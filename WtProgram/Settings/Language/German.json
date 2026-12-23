@@ -473,7 +473,10 @@
   "UpdateUpToDateFormat": "Diese Version ist aktuell. (Version {0})",
   "UpdateAvailableFormat": "Eine neue Version ist verfügbar: Version {0}\nJetzt installieren?",
   "UpdateCheckFailed": "Die Suche nach Updates ist fehlgeschlagen.",
+  "CopyText": "Text kopieren",
+  "MoreOptions": "Weitere Optionen",
   "UpdateDownloading": "Update wird heruntergeladen...",
+  "UpdateDownloadCompleted": "Das Update wurde heruntergeladen. Das Installationsprogramm wird gestartet.",
   "UpdateDownloadFailed": "Fehler beim Herunterladen des Updates."
 
 }

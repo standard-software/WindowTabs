@@ -469,7 +469,10 @@
   "UpdateUpToDateFormat": "Tämä on uusin versio. (versio {0})",
   "UpdateAvailableFormat": "Uusi versio on saatavilla: versio {0}\nAsennetaanko se nyt?",
   "UpdateCheckFailed": "Päivitysten tarkistus epäonnistui.",
+  "CopyText": "Kopioi teksti",
+  "MoreOptions": "Lisää vaihtoehtoja",
   "UpdateDownloading": "Ladataan päivitystä...",
+  "UpdateDownloadCompleted": "Päivitys on ladattu. Käynnistetään asennusohjelma.",
   "UpdateDownloadFailed": "Päivityksen lataus epäonnistui."
 
 }

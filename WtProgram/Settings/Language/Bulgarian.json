@@ -469,7 +469,10 @@
   "UpdateUpToDateFormat": "Тази версия е актуална. (версия {0})",
   "UpdateAvailableFormat": "Налична е нова версия: версия {0}\nДа се инсталира ли сега?",
   "UpdateCheckFailed": "Неуспешна проверка за актуализации.",
+  "CopyText": "Копиране на текст",
+  "MoreOptions": "Още опции",
   "UpdateDownloading": "Изтегляне на актуализацията...",
+  "UpdateDownloadCompleted": "Актуализацията е изтеглена. Стартиране на инсталатора.",
   "UpdateDownloadFailed": "Неуспешно изтегляне на актуализацията."
 
 }

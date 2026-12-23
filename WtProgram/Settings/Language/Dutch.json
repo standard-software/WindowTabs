@@ -469,7 +469,10 @@
   "UpdateUpToDateFormat": "Dit is de nieuwste versie. (versie {0})",
   "UpdateAvailableFormat": "Er is een nieuwe versie beschikbaar: versie {0}\nNu installeren?",
   "UpdateCheckFailed": "Controleren op updates is mislukt.",
+  "CopyText": "Tekst kopiëren",
+  "MoreOptions": "Meer opties",
   "UpdateDownloading": "Update downloaden...",
+  "UpdateDownloadCompleted": "De update is gedownload. Het installatieprogramma wordt gestart.",
   "UpdateDownloadFailed": "Update downloaden is mislukt."
 
 }

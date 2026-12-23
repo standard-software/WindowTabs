@@ -192,13 +192,13 @@ module ToastHost =
 
     let private status scale dark text =
         use icon = Services.openIcon("Bemo.ico")
-        UpdateToast.buildStatus scale dark icon text
+        UpdateToast.buildStatus scale dark icon text (Localization.getString "CopyText") (Localization.getString "MoreOptions")
 
 #if DEBUG
     let mutable private changeSequence = 0
 #endif
 
-    let private beginChangeWithText kind progress result =
+    let private beginChangeWithText switching kind progress result =
         let clock = Diagnostics.Stopwatch.StartNew()
 #if DEBUG
         let sequence = Interlocked.Increment(&changeSequence)
@@ -214,9 +214,11 @@ module ToastHost =
 #else
             ignore success
 #endif
-        let mutable session = DialogState.beginSwitch()
-        safely (fun () -> SwitchCursor.refresh "begin")
+        let acquire() = if switching then DialogState.beginSwitch() else { new IDisposable with member _.Dispose() = () }
+        let mutable session = acquire()
+        if switching then safely (fun () -> SwitchCursor.refresh "begin")
         let release() =
+          if switching then
             try discardSwitchInput()
             finally
                 DialogState.recordSwitchInputCutoff Environment.TickCount
@@ -265,7 +267,7 @@ module ToastHost =
                 if not accepted then reportEnd success
             let rec checkProgress() =
                 if Volatile.Read(&finished) = 0 then
-                    let next, effect = ToastLogic.transition phase (ToastLogic.Delay clock.Elapsed.TotalMilliseconds)
+                    let next, effect = ToastLogic.transition phase (if switching then ToastLogic.Delay clock.Elapsed.TotalMilliseconds else ToastLogic.Start)
                     phase <- next
                     if effect = ToastLogic.ShowProgress then
 #if DEBUG
@@ -281,7 +283,7 @@ module ToastHost =
                             form), area, scale, ignore)
                     elif phase = ToastLogic.Waiting then
                         worker.Later (ToastLogic.progressDelay clock.Elapsed.TotalMilliseconds) checkProgress
-            if not (worker.Post(fun () -> worker.Later (ToastLogic.progressDelay clock.Elapsed.TotalMilliseconds) checkProgress)) then
+            if not (worker.Post(fun () -> if switching then worker.Later (ToastLogic.progressDelay clock.Elapsed.TotalMilliseconds) checkProgress else checkProgress())) then
 #if DEBUG
                 trace "progress-unavailable host-stopped"
 #endif
@@ -290,8 +292,8 @@ module ToastHost =
             // Initialization/posting failure releases the original session. Keep a
             // fresh gate for the actual setting change, even without a toast host.
             safely release
-            session <- DialogState.beginSwitch()
-            safely (fun () -> SwitchCursor.refresh "reacquire")
+            session <- acquire()
+            if switching then safely (fun () -> SwitchCursor.refresh "reacquire")
 #if DEBUG
             trace "progress-unavailable initialization-failed"
 #endif
@@ -314,9 +316,28 @@ module ToastHost =
 
     let beginChange fromDark toDark =
         // Keep the mode values fixed, but resolve translations when each text is used.
-        beginChangeWithText "theme" (fun () -> themeChangeText Localization.getString fromDark toDark None)
+        beginChangeWithText true "theme" (fun () -> themeChangeText Localization.getString fromDark toDark None)
             (fun success -> themeChangeText Localization.getString fromDark toDark (Some success))
 
     let beginLanguageChange displayName =
-        beginChangeWithText "language" (fun () -> sprintf "Changing the language to %s..." displayName)
+        beginChangeWithText true "language" (fun () -> sprintf "Changing the language to %s..." displayName)
             (fun success -> if success then sprintf "Language has been changed to %s." displayName else "The language could not be changed.")
+
+    let beginDownload tag =
+        beginChangeWithText false "download"
+            (fun () -> Localization.getString("UpdateDownloading") + "\n" + tag)
+            (fun success -> Localization.getString(if success then "UpdateDownloadCompleted" else "UpdateDownloadFailed"))
+
+    // Only the toast owner accesses this set; queued warnings count as active too.
+    let private failures = Collections.Generic.HashSet<string>()
+    let showFailure key =
+        safely (fun () ->
+            let worker = host.Value
+            let area = Screen.PrimaryScreen.WorkingArea
+            let scale = Dpi.scaleForPoint(Pt(area.Left, area.Top))
+            let dark = Services.settings.root.getBool("EnableDarkMode") |> Option.defaultValue false
+            let text = Localization.getString key
+            worker.Post(fun () ->
+                if failures.Add key then
+                    worker.Add(Guid.NewGuid(), (fun () -> status scale dark text), area, scale,
+                        (fun () -> failures.Remove key |> ignore))) |> ignore)

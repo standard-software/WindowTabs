@@ -2,10 +2,11 @@ namespace Bemo
 
 module ToastLogic =
     type Phase = Waiting | Showing | Dismissed | Completed | Failed
-    type Signal = Delay of float | Close | Finish of bool
+    type Signal = Start | Delay of float | Close | Finish of bool
     type Effect = None | ShowProgress | ReplaceResult of bool | ShowResult of bool
     let transition phase signal =
         match phase, signal with
+        | Waiting, Start -> Showing, ShowProgress
         | Waiting, Delay ms when ms >= 500.0 -> Showing, ShowProgress
         | Showing, Close -> Dismissed, None
         | (Waiting | Showing | Dismissed), Finish success ->

@@ -469,7 +469,10 @@
   "UpdateUpToDateFormat": "Dette er den nyeste versjonen. (versjon {0})",
   "UpdateAvailableFormat": "En ny versjon er tilgjengelig: versjon {0}\nInstallere den nå?",
   "UpdateCheckFailed": "Kunne ikke se etter oppdateringer.",
+  "CopyText": "Kopier tekst",
+  "MoreOptions": "Flere alternativer",
   "UpdateDownloading": "Laster ned oppdateringen...",
+  "UpdateDownloadCompleted": "Oppdateringen er lastet ned. Starter installasjonsprogrammet.",
   "UpdateDownloadFailed": "Kunne ikke laste ned oppdateringen."
 
 }

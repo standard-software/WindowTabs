@@ -469,7 +469,10 @@
   "UpdateUpToDateFormat": "Det här är den senaste versionen. (version {0})",
   "UpdateAvailableFormat": "En ny version är tillgänglig: version {0}\nInstallera den nu?",
   "UpdateCheckFailed": "Det gick inte att söka efter uppdateringar.",
+  "CopyText": "Kopiera text",
+  "MoreOptions": "Fler alternativ",
   "UpdateDownloading": "Hämtar uppdateringen...",
+  "UpdateDownloadCompleted": "Uppdateringen har hämtats. Installationsprogrammet startar.",
   "UpdateDownloadFailed": "Det gick inte att hämta uppdateringen."
 
 }

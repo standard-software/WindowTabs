@@ -469,7 +469,10 @@
   "UpdateUpToDateFormat": "Ta različica je najnovejša. (različica {0})",
   "UpdateAvailableFormat": "Na voljo je nova različica: različica {0}\nJo namestim zdaj?",
   "UpdateCheckFailed": "Preverjanje posodobitev ni uspelo.",
+  "CopyText": "Kopiraj besedilo",
+  "MoreOptions": "Več možnosti",
   "UpdateDownloading": "Prenašanje posodobitve...",
+  "UpdateDownloadCompleted": "Posodobitev je prenesena. Zaganjanje namestitvenega programa.",
   "UpdateDownloadFailed": "Prenos posodobitve ni uspel."
 
 }
