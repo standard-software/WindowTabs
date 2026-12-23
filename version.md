@@ -2,7 +2,7 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
-## version ss_2026.12.24_next5
+## version ss_2026.12.24_next6
 
 - Update notification: slides in from and out to the right edge of the
   screen, like Windows notifications
@@ -10,6 +10,9 @@
   menus cannot be used until the change finishes
   - Notices stack like Windows notifications
   - Dark mode switches when the settings dialog closes
+- Notices also show while an update downloads and when settings cannot
+  be saved
+- Copy a notice's text from its ⋮ menu or with Ctrl+C
 
 ## version ss_2026.12.24
 
