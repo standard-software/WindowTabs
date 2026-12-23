@@ -6,15 +6,6 @@
 
 https://github.com/user-attachments/assets/89d04d51-f0cf-4160-81b2-069f421262a6
 
-### Snap panel
-
-<img src="README_Image/SnapPanel.png" width="720" alt="Snap panel with 70% selected and the pointer on the left destination">
-
-- Pick a destination on a map of your displays to place the tab group.
-- Switch between Move, Standard, 90%, 70%, 50% and 30%.
-- Hover to light up the destination, click to move. Press Esc or Cancel to close.
-- Open it from "Snap panel..." in the group menu or from its tool button.
-
 WindowTabs brings windows from different apps together in a tabbed interface on Windows.
 
 <details>
@@ -125,6 +116,15 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
   - A width or height that nearly fills the display (over 95%) is halved.
 - Snap maximize and Move top left / Move top right / Move bottom left / Move bottom right shortcut keys can also be set (none by default).
 - Tool buttons do the same: besides the left and right snap buttons there are up and down snap, corner move and snap maximize buttons (hidden by default).
+
+### Snap panel
+
+<img src="README_Image/SnapPanel.png" width="720" alt="Snap panel with 70% selected and the pointer on the left destination">
+
+- Pick a destination on a map of your displays to place the tab group.
+- Switch between Move, Standard, 90%, 70%, 50% and 30%.
+- Hover to light up the destination, click to move. Press Esc or Cancel to close.
+- Open it from "Snap panel..." in the group menu or from its tool button.
 
 ### Move to a chosen tab group
 
