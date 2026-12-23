@@ -236,7 +236,8 @@ module Watchdog =
             log (fun () -> sprintf "UI stack diagnostic failed: %s" (ex.GetType().Name))
 #endif
 
-    let private restartMarker = "WINDOWTABS_LAST_AUTOMATIC_RESTART_TICKS"
+    // Not WINDOWTABS_*: that prefix is reserved for debug-only variables, which the release check rejects.
+    let private restartMarker = "WindowTabsLastAutomaticRestartTicks"
     // Inherited only by the replacement; no settings or marker file is written.
     let private previousRestart = Environment.GetEnvironmentVariable(restartMarker)
     let mutable private restartClaimed = 0
