@@ -27,7 +27,8 @@ open System.Threading
 //
 // Whenever the glass cannot be drawn - transparency effects turned off, high
 // contrast, no wallpaper information, a picture GDI+ cannot read, a part of
-// the strip on no monitor - the strip is shown exactly as before.
+// the strip on no monitor - the strip is shown exactly as before, or filled
+// with the tab bar's background colour where it has a tab bar.
 //
 // This is the second choice. The first is TabGlassHost, where Windows blurs
 // the screen behind the tab, other windows included; `choose` takes this
@@ -634,7 +635,6 @@ module TabGlass =
         try
             let whole = AddTabButton.titleBarRectangle true image.width image.height
             let source = image.bitmap.LockBits(whole, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb)
-            let rows = Array.init image.height (fun _ -> [])
             try
                 let body = coverage.bitmap.LockBits(whole, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb)
                 try
@@ -645,18 +645,11 @@ module TabGlass =
                         for y in 0 .. image.height - 1 do
                             Marshal.Copy(source.Scan0 + nativeint (y * source.Stride), row, 0, row.Length)
                             Marshal.Copy(body.Scan0 + nativeint (y * body.Stride), mask, 0, mask.Length)
-                            let runs = ResizeArray<int * int>()
-                            let mutable start = -1
                             for x in 0 .. image.width - 1 do
                                 let i = x * 4
                                 let covered = int mask.[i + 3]
-                                let ink = if covered < 255 then paint x y else Color.Transparent
-                                if covered < 255 && ink.A > 1uy then
-                                    if start < 0 then start <- x
-                                elif start >= 0 then
-                                    runs.Add(start, x)
-                                    start <- -1
                                 if covered < 255 then
+                                    let ink = paint x y
                                     // Outside geometry, accumulated hit-test alpha is not visible ink.
                                     if covered = 0 then
                                         row.[i] <- ink.B
@@ -671,13 +664,11 @@ module TabGlass =
                                             for channel, color in [0, ink.B; 1, ink.G; 2, ink.R] do
                                                 row.[i + channel] <- byte ((int row.[i + channel] * alpha + int color * added + combined / 2) / combined)
                                             row.[i + 3] <- byte combined
-                            if start >= 0 then runs.Add(start, image.width)
-                            rows.[y] <- List.ofSeq runs
                             Marshal.Copy(row, 0, data.Scan0 + nativeint (y * data.Stride), row.Length)
                     finally result.bitmap.UnlockBits(data)
                 finally coverage.bitmap.UnlockBits(body)
             finally image.bitmap.UnlockBits(source)
-            result, TabGlassMath.glassRects rows System.Int32.MaxValue
+            result
         with _ ->
             result.bitmap.Dispose()
             reraise()
@@ -722,13 +713,31 @@ module TabGlass =
         /// The image as it is: plain translucent, or nothing translucent.
         | AsIs
 
-    // The second and third way, for `reason`.
-    let private fallBack (hwnd: nativeint) (image: Img) (location: Pt) (windowAlpha: byte) (rects: Lazy<Rectangle list>) (reason: string) =
+    // The image over an opaque colour.
+    let private flatten (image: Img) (color: Color) =
+        let result = Img(image.size)
+        try
+            use g = Graphics.FromImage(result.bitmap)
+            g.Clear(Color.FromArgb(255, color))
+            let whole = Rectangle(0, 0, image.width, image.height)
+            g.DrawImage(image.bitmap, whole, whole, GraphicsUnit.Pixel)
+            result
+        with _ ->
+            result.bitmap.Dispose()
+            reraise()
+
+    // The second and third way, for `reason`. The tab bar is filled with its
+    // own colour instead.
+    let private fallBack (hwnd: nativeint) (image: Img) (location: Pt) (windowAlpha: byte) (fill: Color option) (rects: Lazy<Rectangle list>) (reason: string) =
         TabGlassHost.hide hwnd
-        let result =
-            if TabGlassHost.forced = TabGlassWay.Plain then None
-            else present image location windowAlpha (fun () -> rects.Value)
-        noteWay hwnd (if result.IsSome then "wallpaper" else "plain") reason
+        let way, result =
+            match fill with
+            | Some color -> "solid", Some(flatten image color)
+            | None when TabGlassHost.forced = TabGlassWay.Plain -> "plain", None
+            | None ->
+                let result = present image location windowAlpha (fun () -> rects.Value)
+                (if result.IsSome then "wallpaper" else "plain"), result
+        noteWay hwnd way reason
         result
 
     /// How the strip window `hwnd` shows `image` at `location`, meant at
@@ -738,15 +747,17 @@ module TabGlass =
     /// the blurred wallpaper mixed in; the image as it is. Called on the
     /// strip window's thread, before it is drawn.
     ///
-    /// `whole`: the image has no gaps (the tab bar fills them), so the blur
+    /// `fill`: the tab bar's colour when the strip has one. The image then
+    /// has no gaps, so the blur
     /// goes behind all of it as one rectangle. Cut to the translucent pixels
     /// instead, the bar's edge rows showed the lines behind them sharp: the
     /// fading lines are too opaque for glassRuns and got no blur, and a row
     /// left as a rectangle one pixel high had nothing to blend with.
+    /// Where Windows does not blur, the bar is filled with that colour.
     /// Expects `windowAlpha` 255.
-    let choose (hwnd: nativeint) (image: Img) (location: Pt) (windowAlpha: byte) (whole: bool) (dimmed: unit -> Rectangle list) : Shown =
+    let choose (hwnd: nativeint) (image: Img) (location: Pt) (windowAlpha: byte) (fill: Color option) (dimmed: unit -> Rectangle list) : Shown =
         let rects = lazy (dimmed())
-        if windowAlpha = 0uy || (windowAlpha = 255uy && List.isEmpty rects.Value) then
+        if windowAlpha = 0uy || (windowAlpha = 255uy && fill.IsNone && List.isEmpty rects.Value) then
             TabGlassHost.hide hwnd
             noteWay hwnd "opaque" "nothing-translucent"
             AsIs
@@ -757,7 +768,7 @@ module TabGlass =
                 | None ->
                     try
                         let glass =
-                            if whole then [ Rectangle(0, 0, image.width, image.height) ]
+                            if fill.IsSome then [ Rectangle(0, 0, image.width, image.height) ]
                             else PerfTrace.time "glass.host" (fun () -> glassRectsOf image windowAlpha rects.Value)
                         // An empty or too complex shape gets the wallpaper this
                         // time only: the next drawing decides again.
@@ -772,7 +783,7 @@ module TabGlass =
                 noteWay hwnd "host" (TabGlassWay.forcedName TabGlassHost.forced |> sprintf "forced=%s")
                 Host
             | Some reason ->
-                match fallBack hwnd image location windowAlpha rects reason with
+                match fallBack hwnd image location windowAlpha fill rects reason with
                 | Some glass -> Mixed glass
                 | None -> AsIs
 
@@ -781,10 +792,10 @@ module TabGlass =
     /// it cannot be, the backdrop is hidden and the second or third way is
     /// given instead: Some, an image to show at opacity 255 (and dispose) in
     /// place of the one shown; None also when the image as shown stays.
-    let commit (hwnd: nativeint) (image: Img) (location: Pt) (windowAlpha: byte) (dimmed: unit -> Rectangle list) : Img option =
+    let commit (hwnd: nativeint) (image: Img) (location: Pt) (windowAlpha: byte) (fill: Color option) (dimmed: unit -> Rectangle list) : Img option =
         match TabGlassHost.commit hwnd with
         | None -> None
-        | Some reason -> fallBack hwnd image location windowAlpha (lazy (dimmed())) reason
+        | Some reason -> fallBack hwnd image location windowAlpha fill (lazy (dimmed())) reason
 
     /// The image could not be shown after `choose` said Host: no backdrop.
     let abandon (hwnd: nativeint) =

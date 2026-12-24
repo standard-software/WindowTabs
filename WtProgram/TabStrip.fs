@@ -175,7 +175,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     let mutable lastGlass = 0
     let mutable glassSubscription : IDisposable option = None
     let mutable hostStripSubscription : IDisposable option = None
-    let edgePresentations = System.Collections.Generic.Dictionary<TabEdges.Edge, byte[] * Rectangle list * Pt * Sz * byte * int>()
+    let edgePresentations = System.Collections.Generic.Dictionary<TabEdges.Edge, byte[] * Rectangle list * Pt * Sz * byte * (int * (Color * Color) option)>()
     let edgePixelBuffers = System.Collections.Generic.Dictionary<TabEdges.Edge, byte[]>()
     let _os = OS()
     let taskbar = _os.getTaskbar()
@@ -2854,18 +2854,18 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                         let atStart = this.defaultAlignOn edge = TopLeft
                         not atStart, atStart
                     else true, true
-                let glass, mask = TabGlass.titleBar image coverage appearance.tabBarBackground
+                let glass = TabGlass.titleBar image coverage appearance.tabBarBackground
                                                    appearance.tabBarBorder edge leading trailing (this.titleBarFrameRows edge)
-                try this.showGlass(window, glass, location, alpha, true, fun () -> dimmed() @ mask)
+                try this.showGlass(window, glass, location, alpha, Some appearance.tabBarBackground, dimmed)
                 finally glass.bitmap.Dispose()
             finally coverage.bitmap.Dispose()
-        | _ -> this.showGlass(window, image, location, alpha, false, dimmed)
+        | _ -> this.showGlass(window, image, location, alpha, None, dimmed)
 
-    member private this.showGlass(window: Window, image: Img, location: Pt, alpha: byte, whole: bool, dimmed: unit -> Rectangle list) =
+    member private this.showGlass(window: Window, image: Img, location: Pt, alpha: byte, fill: Color option, dimmed: unit -> Rectangle list) =
         let mixed (glass: Img) =
             try window.update(glass, location, 255uy)
             finally glass.bitmap.Dispose()
-        match TabGlass.choose window.hwnd image location alpha whole dimmed with
+        match TabGlass.choose window.hwnd image location alpha fill dimmed with
         | TabGlass.Mixed glass -> mixed glass
         | TabGlass.AsIs -> window.update(image, location, alpha)
         | TabGlass.Host ->
@@ -2875,7 +2875,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 reraise())
             // The backdrop goes where the strip now is, in this same step;
             // where it cannot, the strip falls back at once.
-            match TabGlass.commit window.hwnd image location alpha dimmed with
+            match TabGlass.commit window.hwnd image location alpha fill dimmed with
             | Some glass -> mixed glass
             | None -> ()
 
@@ -2925,10 +2925,14 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let edge = kv.Key
             let window = _os.windowFromHwnd(kv.Value.hwnd)
             match this.placementOf edge with
-            | Some((bounds, _, _)) when this.visible && not bounds.size.isEmptyArea ->
+            | Some((bounds, appearance, _)) when this.visible && not bounds.size.isEmptyArea ->
                 if not (this.bandOf edge).isEmpty then
                     PerfTrace.time "stripRender" (fun () ->
-                        let generation = TabGlass.generation() * 2 + (if this.titleBarOn edge then 1 else 0)
+                        // The bar is painted after the comparison below, so its
+                        // colours have to be part of what is compared.
+                        let generation =
+                            TabGlass.generation(),
+                            (if this.titleBarOn edge then Some(appearance.tabBarBackground, appearance.tabBarBorder) else None)
                         let img, location = this.presentEdge edge bounds
                         try
                             // Edge renderers return fresh images. Compare their
