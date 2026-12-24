@@ -2,7 +2,7 @@
 
 **Language:** [English](version.md)
 
-## version ss_2026.12.24_next7
+## version ss_2026.12.24_next8
 
 - 最新バージョンの通知: Windows の通知のように、画面の右端から
   スライドして出入りするようにした
