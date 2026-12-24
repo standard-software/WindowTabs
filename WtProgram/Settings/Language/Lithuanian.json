@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Rodyti kortelių juostą",
   "ThemeChangeInProgressFormat": "Režimo keitimas: {0} → {1}…",
   "ThemeChangeCompletedFormat": "Naujas režimas: {0}.",
   "ThemeChangeFailedFormat": "Nepavyko įjungti režimo „{0}“.",

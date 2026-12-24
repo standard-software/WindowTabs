@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "De tabbalk weergeven",
   "ThemeChangeInProgressFormat": "Omschakelen van {0} naar {1}…",
   "ThemeChangeCompletedFormat": "Omgeschakeld naar {0}.",
   "ThemeChangeFailedFormat": "Omschakelen naar {0} is mislukt.",

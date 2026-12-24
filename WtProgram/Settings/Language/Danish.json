@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Vis fanebjælken",
   "ThemeChangeInProgressFormat": "Skifter fra {0} til {1}…",
   "ThemeChangeCompletedFormat": "Skiftet til {0}.",
   "ThemeChangeFailedFormat": "Kunne ikke skifte til {0}.",

@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "タブバーの表示",
   "ThemeChangeInProgressFormat": "{0}から{1}に変更中です…",
   "ThemeChangeCompletedFormat": "{0}に変更しました。",
   "ThemeChangeFailedFormat": "{0}に変更できませんでした。",

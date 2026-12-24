@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Mostrar la barra de pestañas",
   "ThemeChangeInProgressFormat": "Cambiando de {0} a {1}…",
   "ThemeChangeCompletedFormat": "Se ha cambiado a {0}.",
   "ThemeChangeFailedFormat": "No se pudo cambiar a {0}.",

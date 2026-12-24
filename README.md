@@ -311,11 +311,22 @@ Target tab : (tab name) : (N)-tab group — a display-only caption showing which
 ---
 New tab : execute (exe name)
   Right of this tab
+  Right end of tabs
   ---
   Position (same submenu as "Position Move")
   ---
   Link to another tab group
+Close Tab
+  Close this tab
+  ---
+  Close {N} tabs to the left
+  Close {N} tabs to the right
+  ---
+  Close all top tabs except this one ({N})
+  Close all top tabs ({N}) (uses the clicked tab’s edge)
+  Close all tabs ({N})
 ---
+Snap panel...
 Position Move
   Snap Left / Snap Right / Snap Top / Snap Bottom / Snap Maximize
   ---
@@ -331,27 +342,23 @@ Position Move
     Top Left / Top Right / Bottom Left / Bottom Right
     ---
     Center (keeps the size, also to another display)
+  Size (pick from a list; not in the submenus for detaching or new tabs)
+---
 Link this group to another tab group (submenu lists the tab groups to link to)
+Link tabs from another group to this group (submenu lists the source tab groups and their tabs)
 ---
 Detach this tab
   Position (same submenu as "Position Move")
   ---
   Link to another tab group
 ---
-Close Tab
-  Close this tab
-  ---
-  Close {N} tabs to the left
-  Close {N} tabs to the right
-  ---
-  Close all top tabs except this one ({N})
-  Close all top tabs ({N}) (uses the clicked tab’s edge)
-  Close all tabs ({N})
----
-Tab Group Behavior
+Tab Group Behavior (settings for this tab group only)
+  Show tab bar
+  Tool button position
+    Hidden / Show on the first edge with tabs / Show on top tabs / Show on left tabs / Show on right tabs / Show on bottom tabs
   Prevent moving windows and resizing them from the top
-  Room for tabs when snapping or moving
-    No room / Only when WindowTabs snaps / When WindowTabs or Windows snaps
+  Leave room for tabs when snapping
+---
 Tab Alignment
   Align this tab to Left
   Align this tab to Right

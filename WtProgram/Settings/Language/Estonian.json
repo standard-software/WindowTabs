@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Kuva vahekaardiriba",
   "ThemeChangeInProgressFormat": "Režiimi muutmine: {0} → {1}…",
   "ThemeChangeCompletedFormat": "Uus režiim: {0}.",
   "ThemeChangeFailedFormat": "Režiimi „{0}” ei saanud sisse lülitada.",

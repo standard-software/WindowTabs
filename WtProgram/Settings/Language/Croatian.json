@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Prikaži traku kartica",
   "ThemeChangeInProgressFormat": "Prebacivanje s načina „{0}” na „{1}”…",
   "ThemeChangeCompletedFormat": "Način je promijenjen u „{0}”.",
   "ThemeChangeFailedFormat": "Nije moguće prebaciti na način „{0}”.",

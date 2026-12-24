@@ -18,6 +18,8 @@
   - Drag it to move the group, drag its outer edge to resize
   - Dragging it to a screen edge snaps the group (a setting turns it off)
   - Its own background and border colours for each theme
+  - Show or hide it per group from the "Tab Group Behavior" menu, where
+    the tool button position has moved too
 - Settings: the bar and its buttons are called tool buttons
 - Tabs: the default maximum width is now 150
 

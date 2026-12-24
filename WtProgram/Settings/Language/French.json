@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Afficher la barre d’onglets",
   "ThemeChangeInProgressFormat": "Passage de « {0} » à « {1} »…",
   "ThemeChangeCompletedFormat": "Passage à « {0} » effectué.",
   "ThemeChangeFailedFormat": "Impossible de passer à « {0} ».",

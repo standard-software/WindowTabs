@@ -36,6 +36,7 @@ module SavedSession =
         // the order.
         windows: SavedTab list
         centeredTabEdges: string list
+        tabBarVisibility: bool option
         tabPosition: string option
         snapMargin: string option
         // None in a file written before the lock became per-group.
@@ -73,6 +74,7 @@ module SavedSession =
         mirrorOrder: IntPtr list
         seeds: PendingTab list
         centeredTabEdges: string list
+        tabBarVisibility: bool option
         tabPosition: string option
         snapMargin: string option
         lockPosition: bool option
@@ -143,7 +145,7 @@ module SavedSession =
         groups |> List.iter (fun (g, stateOf) ->
             let windows = mergedOrder g.stripOrder g.mirrorOrder |> List.choose stateOf
             groupToSavedJson windows g.seeds g.tabPosition g.snapMargin g.lockPosition g.desktop
-            |> Option.iter (fun o -> writeCenteredTabEdges g.centeredTabEdges o; arr.Add(o)))
+            |> Option.iter (fun o -> writeCenteredTabEdges g.centeredTabEdges o; writeTabBarVisibility g.tabBarVisibility o; arr.Add(o)))
         arr
 
     let write (stateOf: IntPtr -> SavedTab option) (groups: GroupToSave list) : JArray =
@@ -156,6 +158,7 @@ module SavedSession =
         |> Seq.map (fun t ->
             { windows = groupWindows t
               centeredTabEdges = groupCenteredTabEdges t
+              tabBarVisibility = groupTabBarVisibility t
               tabPosition = groupTabPosition t
               snapMargin = groupSnapMarginMode t
               lockPosition = groupLockPosition t
@@ -219,6 +222,7 @@ module SavedSession =
     type PlannedGroup = {
         tabs: PlannedTab list
         centeredTabEdges: string list
+        tabBarVisibility: bool option
         tabPosition: string option
         snapMargin: string option
         lockPosition: bool option
@@ -534,6 +538,7 @@ module SavedSession =
             let savedOrder = g.windows |> List.map (fun t -> t.hwnd)
             { tabs = tabs
               centeredTabEdges = g.centeredTabEdges
+              tabBarVisibility = g.tabBarVisibility
               tabPosition = g.tabPosition
               snapMargin = g.snapMargin
               lockPosition = g.lockPosition

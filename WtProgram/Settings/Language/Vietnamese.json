@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Hiển thị thanh thẻ",
   "ThemeChangeInProgressFormat": "Đang chuyển từ {0} sang {1}…",
   "ThemeChangeCompletedFormat": "Đã chuyển sang {0}.",
   "ThemeChangeFailedFormat": "Không thể chuyển sang {0}.",

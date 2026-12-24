@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Sekme çubuğunu göster",
   "ThemeChangeInProgressFormat": "Mod değiştiriliyor: {0} → {1}…",
   "ThemeChangeCompletedFormat": "Yeni mod: {0}.",
   "ThemeChangeFailedFormat": "Şuna geçilemedi: {0}.",

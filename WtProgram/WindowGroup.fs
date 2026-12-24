@@ -280,6 +280,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     let mutable pendingCenteredTabEdges = Set.empty<TabEdges.Edge>
     [<VolatileField>]
     let mutable pendingToolbarPosition : string option = None
+    [<VolatileField>]
+    let mutable pendingTabBarVisibility : bool option = None
     let inMoveSize = Cell.create(false)
     // Thread-safe mirror of inMoveSize for cross-thread reads (the main
     // thread's untabbable-window scan must spare groups whose child windows
@@ -454,6 +456,7 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     member this.init(ts:TabStrip) =
         ts.centeredTabEdges <- pendingCenteredTabEdges
         ts.setToolButtonsOverride(pendingToolbarPosition)
+        ts.setTitleBarOverride(pendingTabBarVisibility)
         _ts := Some(ts)
         let stripHwnd = ts.hwnd
 #if DEBUG
@@ -2063,6 +2066,16 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 
     member this.explicitTabAlignThreadSafe(hwnd) =
         !_ts |> Option.bind (fun ts -> ts.explicitTabAlignThreadSafe(Tab(hwnd)))
+    member this.tabBarVisibilityThreadSafe =
+        match !_ts with
+        | Some ts -> ts.titleBarOverrideThreadSafe
+        | None -> pendingTabBarVisibility
+    member this.setTabBarVisibility(value) =
+        match !_ts with
+        | Some ts when not isDestroyed.value -> ts.setTitleBarOverride(value)
+        | Some _ -> ()
+        | None -> pendingTabBarVisibility <- value
+
     member this.toolbarPositionThreadSafe =
         match !_ts with
         | Some ts -> ts.toolButtonsPositionThreadSafe

@@ -1176,6 +1176,7 @@ type Settings(isStandAlone) as this =
                 this.cloneSettingsJson(json)
             and set(value) =
                 let before = (x :> ISettings).root
+                let value = TabEdgeSettings.withSavedTabBarVisibility before value
                 let requested = TabEdgeSettings.placementChanges before value
                 this.settingsJson <-
                     if requested.IsEmpty then value

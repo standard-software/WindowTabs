@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Mostrar a barra de separadores",
   "ThemeChangeInProgressFormat": "A mudar de {0} para {1}…",
   "ThemeChangeCompletedFormat": "Alterado para {0}.",
   "ThemeChangeFailedFormat": "Não foi possível mudar para {0}.",

@@ -106,3 +106,18 @@ for monitor,work,bounds,expected in [
     equal "tool window keeps screen coordinates" (box bounds)
         (Win32Helper.ScreenBoundsToNormalPlacement(bounds,monitor,work,true) |> box)
 printfn "Placement coordinate conversion: 8 checks, 0 failures"
+
+for visibility in [None; Some false; Some true] do
+    let group = WorkspaceGroup.deserialize legacy
+    group.tabBarVisibility <- visibility
+    let json = group.serialize() |> string |> JObject.Parse
+    equal "workspace visibility key omitted only for inheritance" visibility.IsNone (isNull json.["showTabBar"])
+    equal "workspace visibility round trip" visibility (WorkspaceGroup.deserialize json).tabBarVisibility
+    group.tabBarVisibility <- None
+    equal "workspace visibility reset omits key" true (isNull (group.serialize()).["showTabBar"])
+for value in ["null"; "0"; "\"false\""; "[]"; "{}"] do
+    let json = legacy.DeepClone() :?> JObject
+    json.["showTabBar"] <- JToken.Parse value
+    equal "invalid workspace visibility inherits" None (WorkspaceGroup.deserialize json).tabBarVisibility
+equal "old workspace visibility inherits" None oldGroup.tabBarVisibility
+printfn "PASS: workspace visibility round trips and old or malformed data"

@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Показувати панель вкладок",
   "ThemeChangeInProgressFormat": "Перемикання з режиму «{0}» на «{1}»…",
   "ThemeChangeCompletedFormat": "Режим змінено на «{0}».",
   "ThemeChangeFailedFormat": "Не вдалося перейти до режиму «{0}».",

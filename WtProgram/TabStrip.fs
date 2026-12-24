@@ -229,7 +229,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     let buttonModesCell = Cell.create(TabButtonPolicy.activeOnly, TabButtonPolicy.activeOnly)
     // The edges whose strip shows add-tab buttons (AddTabButton), as the
     // settings have them; an edge tabs may not use shows none.
-    let titleBarEnabledCell = Cell.create(false)
+    let titleBarEnabledCell = Cell.create(TabEdgeSettings.showTitleBar Services.settings.root)
+    let titleBarOverrideCell = Cell.create(None: bool option)
+    let titleBarOverrideSnapshot = titleBarOverrideCell.createSnapshot()
     let toolButtonsCell = Cell.create(TabEdgeSettings.toolButtons (Newtonsoft.Json.Linq.JObject()))
     let toolButtonOverrideCell = Cell.create(None: string option)
     let toolButtonOverrideSnapshot = toolButtonOverrideCell.createSnapshot()
@@ -658,16 +660,23 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         TabEdgeSettings.toolButtonEdge this.effectiveToolButtons occupied
 
     member this.setTitleBarEnabled(enabled) =
-        if titleBarEnabledCell.value <> enabled then titleBarEnabledCell.set(enabled)
+        this.batch (fun () ->
+            let next = TabEdgeSettings.titleBarOverrideAfterChange titleBarEnabledCell.value enabled titleBarOverrideCell.value
+            if titleBarOverrideCell.value <> next then titleBarOverrideCell.set(next)
+            if titleBarEnabledCell.value <> enabled then titleBarEnabledCell.set(enabled))
+
+    member this.titleBarOverrideThreadSafe = titleBarOverrideSnapshot.value
+    member this.titleBarOverride = titleBarOverrideCell.value
+    member this.setTitleBarOverride(value: bool option) = titleBarOverrideCell.set(value)
 
     member this.titleBarRequested edge =
         let occupied = TabEdges.priority |> List.filter (fun e -> not (this.bandOf e).isEmpty) |> Set.ofList
         let settings = this.effectiveToolButtons
         let position = if settings.position = "none" then "first" else settings.position
-        titleBarEnabledCell.value &&
+        this.anyTitleBarEnabled &&
         TabEdgeSettings.toolButtonEdge { settings with position = position } occupied = Some edge
 
-    member this.anyTitleBarEnabled = titleBarEnabledCell.value
+    member this.anyTitleBarEnabled = defaultArg titleBarOverrideCell.value titleBarEnabledCell.value
 
     member this.titleBarOutside edge =
         TitleBarPolicy.outside (this.titleBarRequested edge) (this.isInsideOn edge)

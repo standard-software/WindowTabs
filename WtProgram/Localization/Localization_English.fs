@@ -2,6 +2,7 @@ namespace Bemo
 
 module Localization_English =
     let strings = dict [
+        ("ShowTabBarMenu", "Show tab bar")
         ("ThemeChangeInProgressFormat", "Changing from {0} to {1}…")
         ("ThemeChangeCompletedFormat", "Changed to {0}.")
         ("ThemeChangeFailedFormat", "Could not change to {0}.")

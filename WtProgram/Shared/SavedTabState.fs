@@ -319,6 +319,15 @@ module SavedTabState =
         group.Remove("centeredTabEdges") |> ignore
         if not valid.IsEmpty then group.Add("centeredTabEdges", JArray(valid |> List.map JValue))
 
+    let groupTabBarVisibility (groupToken: JToken) =
+        match groupToken with
+        | :? JObject as g -> boolOf g "showTabBar"
+        | _ -> None
+
+    let writeTabBarVisibility (value: bool option) (group: JObject) =
+        group.Remove("showTabBar") |> ignore
+        value |> Option.iter (fun shown -> group.Add("showTabBar", JValue(shown)))
+
     let groupTabPosition (groupToken: JToken) =
         match groupToken with
         | :? JObject as g -> stringOf g "tabPosition"

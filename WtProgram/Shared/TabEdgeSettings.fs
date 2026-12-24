@@ -359,6 +359,10 @@ module TabEdgeSettings =
     let toolButtonOverrideAfterChange previousPosition nextPosition overridePosition =
         if previousPosition <> nextPosition then None else overridePosition
 
+    /// Only changing global visibility clears a group visibility override.
+    let titleBarOverrideAfterChange previous next overrideValue =
+        if previous <> next then None else overrideValue
+
     let effectiveToolButtons settings overridePosition =
         { settings with position = defaultArg overridePosition settings.position }
 
@@ -636,6 +640,21 @@ module TabEdgeSettings =
                             | _ -> ())
             | _ -> ()
         result
+
+    /// A changed tab bar default also clears the choices of groups not loaded
+    /// yet, such as startup while disabled. Saved workspaces keep theirs.
+    let withSavedTabBarVisibility (before: JObject) (root: JObject) =
+        if showTitleBar before = showTitleBar root then root
+        else
+            let result = root.DeepClone() :?> JObject
+            match propertyOf result "SavedTabGroupsForRestart" with
+            | Some(:? JArray as groups) ->
+                for token in groups do
+                    match token with
+                    | :? JObject as group -> SavedTabState.writeTabBarVisibility None group
+                    | _ -> ()
+            | _ -> ()
+            result
 
     /// Defaults seed only new groups; saved or transferred group state replaces them.
     let initialCenteredEdges root =

@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "A lapsáv megjelenítése",
   "ThemeChangeInProgressFormat": "Módváltás: {0} → {1}…",
   "ThemeChangeCompletedFormat": "Új mód: {0}.",
   "ThemeChangeFailedFormat": "Sikertelen módváltás: {0}.",

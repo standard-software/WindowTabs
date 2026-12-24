@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Näytä välilehtipalkki",
   "ThemeChangeInProgressFormat": "Vaihdetaan tilaa: {0} → {1}…",
   "ThemeChangeCompletedFormat": "Uusi tila: {0}.",
   "ThemeChangeFailedFormat": "Tilaa ”{0}” ei voitu ottaa käyttöön.",

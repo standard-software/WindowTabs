@@ -14,6 +14,7 @@ type GroupInfo(seededCentered: Set<TabEdges.Edge>) as this =
     let mutable settingsRevision = 0L
     let mutable pendingCentered : (int64 * Set<TabEdges.Edge>) option = None
     let mutable pendingToolbar : (int64 * string option) option = None
+    let mutable pendingTabBar : (int64 * bool option) option = None
     // Main-thread reservations retain each desktop's own restore state.
     let mutable reservedTabStates = Map.empty<IntPtr, SavedTabState.SavedTab>
     let stripViewGate = obj()
@@ -155,6 +156,19 @@ type GroupInfo(seededCentered: Set<TabEdges.Edge>) as this =
                     lock settingsGate (fun () ->
                         if pendingToolbar |> Option.exists (fun (r, _) -> r = revision) then
                             pendingToolbar <- None)
+        member x.tabBarVisibility
+            with get() = lock settingsGate (fun () ->
+                pendingTabBar |> Option.map snd |> Option.defaultWith (fun () -> _group.tabBarVisibilityThreadSafe))
+            and set(value) =
+                let revision = lock settingsGate (fun () ->
+                    settingsRevision <- settingsRevision + 1L
+                    pendingTabBar <- Some(settingsRevision, value)
+                    settingsRevision)
+                this.invokeGroup <| fun() ->
+                    _group.setTabBarVisibility(value)
+                    lock settingsGate (fun () ->
+                        if pendingTabBar |> Option.exists (fun (r, _) -> r = revision) then
+                            pendingTabBar <- None)
         member x.perGroupTabPositionValue
             with get() : string = _group.perGroupTabPositionValue
             and set(value:string) = this.invokeGroup <| fun() -> _group.perGroupTabPositionValue <- value
@@ -362,10 +376,11 @@ type Desktop(notify:IDesktopNotification) as this =
             let ig = group.cast<IGroup>()
             group.exited.Add <| fun _ -> exitedEvent.Trigger ig
             group.removed.Add <| fun _ -> removedEvent.Trigger ig
-            TabStripDecorator(group.group, fun (hwnd, edge, centered, toolbar) ->
+            TabStripDecorator(group.group, fun (hwnd, edge, centered, toolbar, tabBar) ->
                 invoker.asyncInvoke <| fun() ->
                     Services.program.markDetachedCenteredEdges hwnd centered
                     Services.program.markDetachedToolbar hwnd toolbar
+                    Services.program.markDetachedTabBar hwnd tabBar
                     notify.dragDrop(hwnd, None, Some edge)
                     notify.dragEnd()
             ).ignore
@@ -595,6 +610,7 @@ type Desktop(notify:IDesktopNotification) as this =
                         if snapMonitor.IsSome then newGroup.snapTabMarginMode <- dragInfo.sourceSnapTabMarginMode
                         newGroup.lockWindowPosition <- dragInfo.sourceLockWindowPosition
                         newGroup.toolbarPosition <- dragInfo.sourceToolbarPosition
+                        newGroup.tabBarVisibility <- dragInfo.sourceTabBarVisibility
                         let addDetached h =
                             match newGroup with
                             | :? GroupInfo as gi -> gi.addWindowWith(h, fun wg -> wg.addWindow(h, false, edge=edges.[h]))
@@ -626,6 +642,7 @@ type Desktop(notify:IDesktopNotification) as this =
                     Services.program.markDetachedCenteredEdges hwnd (centered |> Set.filter ((=) dragInfo.sourceTabEdges.[hwnd]))
                     Services.program.markDetachedLock hwnd dragInfo.sourceLockWindowPosition
                     Services.program.markDetachedToolbar hwnd dragInfo.sourceToolbarPosition
+                    Services.program.markDetachedTabBar hwnd dragInfo.sourceTabBarVisibility
                     notify.dragDrop(hwnd, (snapMonitor |> Option.map (fun _ -> dragInfo.sourceSnapTabMarginMode)), Some edges.[hwnd])
             match snapMonitor with
             | Some(mon) ->

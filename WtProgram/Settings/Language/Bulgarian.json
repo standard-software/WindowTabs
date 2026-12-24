@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Показване на лентата с раздели",
   "ThemeChangeInProgressFormat": "Промяна от „{0}“ към „{1}“…",
   "ThemeChangeCompletedFormat": "Режимът е променен на „{0}“.",
   "ThemeChangeFailedFormat": "Неуспешна промяна към „{0}“.",

@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "탭 표시줄 표시",
   "ThemeChangeInProgressFormat": "{0}에서 {1}로 변경 중…",
   "ThemeChangeCompletedFormat": "{0}로 변경했습니다.",
   "ThemeChangeFailedFormat": "{0}로 변경하지 못했습니다.",

@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Zobraziť panel kariet",
   "ThemeChangeInProgressFormat": "Prepínanie z režimu „{0}“ na „{1}“…",
   "ThemeChangeCompletedFormat": "Režim bol zmenený na „{0}“.",
   "ThemeChangeFailedFormat": "Nepodarilo sa prepnúť na režim „{0}“.",

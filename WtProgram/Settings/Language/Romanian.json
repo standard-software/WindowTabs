@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Afișează bara de file",
   "ThemeChangeInProgressFormat": "Se trece de la {0} la {1}…",
   "ThemeChangeCompletedFormat": "S-a trecut la {0}.",
   "ThemeChangeFailedFormat": "Nu s-a putut trece la {0}.",

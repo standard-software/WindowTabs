@@ -229,3 +229,35 @@ TabEdgeSettings.writeTitleBarDragSnap mixedCase true
 check "case insensitive visibility write" true (TabEdgeSettings.showTitleBar mixedCase)
 check "case insensitive drag snap write" true (TabEdgeSettings.titleBarDragSnap mixedCase)
 printfn "PASS: tab-bar defaults and independent preference persistence"
+
+// Visibility changes follow the toolbar override rule, independently of other settings.
+for previous in [false; true] do
+ for next in [false; true] do
+  for value in [None; Some false; Some true] do
+   check "visibility clears only when its own default changes"
+       (if previous = next then value else None)
+       (TabEdgeSettings.titleBarOverrideAfterChange previous next value)
+   let root = JObject()
+   TabEdgeSettings.writeTitleBar root previous
+   TabEdgeSettings.writeToolButtons root { defaults with position="none" }
+   TabEdgeSettings.writeTitleBarDragSnap root (not previous)
+   check "unrelated settings retain group visibility" value
+       (TabEdgeSettings.titleBarOverrideAfterChange previous (TabEdgeSettings.showTitleBar root) value)
+printfn "PASS: group visibility override transitions and unrelated settings"
+
+// The setting changed while disabled: groups still on disk follow it too.
+let saved () =
+ let root = JObject.Parse("""{"SavedTabGroupsForRestart":[{"showTabBar":false,"windows":[1]},{"windows":[]},[2],null],"Workspaces":[{"showTabBar":false}]}""")
+ TabEdgeSettings.writeTitleBar root true
+ root
+let unchangedSaved = TabEdgeSettings.withSavedTabBarVisibility (saved()) (saved())
+check "unrelated edit keeps saved group visibility" true (JToken.DeepEquals(saved(), unchangedSaved))
+let hiddenBar = saved()
+TabEdgeSettings.writeTitleBar hiddenBar false
+let clearedSaved = TabEdgeSettings.withSavedTabBarVisibility (saved()) hiddenBar
+check "saved group visibility cleared" true (isNull (clearedSaved.["SavedTabGroupsForRestart"].[0].["showTabBar"]))
+check "saved group windows kept" 1 (clearedSaved.["SavedTabGroupsForRestart"].[0].["windows"].[0].Value<int>())
+check "workspace visibility kept" false (clearedSaved.["Workspaces"].[0].["showTabBar"].Value<bool>())
+check "tab bar setting kept" false (TabEdgeSettings.showTitleBar clearedSaved)
+check "no saved groups" false (TabEdgeSettings.showTitleBar (TabEdgeSettings.withSavedTabBarVisibility (saved()) (JObject.Parse("""{"TitleBar":{"show":false}}"""))))
+printfn "PASS: saved group visibility follows a changed default"

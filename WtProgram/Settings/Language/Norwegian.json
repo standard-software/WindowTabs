@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Vis fanelinjen",
   "ThemeChangeInProgressFormat": "Bytter fra {0} til {1}…",
   "ThemeChangeCompletedFormat": "Byttet til {0}.",
   "ThemeChangeFailedFormat": "Kunne ikke bytte til {0}.",

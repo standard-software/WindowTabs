@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Tampilkan bilah tab",
   "ThemeChangeInProgressFormat": "Beralih dari {0} ke {1}…",
   "ThemeChangeCompletedFormat": "Beralih ke {0}.",
   "ThemeChangeFailedFormat": "Tidak dapat beralih ke {0}.",

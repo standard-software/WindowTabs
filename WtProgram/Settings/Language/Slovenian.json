@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Pokaži vrstico z zavihki",
   "ThemeChangeInProgressFormat": "Preklapljanje iz načina »{0}« v »{1}«…",
   "ThemeChangeCompletedFormat": "Način je spremenjen v »{0}«.",
   "ThemeChangeFailedFormat": "Preklop v način »{0}« ni uspel.",

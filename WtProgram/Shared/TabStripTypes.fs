@@ -51,6 +51,7 @@ and TabDragInfo = {
     //   dragged out keeps it, so a window that could not be moved does not
     //   suddenly become movable by being detached.
     sourceToolbarPosition: string option
+    sourceTabBarVisibility: bool option
     sourceLockWindowPosition: bool
     sourceTabAligns: List<TabAlign>
     sourceCenteredTabEdges: Set<TabEdges.Edge>

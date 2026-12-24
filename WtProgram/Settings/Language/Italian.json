@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "Mostra la barra delle schede",
   "ThemeChangeInProgressFormat": "Passaggio da {0} a {1}…",
   "ThemeChangeCompletedFormat": "Passaggio a {0} completato.",
   "ThemeChangeFailedFormat": "Impossibile passare a {0}.",

@@ -1,4 +1,5 @@
 {
+  "ShowTabBarMenu": "แสดงแถบแท็บ",
   "ThemeChangeInProgressFormat": "กำลังเปลี่ยนจาก{0}เป็น{1}…",
   "ThemeChangeCompletedFormat": "เปลี่ยนเป็น{0}แล้ว",
   "ThemeChangeFailedFormat": "ไม่สามารถเปลี่ยนเป็น{0}ได้",
