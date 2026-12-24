@@ -5,6 +5,27 @@ open System.Drawing.Drawing2D
 open System.Drawing.Imaging
 open System.Windows.Forms
 
+// Keep actual child ink even if a compressed tab cannot contain its icon.
+// Empty hit-test pixels in those child images do not reserve background space.
+module private TabBodyCoverage =
+    let protectChildren (g: Graphics) (children: (Pt * ISprite) list) =
+        let state = g.Save()
+        try
+            g.SmoothingMode <- SmoothingMode.None
+            for at, child in children do
+                let ink = child.render
+                try
+                    for y in 0 .. ink.height - 1 do
+                        let mutable start = -1
+                        for x in 0 .. ink.width do
+                            let painted = x < ink.width && ink.bitmap.GetPixel(x, y).A > 1uy
+                            if painted && start < 0 then start <- x
+                            elif not painted && start >= 0 then
+                                g.FillRectangle(Brushes.White, at.x + start, at.y + y, x - start, 1)
+                                start <- -1
+                finally ink.bitmap.Dispose()
+        finally g.Restore(state)
+
 // Per group-thread, bounded cache of read-only icon pixels. Hover, capture,
 // pin and selection do not change IconSprite.image, so are not part of its key.
 module IconBitmapCache =
@@ -390,6 +411,19 @@ type TabSprite<'id> = {
                 else normal
         new SolidBrush(color)
 
+    /// Geometric coverage, independent of tab opacity, text and selection colors.
+    member this.coverage =
+        let image = Img(this.size)
+        try
+            use g = image.graphics
+            use path = this.borderPath
+            use pen = new Pen(Color.White, 1.0f)
+            g.FillPath(Brushes.White, path)
+            g.DrawPath(pen, path)
+            TabBodyCoverage.protectChildren g this.parts.list
+            image
+        with _ -> image.bitmap.Dispose(); reraise()
+
     // Settings previews reuse the production outline and state color resolution.
     // Omit window icons/buttons and center the fixed sample label instead.
     member this.drawColorPreview(g: Graphics, location: Point) =
@@ -526,7 +560,7 @@ type TabSprite<'id> = {
             | None -> ()
             img
 
-    member private this.parts =
+    member private this.parts : List2<Pt * ISprite> =
             let buttons = this.buttonDecision(this.hover.IsSome || this.captured.IsSome)
             List2([
                 Some(this.iconLocation, this.iconSprite)
@@ -1404,6 +1438,18 @@ type AcrossTabSprite<'id> = {
             paint graphics path
         layer.RotateFlip(if this.standsOnRight then RotateFlipType.Rotate90FlipX else RotateFlipType.Rotate90FlipNone)
         target.DrawImageUnscaled(layer, 0, 0)
+
+    /// Use the same axis-dependent rasterization as the visible row outline.
+    member this.coverage =
+        let image = Img(Sz(max 1 this.size.width, max 1 this.size.height))
+        try
+            use g = image.graphics
+            use pen = new Pen(Color.White, 1.0f)
+            this.drawOutline g (fun graphics path -> graphics.FillPath(Brushes.White, path))
+            this.drawOutline g (fun graphics path -> graphics.DrawPath(pen, path))
+            TabBodyCoverage.protectChildren g this.children
+            image
+        with _ -> image.bitmap.Dispose(); reraise()
 
     member this.image =
         let img = Img(Sz(max 1 this.size.width, max 1 this.size.height))

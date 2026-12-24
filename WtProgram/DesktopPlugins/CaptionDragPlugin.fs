@@ -59,8 +59,6 @@ module private CaptionDragNative =
     extern IntPtr GetWindowDpiAwarenessContext(IntPtr hwnd)
     [<DllImport("user32.dll")>]
     extern int GetAwarenessFromDpiAwarenessContext(IntPtr context)
-    [<DllImport("user32.dll")>]
-    extern bool PhysicalToLogicalPointForPerMonitorDPI(IntPtr hwnd, Point& point)
     [<DllImport("user32.dll", SetLastError = true)>]
     extern IntPtr SendMessageTimeoutW(IntPtr hwnd, uint32 message, IntPtr wparam, IntPtr lparam, uint32 flags, uint32 timeout, UIntPtr& result)
     [<DllImport("user32.dll")>]
@@ -151,18 +149,8 @@ type CaptionDragPlugin() =
         // window was not asked (unknown DPI context, failed conversion), did
         // not answer in time, or gave a caption answer that cannot be trusted.
         let hitTest (hwnd: IntPtr) (x: int) (y: int) (timeout: int) =
-            let awareness =
-                try (HookThreadTiming.time "native.GetAwarenessFromDpiAwarenessContext" (fun () -> CaptionDragNative.GetAwarenessFromDpiAwarenessContext((HookThreadTiming.time "native.GetWindowDpiAwarenessContext" (fun () -> CaptionDragNative.GetWindowDpiAwarenessContext(hwnd))))))
-                with _ -> -1
-            let converted =
-                if awareness = CaptionDragPolicy.awarenessPerMonitor then None
-                else
-                    let mutable point = CaptionDragNative.Point(x, y)
-                    let ok =
-                        try (HookThreadTiming.time "native.PhysicalToLogicalPointForPerMonitorDPI" (fun () -> CaptionDragNative.PhysicalToLogicalPointForPerMonitorDPI(hwnd, &point)))
-                        with _ -> false
-                    if ok then Some(point.x, point.y) else None
-            match CaptionDragPolicy.hitTestPoint awareness (x, y) converted with
+            let awareness, point = CaptionDragInput.receiverPoint hwnd (x, y)
+            match point with
             | None -> None
             | Some(hx, hy) ->
                 let mutable result = UIntPtr.Zero

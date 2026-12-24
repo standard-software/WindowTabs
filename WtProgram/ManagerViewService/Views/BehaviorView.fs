@@ -191,7 +191,9 @@ type InteractionView() =
             formPanel.RowStyles.[row].Height <- float32 UIHelper.settingsRowHeightPx
 
         // Empty half-row gaps use the same layout as the System page.
-        for gapRow in [4; 8] do
+        // Derived from the field list so inserting a row cannot shift the gaps.
+        let gapRows = fields.list |> List.indexed |> List.filter (fun (_, (caption, _)) -> caption = "") |> List.map fst
+        for gapRow in gapRows do
             for column in 0 .. 1 do
                 let control = formPanel.GetControlFromPosition(column, gapRow)
                 formPanel.Controls.Remove(control)

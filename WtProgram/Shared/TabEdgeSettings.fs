@@ -214,6 +214,18 @@ module TabEdgeSettings =
     let addTabButton (root: JObject) (edge: Edge) =
         defaultArg (valuesOf root edge).addTabButton true
 
+    /// One toolbar preference; legacy per-edge values are deliberately ignored.
+    let showTitleBar (root: JObject) =
+        match propertyOf root "TitleBar" with
+        | Some(:? JObject as o) -> defaultArg (boolIn o "show") true
+        | _ -> true
+
+    /// Keep the drag preference independent of tab-bar visibility.
+    let titleBarDragSnap (root: JObject) =
+        match propertyOf root "TitleBar" with
+        | Some(:? JObject as o) -> defaultArg (boolIn o "dragSnap") true
+        | _ -> true
+
     [<Literal>]
     let closeAllModeKey = "CloseAllTabsButtonMode"
 
@@ -481,6 +493,20 @@ module TabEdgeSettings =
         put root "ToolButtonsPosition" (JValue(normalizeToolButtonPosition (allowedOf root) settings.position))
         writeToolButtonItems root settings
         put root "HideGroupItemsInTabMenu" (JValue(settings.hideGroupItems))
+
+    let writeTitleBar (root: JObject) enabled =
+        let section =
+            match propertyOf root "TitleBar" with
+            | Some(:? JObject as o) -> o
+            | _ -> let o = JObject() in put root "TitleBar" o; o
+        put section "show" (JValue(enabled: bool))
+
+    let writeTitleBarDragSnap (root: JObject) enabled =
+        let section =
+            match propertyOf root "TitleBar" with
+            | Some(:? JObject as o) -> o
+            | _ -> let o = JObject() in put root "TitleBar" o; o
+        put section "dragSnap" (JValue(enabled: bool))
 
     /// Materialize migration in memory; preserve unrelated stored preferences.
     let migrateToolButtons (root: JObject) =

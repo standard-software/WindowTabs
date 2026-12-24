@@ -29,6 +29,9 @@ type ColorThemeData = {
     mouseOverTextColor: int
     activeTextColor: int
     flashTextColor: int
+    // -1 represents an absent inherited color in custom themes.
+    barBackgroundColor: int
+    barBorderColor: int
     normalTabColor: int
     selectedTabColor: int
     mouseOverTabColor: int
@@ -189,9 +192,11 @@ type AppearanceView() as this =
         ("MouseOver", [("closeAllTabsButtonMouseOverTabColor", "TabColor"); ("closeAllTabsButtonMouseOverTextColor", "TextColor"); ("closeAllTabsButtonMouseOverBorderColor", "BorderColor")])
     ]
 
+    let barColorRow = ("TabBarColor", [("tabBarBackgroundColor", "TabColor"); ("tabBarBorderColor", "BorderColor")])
+
     // All color property keys for iteration
     let colorPropertyKeys =
-        (colorStateRows @ buttonColorRows)
+        (colorStateRows @ buttonColorRows @ [barColorRow])
         |> List.collect (fun (_, cols) -> cols |> List.map fst)
 
     // Combined list of all properties (int + color) for setEditorValues
@@ -216,7 +221,7 @@ type AppearanceView() as this =
     // Both pages share one set of editors and theme state.
     // Upper panel: shape, paired size, pinned width, overlap, and two paired distances.
     let upperRowCount = 6
-    let colorGridRowCount = 13  // Theme, tab colors, and two button sections.
+    let colorGridRowCount = 14  // Theme, tab colors, bar colors, and two button sections.
 
     let createPage rowCount =
         let page = SettingsTableLayoutPanel()
@@ -718,16 +723,16 @@ type AppearanceView() as this =
             colorPanel.SetColumn(label, col)
         )
 
-    // Create color state rows with 3 color editors each in colorPanel
+    // The bar row has only background and border editors; text stays empty.
     do
-        for key, row in ["AddTabButtonColorHeader", 7; "CloseAllTabsButtonColorHeader", 10] do
+        for key, row in ["AddTabButtonColorHeader", 8; "CloseAllTabsButtonColorHeader", 11] do
             let label = Label(AutoSize = true, Text = Localization.getString(key),
                               TextAlign = ContentAlignment.MiddleLeft, Anchor = AnchorStyles.Left,
                               Margin = Padding(colorCaptionIndentPx / 2, 0, 0, 0))
             colorPanel.Controls.Add(label, 0, row)
             colorPanel.SetColumnSpan(label, 4)
-        (colorStateRows @ buttonColorRows) |> List.iteri (fun rowIndex (stateName, colorCols) ->
-            let row = if rowIndex < 5 then colorStateStartRow + rowIndex elif rowIndex < 7 then rowIndex + 3 else rowIndex + 4
+        (colorStateRows @ buttonColorRows @ [barColorRow]) |> List.iteri (fun rowIndex (stateName, colorCols) ->
+            let row = if rowIndex = 9 then 7 elif rowIndex < 5 then colorStateStartRow + rowIndex elif rowIndex < 7 then rowIndex + 4 else rowIndex + 5
 
             // State label (column 0)
             let stateLabel = Label()
@@ -736,7 +741,8 @@ type AppearanceView() as this =
             stateLabel.TextAlign <- ContentAlignment.MiddleLeft
             // Centred in the row, on the same line as the color editors.
             stateLabel.Anchor <- AnchorStyles.Left
-            stateLabel.Margin <- Padding(colorCaptionIndentPx, 0, 0, 0)
+            // The bar row is a section of its own, indented like the button headers.
+            stateLabel.Margin <- Padding((if rowIndex = 9 then colorCaptionIndentPx / 2 else colorCaptionIndentPx), 0, 0, 0)
             colorPanel.Controls.Add(stateLabel)
             colorPanel.SetRow(stateLabel, row)
             colorPanel.SetColumn(stateLabel, 0)
@@ -754,8 +760,9 @@ type AppearanceView() as this =
                 editor.control.Margin <- Padding(0, 0, rightMargin, 0)
                 colorPanel.Controls.Add(editor.control)
                 colorPanel.SetRow(editor.control, row)
-                colorPanel.SetColumn(editor.control, colIndex + 1)  // columns 1, 2, 3
-                editor.control.TabIndex <- row * colorPanel.ColumnCount + colIndex + 1
+                let column = if rowIndex = 9 && colIndex = 1 then 3 else colIndex + 1
+                colorPanel.SetColumn(editor.control, column)
+                editor.control.TabIndex <- row * colorPanel.ColumnCount + column
                 colorEditorsList <- colorEditorsList @ [(key, editor)]
             )
         )
@@ -962,11 +969,18 @@ type AppearanceView() as this =
         for p in edgePanels.Values do p.refresh()
         resizeEdgeTabs ()
 
-    let setEditorValues appearance =
+    let inheritedBarColors = System.Collections.Generic.HashSet<string>()
+
+    let setEditorValues (appearance: TabAppearanceInfo) =
         allPropertyKeys |> List.iter (fun key ->
             let editor = editors.find key
             try
-                editor.value <- Serialize.readField appearance key
+                let value = Serialize.readField appearance key
+                if List.contains key TabColorThemes.barKeys then
+                    if (unbox<Color> value).IsEmpty then inheritedBarColors.Add(key) |> ignore
+                    else inheritedBarColors.Remove(key) |> ignore
+                    editor.value <- box (if key = "tabBarBackgroundColor" then appearance.tabBarBackground else appearance.tabBarBorder)
+                else editor.value <- value
             with | _ -> ()
         )
 
@@ -975,6 +989,8 @@ type AppearanceView() as this =
 
     // Color key mapping for clipboard operations
     let colorKeyMap = [
+        ("tabBarBackgroundColor", "BarBackgroundColor")
+        ("tabBarBorderColor", "BarBorderColor")
         ("tabNormalTextColor", "NormalTextColor")
         ("tabSelectedTextColor", "SelectedTextColor")
         ("tabMouseOverTextColor", "MouseOverTextColor")
@@ -1047,6 +1063,8 @@ type AppearanceView() as this =
             item.setInt32("mouseOverTextColor", t.mouseOverTextColor)
             item.setInt32("activeTextColor", t.activeTextColor)
             item.setInt32("flashTextColor", t.flashTextColor)
+            if t.barBackgroundColor >= 0 then item.setInt32("barBackgroundColor", t.barBackgroundColor)
+            if t.barBorderColor >= 0 then item.setInt32("barBorderColor", t.barBorderColor)
             item.setInt32("normalTabColor", t.normalTabColor)
             item.setInt32("selectedTabColor", t.selectedTabColor)
             item.setInt32("mouseOverTabColor", t.mouseOverTabColor)
@@ -1106,6 +1124,8 @@ type AppearanceView() as this =
                         mouseOverTextColor = item.getInt32("mouseOverTextColor") |> Option.defaultValue 0
                         activeTextColor = item.getInt32("activeTextColor") |> Option.defaultValue 0
                         flashTextColor = item.getInt32("flashTextColor") |> Option.defaultValue 0
+                        barBackgroundColor = item.getInt32("barBackgroundColor") |> Option.defaultValue -1
+                        barBorderColor = item.getInt32("barBorderColor") |> Option.defaultValue -1
                         normalTabColor = normalTab
                         selectedTabColor = item.getInt32("selectedTabColor") |> Option.defaultValue (midpointInt normalTab mouseOverTab)
                         mouseOverTabColor = mouseOverTab
@@ -1144,6 +1164,8 @@ type AppearanceView() as this =
             item.setInt32("mouseOverTextColor", c.mouseOverTextColor)
             item.setInt32("activeTextColor", c.activeTextColor)
             item.setInt32("flashTextColor", c.flashTextColor)
+            if c.barBackgroundColor >= 0 then item.setInt32("barBackgroundColor", c.barBackgroundColor)
+            if c.barBorderColor >= 0 then item.setInt32("barBorderColor", c.barBorderColor)
             item.setInt32("normalTabColor", c.normalTabColor)
             item.setInt32("selectedTabColor", c.selectedTabColor)
             item.setInt32("mouseOverTabColor", c.mouseOverTabColor)
@@ -1243,6 +1265,8 @@ type AppearanceView() as this =
             mouseOverTextColor = getColor "tabMouseOverTextColor"
             activeTextColor = getColor "tabActiveTextColor"
             flashTextColor = getColor "tabFlashTextColor"
+            barBackgroundColor = if inheritedBarColors.Contains("tabBarBackgroundColor") then -1 else getColor "tabBarBackgroundColor"
+            barBorderColor = if inheritedBarColors.Contains("tabBarBorderColor") then -1 else getColor "tabBarBorderColor"
             normalTabColor = getColor "tabNormalTabColor"
             selectedTabColor = getColor "tabSelectedTabColor"
             mouseOverTabColor = getColor "tabMouseOverTabColor"
@@ -1269,6 +1293,10 @@ type AppearanceView() as this =
 
     // Check if colors match a theme
     let colorsMatch (theme: ColorThemeData) (current: ColorThemeData) =
+        (if theme.barBackgroundColor < 0 then theme.normalTabColor else theme.barBackgroundColor) =
+            (if current.barBackgroundColor < 0 then current.normalTabColor else current.barBackgroundColor) &&
+        (if theme.barBorderColor < 0 then theme.normalBorderColor else theme.barBorderColor) =
+            (if current.barBorderColor < 0 then current.normalBorderColor else current.barBorderColor) &&
         theme.normalTextColor = current.normalTextColor &&
         theme.selectedTextColor = current.selectedTextColor &&
         theme.mouseOverTextColor = current.mouseOverTextColor &&
@@ -1307,6 +1335,8 @@ type AppearanceView() as this =
             mouseOverTextColor = appearance.tabMouseOverTextColor.ToArgb() &&& 0xFFFFFF
             activeTextColor = appearance.tabActiveTextColor.ToArgb() &&& 0xFFFFFF
             flashTextColor = appearance.tabFlashTextColor.ToArgb() &&& 0xFFFFFF
+            barBackgroundColor = if appearance.tabBarBackgroundColor.IsEmpty then -1 else appearance.tabBarBackgroundColor.ToArgb() &&& 0xFFFFFF
+            barBorderColor = if appearance.tabBarBorderColor.IsEmpty then -1 else appearance.tabBarBorderColor.ToArgb() &&& 0xFFFFFF
             normalTabColor = appearance.tabNormalTabColor.ToArgb() &&& 0xFFFFFF
             selectedTabColor = appearance.tabSelectedTabColor.ToArgb() &&& 0xFFFFFF
             mouseOverTabColor = appearance.tabMouseOverTabColor.ToArgb() &&& 0xFFFFFF
@@ -1443,6 +1473,8 @@ type AppearanceView() as this =
                 tabMouseOverTextColor = presetAppearance.tabMouseOverTextColor
                 tabActiveTextColor = presetAppearance.tabActiveTextColor
                 tabFlashTextColor = presetAppearance.tabFlashTextColor
+                tabBarBackgroundColor = presetAppearance.tabBarBackgroundColor
+                tabBarBorderColor = presetAppearance.tabBarBorderColor
                 tabNormalTabColor = presetAppearance.tabNormalTabColor
                 tabSelectedTabColor = presetAppearance.tabSelectedTabColor
                 tabMouseOverTabColor = presetAppearance.tabMouseOverTabColor
@@ -1495,6 +1527,8 @@ type AppearanceView() as this =
                 tabMouseOverTextColor = toColor theme.mouseOverTextColor
                 tabActiveTextColor = toColor theme.activeTextColor
                 tabFlashTextColor = toColor theme.flashTextColor
+                tabBarBackgroundColor = if theme.barBackgroundColor < 0 then Color.Empty else toColor theme.barBackgroundColor
+                tabBarBorderColor = if theme.barBorderColor < 0 then Color.Empty else toColor theme.barBorderColor
                 tabNormalTabColor = toColor theme.normalTabColor
                 tabSelectedTabColor = toColor theme.selectedTabColor
                 tabMouseOverTabColor = toColor theme.mouseOverTabColor
@@ -1616,6 +1650,8 @@ type AppearanceView() as this =
                     let rgb value = Color.FromArgb(255, Color.FromArgb(value))
                     let appearance = { Services.program.defaultTabAppearanceInfo with
                                         tabShape = Services.program.tabAppearanceInfo.tabShape
+                                        tabBarBackgroundColor = if theme.barBackgroundColor < 0 then Color.Empty else rgb theme.barBackgroundColor
+                                        tabBarBorderColor = if theme.barBorderColor < 0 then Color.Empty else rgb theme.barBorderColor
                                         tabNormalTabColor = rgb theme.normalTabColor
                                         tabNormalTextColor = rgb theme.normalTextColor
                                         tabNormalBorderColor = rgb theme.normalBorderColor
@@ -1705,6 +1741,8 @@ type AppearanceView() as this =
             mouseOverTextColor = 0
             activeTextColor = 0
             flashTextColor = 0
+            barBackgroundColor = -1
+            barBorderColor = -1
             normalTabColor = 0
             selectedTabColor = 0
             mouseOverTabColor = 0
@@ -1736,6 +1774,8 @@ type AppearanceView() as this =
             mouseOverTextColor = parseColor "MouseOverTextColor" baseColors.mouseOverTextColor
             activeTextColor = parseColor "ActiveTextColor" baseColors.activeTextColor
             flashTextColor = parseColor "FlashTextColor" baseColors.flashTextColor
+            barBackgroundColor = parseColor "BarBackgroundColor" -1
+            barBorderColor = parseColor "BarBorderColor" -1
             normalTabColor = parseColor "NormalTabColor" baseColors.normalTabColor
             selectedTabColor = parseColor "SelectedTabColor" baseColors.selectedTabColor
             mouseOverTabColor = parseColor "MouseOverTabColor" baseColors.mouseOverTabColor
@@ -1776,7 +1816,8 @@ type AppearanceView() as this =
         for field in FSharpType.GetRecordFields(typeof<ColorThemeData>) do
             if field.PropertyType = typeof<int> then
                 let key = Char.ToUpperInvariant(field.Name.[0]).ToString() + field.Name.Substring(1)
-                item.setString(key, sprintf "#%06X" (field.GetValue(theme, null) :?> int))
+                let value = field.GetValue(theme, null) :?> int
+                if value >= 0 then item.setString(key, sprintf "#%06X" value)
         item.ToString()
 
     // Helper function to convert themes list to JSON array string
@@ -2341,9 +2382,13 @@ type AppearanceView() as this =
         editors.items.iter <| fun (key, editor) ->
             editor.changed.Add <| fun() ->
                 if not suppressEvents then
-                    let isColor = List.contains key (TabColorThemes.tabKeys @ TabColorThemes.buttonKeys)
+                    let isColor = List.contains key (TabColorThemes.tabKeys @ TabColorThemes.buttonKeys @ TabColorThemes.barKeys)
+                    if List.contains key TabColorThemes.barKeys then inheritedBarColors.Remove(key) |> ignore
                     if isColor then saveThemeSelection UnsavedCustom
                     this.applyAppearance()
+                    suppressEvents <- true
+                    try setEditorValues Services.program.tabAppearanceInfo
+                    finally suppressEvents <- false
                     if isColor then switchToCustom()
 
         // Resolve the selection and preserve any displaced Custom palette.
@@ -2436,6 +2481,8 @@ type AppearanceView() as this =
             tabMouseOverTextColor = unbox(getValue "tabMouseOverTextColor")
             tabActiveTextColor = unbox(getValue "tabActiveTextColor")
             tabFlashTextColor = unbox(getValue "tabFlashTextColor")
+            tabBarBackgroundColor = if inheritedBarColors.Contains("tabBarBackgroundColor") then Color.Empty else unbox(getValue "tabBarBackgroundColor")
+            tabBarBorderColor = if inheritedBarColors.Contains("tabBarBorderColor") then Color.Empty else unbox(getValue "tabBarBorderColor")
             tabNormalTabColor = unbox(getValue "tabNormalTabColor")
             tabSelectedTabColor = unbox(getValue "tabSelectedTabColor")
             tabMouseOverTabColor = unbox(getValue "tabMouseOverTabColor")

@@ -1037,6 +1037,8 @@ type TabGroupCommonPanel() =
     let snapMaximize = choice AddTabButton.SnapMaximize
     let close = choice (AddTabButton.CloseAll false)
     let choices = new ToolButtonCheckList(rows)
+    let titleBar = check ""
+    let titleBarDragSnap = check ""
     let hide = check ""
     let moveCursor = check ""
     let mode = EdgeRows.choice (["CloseAllButtonConfirm"; "CloseAllButtonImmediate"] |> List.map text)
@@ -1058,6 +1060,9 @@ type TabGroupCommonPanel() =
             "CloseAllTabsButtonBehavior", mode :> Control
             "SnapButtonMoveCursor", moveCursor :> Control
             "", new Panel() :> Control
+            "ShowTitleBar", titleBar :> Control
+            "TitleBarDragSnap", titleBarDragSnap :> Control
+            "", new Panel() :> Control
             "TabCloseButton", buttonChoice "tabCloseButton" ["TabCloseActiveOnly"; "TabCloseAll"; "TabCloseNone"]
             "TabPinButton", buttonChoice "tabPinButton" ["TabPinActiveOnly"; "TabPinAll"; "TabPinNone"] ])
         let grid = UIHelper.form fields
@@ -1072,26 +1077,27 @@ type TabGroupCommonPanel() =
         let choicesLabel = grid.GetControlFromPosition(0, 1)
         choicesLabel.Anchor <- AnchorStyles.Top ||| AnchorStyles.Left
         choicesLabel.Margin <- Padding(0)
-        for row in [0; 2; 3; 4; 6; 7] do
+        for row in [0; 2; 3; 4; 6; 7; 9; 10] do
             let label = grid.GetControlFromPosition(0, row)
             label.MinimumSize <- Size(0, UIHelper.settingsRowHeightPx)
             label.Margin <- Padding(0)
             let control = grid.GetControlFromPosition(1, row)
-            control.Anchor <- if row = 2 then AnchorStyles.Left else AnchorStyles.Left ||| AnchorStyles.Right
+            control.Anchor <- if row = 2 || row = 6 || row = 7 then AnchorStyles.Left else AnchorStyles.Left ||| AnchorStyles.Right
             control.Dock <- DockStyle.None
             control.Margin <- Padding(0)
             grid.RowStyles.[row].SizeType <- SizeType.AutoSize
         // Allow the existing long cursor caption to wrap in the label column.
         moveCursor.Anchor <- AnchorStyles.Left
         UIHelper.settingsHalfRowGap grid 5
+        UIHelper.settingsHalfRowGap grid 8
         // Use laid-out bounds, because native combo borders and DPI rounding
         // do not scale in exactly the same way as the row's minimum height.
         let mutable aligningList = false
         grid.Layout.Add(fun _ ->
             if not aligningList then
-                let close = grid.GetControlFromPosition(1, 6)
-                let pin = grid.GetControlFromPosition(1, 7)
-                let rowTop = grid.DisplayRectangle.Top + grid.GetRowHeights().[0]
+                let close = grid.GetControlFromPosition(1, 9)
+                let pin = grid.GetControlFromPosition(1, 10)
+                let rowTop = grid.DisplayRectangle.Top + (grid.GetRowHeights().[0..0] |> Array.sum)
                 let gap = pin.Top - close.Bottom
                 let inset = max 0 (gap - (rowTop - position.Bottom))
                 if choices.Margin.Top <> inset || choices.Margin.Bottom <> inset then
@@ -1105,6 +1111,10 @@ type TabGroupCommonPanel() =
         try
             let root = Services.settings.root
             let settings = TabEdgeSettings.toolButtons root
+            titleBar.Checked <- TabEdgeSettings.showTitleBar root
+            titleBarDragSnap.Checked <- TabEdgeSettings.titleBarDragSnap root
+            titleBarDragSnap.Enabled <- titleBar.Checked
+            table.GetControlFromPosition(0, 7).Enabled <- titleBar.Checked
             position.SetAllowedEdges(TabEdgeSettings.allowedOf root)
             position.SelectedIndex <- TabEdgeSettings.toolButtonPositions |> List.findIndex ((=) settings.position)
             let checks = [menu; settingsButton; snapPanel; snapLeft; snapRight; snapUp; snapDown; snapTopLeft; snapTopRight; snapBottomLeft; snapBottomRight; snapMaximize; close]
@@ -1153,6 +1163,18 @@ type TabGroupCommonPanel() =
             finally refreshing <- false
     do
         refreshControls()
+        titleBar.CheckedChanged.Add(fun _ ->
+            if not refreshing then
+                let root = Services.settings.root
+                TabEdgeSettings.writeTitleBar root titleBar.Checked
+                Services.settings.root <- root
+                TabEdgeSettings.changed.Trigger(Services.settings.root))
+        titleBarDragSnap.CheckedChanged.Add(fun _ ->
+            if not refreshing then
+                let root = Services.settings.root
+                TabEdgeSettings.writeTitleBarDragSnap root titleBarDragSnap.Checked
+                Services.settings.root <- root
+                TabEdgeSettings.changed.Trigger(Services.settings.root))
         position.SelectedIndexChanged.Add(fun _ -> save())
         for check in [menu; settingsButton; snapPanel; snapLeft; snapRight; snapUp; snapDown; snapTopLeft; snapTopRight; snapBottomLeft; snapBottomRight; snapMaximize; close; hide] do check.CheckedChanged.Add(fun _ -> save())
         mode.SelectedIndexChanged.Add(fun _ ->

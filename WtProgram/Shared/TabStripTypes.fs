@@ -116,6 +116,9 @@ and TabAppearanceInfo = {
     tabMouseOverTextColor : Color
     tabActiveTextColor : Color
     tabFlashTextColor : Color
+    // Empty means inherit the normal tab color without persisting a default.
+    tabBarBackgroundColor: Color
+    tabBarBorderColor: Color
     tabNormalTabColor: Color
     tabSelectedTabColor: Color
     tabMouseOverTabColor: Color
@@ -130,4 +133,7 @@ and TabAppearanceInfo = {
     // original look). Always read through TabShape.normalize, so an unknown
     // value draws the original shape.
     tabShape: string
-    }
+    } with
+
+    member this.tabBarBackground = if this.tabBarBackgroundColor.IsEmpty then this.tabNormalTabColor else this.tabBarBackgroundColor
+    member this.tabBarBorder = if this.tabBarBorderColor.IsEmpty then this.tabNormalBorderColor else this.tabBarBorderColor

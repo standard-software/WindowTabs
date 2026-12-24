@@ -174,6 +174,12 @@ module CaptionDragPolicy =
         elif awareness = awarenessUnaware || awareness = awarenessSystem then converted
         else None
 
+    /// Resolve lazily: per-monitor receivers already use physical pixels.
+    /// Unknown awareness or a failed conversion must never send guessed coordinates.
+    let receiverPoint awareness physical convert =
+        let converted = if awareness = awarenessPerMonitor then None else convert()
+        hitTestPoint awareness physical converted
+
     // Second guard for DPI-virtualized windows only: their caption is a
     // standard non-client caption, so a caption answer for a point inside the
     // client area means the coordinates did not line up, and the click must

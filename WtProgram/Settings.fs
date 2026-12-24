@@ -465,7 +465,7 @@ type Settings(isStandAlone) as this =
         let mouseOverTab = Color.FromRGB(0xBDD5F4)
         {
             tabHeight = 25
-            tabMaxWidth = 200
+            tabMaxWidth = 150
             tabPinnedTabWidth = 90
             tabPinnedTabWidthIcon = true
             tabOverlap = 12
@@ -491,11 +491,13 @@ type Settings(isStandAlone) as this =
             tabMouseOverTextColor = Color.FromRGB(0x000000)
             tabActiveTextColor = Color.FromRGB(0x000000)
             tabFlashTextColor = Color.FromRGB(0x000000)
+            tabBarBackgroundColor = normalTab
             tabNormalTabColor = normalTab
             tabSelectedTabColor = ColorMix.midpoint normalTab mouseOverTab
             tabMouseOverTabColor = mouseOverTab
             tabActiveTabColor = Color.FromRGB(0xFAFCFE)
             tabFlashTabColor = Color.FromRGB(0xFFBBBB)
+            tabBarBorderColor = Color.FromRGB(0x3A70B1)
             tabNormalBorderColor = Color.FromRGB(0x3A70B1)
             tabSelectedBorderColor = Color.FromRGB(0x3A70B1)
             tabMouseOverBorderColor = Color.FromRGB(0x3A70B1)
@@ -535,11 +537,13 @@ type Settings(isStandAlone) as this =
             tabMouseOverTextColor = Color.FromRGB(0xFFFFFF)
             tabActiveTextColor = Color.FromRGB(0xFFFFFF)
             tabFlashTextColor = Color.FromRGB(0xFFFFFF)
+            tabBarBackgroundColor = normalTab
             tabNormalTabColor = normalTab
             tabSelectedTabColor = ColorMix.midpoint normalTab mouseOverTab
             tabMouseOverTabColor = mouseOverTab
             tabActiveTabColor = Color.FromRGB(0x2D2D2D)
             tabFlashTabColor = Color.FromRGB(0x772222)
+            tabBarBorderColor = Color.FromRGB(0x333333)
             tabNormalBorderColor = Color.FromRGB(0x333333)
             tabSelectedBorderColor = Color.FromRGB(0x333333)
             tabMouseOverBorderColor = Color.FromRGB(0x333333)
@@ -579,11 +583,13 @@ type Settings(isStandAlone) as this =
             tabMouseOverTextColor = Color.FromRGB(0xE0E0E0)
             tabActiveTextColor = Color.FromRGB(0xE0E0E0)
             tabFlashTextColor = Color.FromRGB(0xE0E0E0)
+            tabBarBackgroundColor = normalTab
             tabNormalTabColor = normalTab
             tabSelectedTabColor = ColorMix.midpoint normalTab mouseOverTab
             tabMouseOverTabColor = mouseOverTab
             tabActiveTabColor = Color.FromRGB(0x273548)
             tabFlashTabColor = Color.FromRGB(0x991B1B)
+            tabBarBorderColor = Color.FromRGB(0x374151)
             tabNormalBorderColor = Color.FromRGB(0x374151)
             tabSelectedBorderColor = Color.FromRGB(0x374151)
             tabMouseOverBorderColor = Color.FromRGB(0x374151)
@@ -623,11 +629,13 @@ type Settings(isStandAlone) as this =
             tabMouseOverTextColor = Color.FromRGB(0x000000)
             tabActiveTextColor = Color.FromRGB(0x000000)
             tabFlashTextColor = Color.FromRGB(0x000000)
+            tabBarBackgroundColor = normalTab
             tabNormalTabColor = normalTab
             tabSelectedTabColor = ColorMix.midpoint normalTab mouseOverTab
             tabMouseOverTabColor = mouseOverTab
             tabActiveTabColor = Color.FromRGB(0xFFFFFF)
             tabFlashTabColor = Color.FromRGB(0xD4D4D4)
+            tabBarBorderColor = Color.FromRGB(0x252525)
             tabNormalBorderColor = Color.FromRGB(0x252525)
             tabSelectedBorderColor = Color.FromRGB(0x252525)
             tabMouseOverBorderColor = Color.FromRGB(0x252525)
@@ -667,11 +675,13 @@ type Settings(isStandAlone) as this =
             tabMouseOverTextColor = Color.FromRGB(0x111111)
             tabActiveTextColor = Color.FromRGB(0xFFFFFF)
             tabFlashTextColor = Color.FromRGB(0xFFFFFF)
+            tabBarBackgroundColor = normalTab
             tabNormalTabColor = normalTab
             tabSelectedTabColor = ColorMix.midpoint normalTab mouseOverTab
             tabMouseOverTabColor = mouseOverTab
             tabActiveTabColor = Color.FromRGB(0x616161)
             tabFlashTabColor = Color.FromRGB(0x808080)
+            tabBarBorderColor = Color.FromRGB(0x787878)
             tabNormalBorderColor = Color.FromRGB(0x787878)
             tabSelectedBorderColor = Color.FromRGB(0x787878)
             tabMouseOverBorderColor = Color.FromRGB(0xF2F2F2)
@@ -711,11 +721,13 @@ type Settings(isStandAlone) as this =
             tabMouseOverTextColor = Color.FromRGB(0xFFFFFF)
             tabActiveTextColor = Color.FromRGB(0x111111)
             tabFlashTextColor = Color.FromRGB(0xFFFFFF)
+            tabBarBackgroundColor = normalTab
             tabNormalTabColor = normalTab
             tabSelectedTabColor = ColorMix.midpoint normalTab mouseOverTab
             tabMouseOverTabColor = mouseOverTab
             tabActiveTabColor = Color.FromRGB(0xDDDDDD)
             tabFlashTabColor = Color.FromRGB(0x2C1818)
+            tabBarBorderColor = Color.FromRGB(0x787878)
             tabNormalBorderColor = Color.FromRGB(0x787878)
             tabSelectedBorderColor = Color.FromRGB(0x787878)
             tabMouseOverBorderColor = Color.FromRGB(0x6B6B6B)
@@ -753,11 +765,13 @@ type Settings(isStandAlone) as this =
             tabMouseOverTextColor = Color.FromRGB(0x111111)
             tabActiveTextColor = Color.FromRGB(0xFFFFFF)
             tabFlashTextColor = Color.FromRGB(0xFFFFFF)
+            tabBarBackgroundColor = Color.FromRGB(0x0D0D0D)
             tabNormalTabColor = Color.FromRGB(0x0D0D0D)
             tabSelectedTabColor = Color.FromRGB(0x4D4D4D)
             tabMouseOverTabColor = Color.FromRGB(0xDDDDDD)
             tabActiveTabColor = Color.FromRGB(0x777777)
             tabFlashTabColor = Color.FromRGB(0x2C1818)
+            tabBarBorderColor = Color.FromRGB(0x787878)
             tabNormalBorderColor = Color.FromRGB(0x787878)
             tabSelectedBorderColor = Color.FromRGB(0x787878)
             tabMouseOverBorderColor = Color.FromRGB(0xF2F2F2)
@@ -795,11 +809,13 @@ type Settings(isStandAlone) as this =
             tabMouseOverTextColor = Color.FromRGB(0xFFFFFF)
             tabActiveTextColor = Color.FromRGB(0xE297FF)
             tabFlashTextColor = Color.FromRGB(0xFFFFFF)
+            tabBarBackgroundColor = Color.FromRGB(0x0D0D0D)
             tabNormalTabColor = Color.FromRGB(0x0D0D0D)
             tabSelectedTabColor = Color.FromRGB(0x151515)
             tabMouseOverTabColor = Color.FromRGB(0x1E1E1E)
             tabActiveTabColor = Color.FromRGB(0x201020)
             tabFlashTabColor = Color.FromRGB(0x772222)
+            tabBarBorderColor = Color.FromRGB(0x333333)
             tabNormalBorderColor = Color.FromRGB(0x333333)
             tabSelectedBorderColor = Color.FromRGB(0x333333)
             tabMouseOverBorderColor = Color.FromRGB(0x444444)
@@ -839,11 +855,13 @@ type Settings(isStandAlone) as this =
             tabMouseOverTextColor = Color.FromRGB(0x111111)
             tabActiveTextColor = Color.FromRGB(0xB13A3A)
             tabFlashTextColor = Color.FromRGB(0xFFFFFF)
+            tabBarBackgroundColor = normalTab
             tabNormalTabColor = normalTab
             tabSelectedTabColor = ColorMix.midpoint normalTab mouseOverTab
             tabMouseOverTabColor = mouseOverTab
             tabActiveTabColor = Color.FromRGB(0x250A0B)
             tabFlashTabColor = Color.FromRGB(0x808080)
+            tabBarBorderColor = Color.FromRGB(0xB13A3A)
             tabNormalBorderColor = Color.FromRGB(0xB13A3A)
             tabSelectedBorderColor = Color.FromRGB(0xB13A3A)
             tabMouseOverBorderColor = Color.FromRGB(0xFF6666)
@@ -938,7 +956,7 @@ type Settings(isStandAlone) as this =
                                     if isNull (appearanceObject.Property(rightKey)) then
                                         let left = appearanceObject.[leftKey]
                                         if not (isNull left) then appearanceObject.[rightKey] <- left.DeepClone()
-                                let loaded = appearanceObject.items.fold this.defaultTabAppearance <| fun appearance (key,value) ->
+                                let loaded = appearanceObject.items.fold { this.defaultTabAppearance with tabBarBackgroundColor = Color.Empty; tabBarBorderColor = Color.Empty } <| fun appearance (key,value) ->
                                     try
                                         let value =
                                             let value = (value :?> JValue).Value
@@ -982,12 +1000,12 @@ type Settings(isStandAlone) as this =
                                         (Serialize.readField loaded key :?> Color).ToArgb() &&& 0xFFFFFF)
                                     |> List.fold (fun appearance (key, rgb) ->
                                         if isNull (appearanceObject.Property(key)) then
-                                            Serialize.writeField appearance key (box(Color.FromRGB(rgb))) :?> TabAppearanceInfo
+                                            Serialize.writeField appearance key (box(if rgb < 0 then Color.Empty else Color.FromRGB(rgb))) :?> TabAppearanceInfo
                                         else appearance) loaded
                                 match selectedColors with
                                 | Some colors ->
                                     colors |> List.fold (fun appearance (key, rgb) ->
-                                        Serialize.writeField appearance key (box(Color.FromRGB(rgb))) :?> TabAppearanceInfo) completed
+                                        Serialize.writeField appearance key (box(if rgb < 0 then Color.Empty else Color.FromRGB(rgb))) :?> TabAppearanceInfo) completed
                                 | None -> completed
                             with
                             | _ -> this.defaultTabAppearance  // Use default appearance if parsing fails
@@ -1092,6 +1110,7 @@ type Settings(isStandAlone) as this =
                 List2(Seq.zip props values).iter <| fun (prop, value) ->
                     let key = prop.Name
                     match value with
+                    | :? Color as value when value.IsEmpty && List.contains key TabColorThemes.barKeys -> ()
                     | :? Color as value -> obj.setString(key, sprintf "%X" (value.ToRGB()))
                     | :? int as value -> obj.setInt64(key, int64(value))
                     | :? bool as value -> obj.setBool(key, value)

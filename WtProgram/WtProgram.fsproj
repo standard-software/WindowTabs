@@ -206,6 +206,8 @@ if $(ConfigurationName) == Release (
     <Compile Include="Shared/TopEdgeGuardPlacement.fs" />
     <Compile Include="Shared/TabShape.fs" />
     <Compile Include="Shared/CaptionDragPolicy.fs" />
+    <Compile Include="Shared/CaptionDragInput.fs" />
+    <Compile Include="Shared/TitleBarPolicy.fs" />
     <Compile Include="Shared/CaptionDragFallback.fs" />
     <Compile Include="Shared/CaptionDragTargets.fs" />
     <Compile Include="Shared/TabEdgeSettings.fs" />

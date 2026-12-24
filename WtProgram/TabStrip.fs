@@ -22,7 +22,16 @@ type TabTooltipForm() =
         parameters.ExStyle <- parameters.ExStyle ||| WindowsExtendedStyles.WS_EX_NOACTIVATE
         parameters
 
+// The strip owns capture; the group supplies its existing placement operations.
+type TitleBarDragSession = {
+    move: Pt -> bool
+    // Cancellation restores placement; only a button release commits a drop.
+    finish: bool * bool -> unit
+}
+
 type ITabStripMonitor =
+    abstract member titleBarDrag : Pt * int -> TitleBarDragSession option
+    abstract member titleBarResizeAllowed : bool
     abstract member beforeToolButtonClick : AddTabButton.Slot * MouseButton -> unit
     abstract member groupMenuClick : Pt -> unit
     abstract member toolButtonClick : TabEdges.Edge * AddTabButton.Slot * MouseButton * Pt -> unit
@@ -220,12 +229,16 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     let buttonModesCell = Cell.create(TabButtonPolicy.activeOnly, TabButtonPolicy.activeOnly)
     // The edges whose strip shows add-tab buttons (AddTabButton), as the
     // settings have them; an edge tabs may not use shows none.
+    let titleBarEnabledCell = Cell.create(false)
     let toolButtonsCell = Cell.create(TabEdgeSettings.toolButtons (Newtonsoft.Json.Linq.JObject()))
     let toolButtonOverrideCell = Cell.create(None: string option)
     let toolButtonOverrideSnapshot = toolButtonOverrideCell.createSnapshot()
     let addTabEdgesCell = Cell.create(Set.empty<TabEdges.Edge>)
     // Configured edge/end pairs; occupied bands determine visibility.
     let addTabHoverCell = Cell.create(None : (TabEdges.Edge * AddTabButton.Slot) option)
+    let mutable titleBarDrag : (Window * TitleBarDragSession) option = None
+    let mutable titleBarUpdating = false
+    let titleBarTimer = new Timer(Interval = 16)
     let mutable addTabPress : (TabEdges.Edge * AddTabButton.Slot * MouseButton) option = None
     let capturedCell = Cell.create(None : Option<Tab*TabPart>)
     let hoverCell = Cell.create(None : Option<Tab*TabPart>)
@@ -359,6 +372,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         // Direct events cross CellScope boundaries; dependency tracking cannot.
         (tabEdgeCell :> ICellOutput<_>).changed.Add(fun () -> orderChangedEvent.Trigger("edge"))
         (pinnedTabsCell :> ICellOutput<_>).changed.Add(fun () -> orderChangedEvent.Trigger("pin"))
+        titleBarTimer.Tick.Add(fun _ -> this.updateTitleBarDrag())
         dragScrollTimer.Tick.Add(fun _ ->
             match dragScrollTarget with
             | Some(edge, pt) when (Control.MouseButtons &&& MouseButtons.Left) <> MouseButtons.None ->
@@ -643,6 +657,24 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let occupied = TabEdges.priority |> List.filter (fun edge -> not (this.bandOf edge).isEmpty) |> Set.ofList
         TabEdgeSettings.toolButtonEdge this.effectiveToolButtons occupied
 
+    member this.setTitleBarEnabled(enabled) =
+        if titleBarEnabledCell.value <> enabled then titleBarEnabledCell.set(enabled)
+
+    member this.titleBarRequested edge =
+        let occupied = TabEdges.priority |> List.filter (fun e -> not (this.bandOf e).isEmpty) |> Set.ofList
+        let settings = this.effectiveToolButtons
+        let position = if settings.position = "none" then "first" else settings.position
+        titleBarEnabledCell.value &&
+        TabEdgeSettings.toolButtonEdge { settings with position = position } occupied = Some edge
+
+    member this.anyTitleBarEnabled = titleBarEnabledCell.value
+
+    member this.titleBarOutside edge =
+        TitleBarPolicy.outside (this.titleBarRequested edge) (this.isInsideOn edge)
+
+    member private this.titleBarOn edge =
+        this.titleBarOutside edge && slideCell.value.IsNone
+
     member private this.leadingToolSlots edge =
         if this.toolButtonEdge <> Some edge then []
         else
@@ -730,6 +762,11 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             AddTabButton.layoutWithTools (this.buttonWanted edge size) size.width hasTabs
                 (this.addButtonsEnabledOn edge) (Set.contains (edge, true) closeAll)
                 (Set.contains (edge, false) closeAll) (this.leadingToolSlots edge) (this.buttonOffsetsFor edge None closeAll)
+            |> fun layout ->
+                // Reserve grips before fitting; only unoccupied ends may expand.
+                if this.titleBarOutside edge then
+                    AddTabButton.withTitleGap (this.buttonWanted edge size) layout
+                else layout
         let a =
             match edgePlacementCell.value.TryFind(edge) with
             | Some(_, appearance, _) when edge <> TabEdges.Edge.Top -> appearance
@@ -1184,7 +1221,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // Without buttons, draw directly into the physical strip surface.
     member private this.directTabSurface edge =
         let layout = this.buttonLayout edge
-        if layout.addLength <= 0 && layout.closeEnds.IsEmpty && layout.menuEnds.IsEmpty then
+        if layout.addLength <= 0 && layout.closeEnds.IsEmpty && layout.menuEnds.IsEmpty &&
+           layout.titleGap = 0 && layout.titleLeadingGap = 0 && not (this.titleBarOn edge) then
             Some(this.logicalSizeOf edge, layout.tabStart)
         else None
 
@@ -1452,11 +1490,16 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let firstStart =
                 if not needFirst || layout.viewStart > 0 || layout.placed.IsEmpty then 0.0
                 else layout.placed |> List.map (fun (_, _, y, _) -> float y) |> List.min
+            let startEnd = AddTabButton.fittedExtent area startEnd
+            let endStart = AddTabButton.fittedExtent area endStart
             let positions = AddTabButton.positions (area + buttons.after) button (List.exists isStart band) (List.exists (isStart >> not) band) (if startEnd >= float area then float(area + buttons.after) else startEnd + float trailing) (endStart - float leading)
+            let positions = AddTabButton.withTitleGapBeforeLastAdd buttons positions
             positions, leading, firstStart
         | None ->
             let ts = this.tsOn edge
             let startEnd, endStart, hasStart, hasEnd = ts.groupExtents
+            let startEnd = AddTabButton.fittedExtent area startEnd
+            let endStart = AddTabButton.fittedExtent area endStart
             // Without a slide, adjustedVisualOrder is visualOrder and tabOffsetInGroup
             // walks each alignment in that same order. No location sort is needed.
             let offsets tab = this.buttonOffsetsFor edge (Some(max 1 (int (ts.lengthOf tab)))) closeAll |> AddTabButton.placementOffsets buttons
@@ -1465,6 +1508,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let startTail = startValue |> Option.map snd |> Option.defaultValue trailing
             let endHead = headValue |> Option.map fst |> Option.defaultValue leading
             let positions = AddTabButton.positions (area + buttons.after) button hasStart hasEnd (if startEnd >= float area then float(area + buttons.after) else startEnd + float startTail) (endStart - float endHead)
+            let positions = AddTabButton.withTitleGapBeforeLastAdd buttons positions
             let firstStart =
                 if not needFirst then 0.0
                 elif ts.centered then
@@ -1475,25 +1519,25 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 elif hasStart || not hasEnd then 0.0 else endStart
             positions, (firstValue |> Option.map fst |> Option.defaultValue 0), firstStart
 
+    // Shared physical geometry for buttons and the title-bar end bracket.
+    // The leading tab-area offset changes only the along-strip coordinate.
+    member private this.buttonRectangle edge at length =
+        let full = this.logicalSizeOf edge
+        let offset = match this.directionOn edge with TabUp -> 0 | TabDown -> 1
+        if TabEdges.runsHorizontally edge then Rectangle(at, offset, length, full.height - 1)
+        elif this.isAcross edge then
+            let standsOnRight = (edge = TabEdges.Edge.Left) <> (this.edgeDraw edge).inside
+            let width = min length full.height
+            Rectangle(TabEdges.sideTabColumn standsOnRight full.height 0 width, at, width, length)
+        else
+            let column = TabEdges.sideTabColumn (this.sideTextClockwise edge) full.height offset (full.height - 1)
+            Rectangle(column, at, full.height - 1, length)
+
     // Rectangles are relative to the tab area, before its leading offset.
     member private this.plusButtonsOn (edge: TabEdges.Edge) (layout: AddTabButton.Layout) positions : (AddTabButton.Slot * Rectangle) list =
         let button = layout.addLength
         if button <= 0 || slideCell.value.IsSome then []
-        else
-            let full = this.logicalSizeOf edge
-            positions |> List.map (fun (slot, at) ->
-                if this.isAcross edge then
-                    let standsOnRight = (edge = TabEdges.Edge.Left) <> (this.edgeDraw edge).inside
-                    let width = min button full.height
-                    let column = TabEdges.sideTabColumn standsOnRight full.height 0 width
-                    slot, Rectangle(column, at, width, button)
-                else
-                    // The one-pixel hairline is on the window's side (tabYOffset).
-                    let offset = match this.directionOn edge with TabUp -> 0 | TabDown -> 1
-                    if TabEdges.runsHorizontally edge then slot, Rectangle(at, offset, button, full.height - 1)
-                    else
-                        let column = TabEdges.sideTabColumn (this.sideTextClockwise edge) full.height offset (full.height - 1)
-                        slot, Rectangle(column, at, full.height - 1, button))
+        else positions |> List.map (fun (slot, at) -> slot, this.buttonRectangle edge at button)
 
     // The close-all button's rectangle in an edge's window, where it shows
     // one: following the tabs at the trailing end, placed across the strip as an
@@ -1502,22 +1546,10 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member private this.closeButtonOn (edge: TabEdges.Edge) layout positions leading firstTabStart : (AddTabButton.Slot * Rectangle) list =
         if slideCell.value.IsSome then []
         else
-            let full = this.logicalSizeOf edge
-            let offset = match this.directionOn edge with TabUp -> 0 | TabDown -> 1
             let ends =
                 (AddTabButton.followingCloseEnds layout leading positions firstTabStart |> List.map (fun (first, at, size) -> AddTabButton.CloseAll first, at, size)) @
                 (List.map2 (fun slot (_, at, size) -> slot, at, size) layout.toolSlots (AddTabButton.followingMenuEnds layout leading positions firstTabStart))
-            ends |> List.map (fun (slot, at, length) ->
-                let rect =
-                    if TabEdges.runsHorizontally edge then Rectangle(at, offset, length, full.height - 1)
-                    elif this.isAcross edge then
-                        let standsOnRight = (edge = TabEdges.Edge.Left) <> (this.edgeDraw edge).inside
-                        let width = min length full.height
-                        Rectangle(TabEdges.sideTabColumn standsOnRight full.height 0 width, at, width, length)
-                    else
-                        let column = TabEdges.sideTabColumn (this.sideTextClockwise edge) full.height offset (full.height - 1)
-                        Rectangle(column, at, full.height - 1, length)
-                slot, rect)
+            ends |> List.map (fun (slot, at, length) -> slot, this.buttonRectangle edge at length)
 
     // Every button of an edge's strip - its add-tab buttons and the
     // close-all button - each with its rectangle in the strip window's
@@ -1541,6 +1573,21 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let size = this.logicalSizeOf edge
             let width, height = if TabEdges.runsHorizontally edge then size.width, size.height else size.height, size.width
             buttons |> List.map (fun (slot, rect) -> slot, AddTabButton.clampRectangle width height rect)
+
+    member private this.titleBarFrameRows edge =
+        let size = this.logicalSizeOf edge
+        let horizontal = TabEdges.runsHorizontally edge
+        let width, height = if horizontal then size.width, size.height else size.height, size.width
+        let rect =
+            match this.addButtonsOn edge with
+            | (_, rect) :: _ -> rect
+            | [] ->
+                // Hidden buttons use the same desired size, transform and clamp.
+                this.buttonRectangle edge 0 (this.buttonWanted edge size)
+                |> this.offsetTabRect edge
+                |> AddTabButton.clampRectangle width height
+        if horizontal then rect.Top, rect.Bottom - 1
+        else rect.Left, rect.Right - 1
 
     member this.groupMenuAvailable =
         try
@@ -1706,7 +1753,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         (match addTabHoverCell.value with Some(e, slot) when e = edge -> Some slot | _ -> None),
         (size.width, size.height),
         // The close-all button's end of the strip, and the place kept there.
-        this.closeButtonEnds edge, AddTabButton.leadingToolKey (this.buttonLayout edge)
+        this.closeButtonEnds edge, AddTabButton.leadingToolKey (this.buttonLayout edge), this.titleBarOn edge
 
     // Use the same screen conversion as a tab menu, at the mouse position.
     // Both buttons use screen coordinates for the group's close menu.
@@ -2134,6 +2181,81 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         else
             tooltipForm.Visible <- false
 
+    member private this.finishTitleBarDrag(cancel, reason, ?releasePoint: Pt) =
+        let active = titleBarDrag
+        // Clear first: ReleaseCapture and placement can synchronously reenter.
+        titleBarDrag <- None
+        titleBarTimer.Stop()
+        active |> Option.iter (fun (window, session) ->
+            try
+                let mutable released = false
+                try
+                    // Only normal button release supplies a final screen point.
+                    releasePoint |> Option.iter (fun point -> released <- session.move point)
+                finally session.finish(cancel, released)
+            finally
+                window.releaseCapture()
+                DragTrace.log (fun () -> "[TitleBar] end reason=" + reason))
+
+    member private this.updateTitleBarDrag() =
+        if not titleBarUpdating then
+            titleBarUpdating <- true
+            try
+                try
+                    match titleBarDrag with
+                    | None -> ()
+                    | Some(window, session) ->
+                        if WinUserApi.GetAsyncKeyState(27) < 0s then
+                            this.finishTitleBarDrag(true, "escape")
+                        elif not window.hasCapture then
+                            this.finishTitleBarDrag(false, "capture-lost")
+                        elif not (CaptionDragInput.primaryButtonHeld()) then
+                            let point = Cursor.Position
+                            this.finishTitleBarDrag(false, "button-up", releasePoint = Pt(point.X, point.Y))
+                        else
+                            let point = Cursor.Position
+                            if not (session.move (Pt(point.X, point.Y))) then
+                                this.finishTitleBarDrag(false, "target-unavailable")
+                with _ -> this.finishTitleBarDrag(false, "error")
+            finally titleBarUpdating <- false
+
+    member private this.beginTitleBarDrag(window: Window, point, hit) =
+        this.finishTitleBarDrag(false, "replaced")
+        dismissPreview()
+        dismissTooltip()
+        capturedCell.set(None)
+        monitor.titleBarDrag(point, hit) |> Option.iter (fun session ->
+            titleBarDrag <- Some(window, session)
+            DragTrace.log (fun () -> if hit = CaptionDragPolicy.hitCaption then "[TitleBar] start move" else "[TitleBar] start resize")
+            window.setCapture()
+            if window.hasCapture && titleBarDrag.IsSome then titleBarTimer.Start()
+            else this.finishTitleBarDrag(false, "capture-failed"))
+
+    // Only exposed title pixels own resizing; tabs, tools and scroll controls win.
+    member private this.titleBarResizeAt edge (pt: Pt) =
+        if not (this.titleBarOn edge) || not monitor.titleBarResizeAllowed then None
+        elif (this.addButtonAt edge pt).IsSome || (this.hitWithAddButton edge pt None).IsSome ||
+             (this.isAcross edge && (this.acrossButtonAt edge pt).IsSome) then None
+        else
+            let logical = this.logicalSizeOf edge
+            let width, height = if TabEdges.runsHorizontally edge then logical.width, logical.height else logical.height, logical.width
+            TitleBarPolicy.resizeHit edge width height (Dpi.px (this.scaleOn edge) 4) (Dpi.px (this.scaleOn edge) 8) pt.x pt.y
+
+    member private this.titleBarCursor edge (msg: Win32Message) =
+        let point = Cursor.Position
+        let window = this.os.windowFromHwnd(msg.hwnd)
+        match this.titleBarResizeAt edge (window.ptToClient(Pt(point.X, point.Y))) with
+        | Some hit ->
+            let cursor =
+                match hit with
+                | 10 | 11 -> CursorIds.IDC_SIZEWE
+                | 12 | 15 -> CursorIds.IDC_SIZENS
+                | 13 | 17 -> CursorIds.IDC_SIZENWSE
+                | _ -> CursorIds.IDC_SIZENESW
+            WinUserApi.SetCursor(WinUserApi.LoadCursor(IntPtr.Zero, cursor)) |> ignore
+            1
+        | None -> msg.def()
+
     member private this.processMouse(mouse) = this.processMouseOn TabEdges.Edge.Top mouse
 
     // The mouse in the window of `edge`. Points arrive in that window's
@@ -2153,6 +2275,12 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             | MouseLeave -> ()
             | _ -> if mouseEdgeCell.value <> edge then mouseEdgeCell.set(edge)
         match mouse with
+        | _ when titleBarDrag.IsSome ->
+            match mouse with
+            | MouseClick(point, MouseLeft, MouseUp) ->
+                this.finishTitleBarDrag(false, "mouse-up", releasePoint = window.ptToScreen point)
+            | MouseMove _ -> this.updateTitleBarDrag()
+            | _ -> ()
         | _ when staleLeave -> ()
         | MouseMove(pt) ->
             let enableHoverActivate = Services.settings.getValue("enableHoverActivate").cast<bool>()
@@ -2266,6 +2394,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 #endif
                 clicked |> Option.iter (fun (e, slot, button) -> this.addTabClicked(e, slot, button, pt))
             let tabHit = if releasesPress then None else this.hitWithAddButton edge pt addHit
+            if action = MouseDown && btn = MouseLeft && addHit.IsNone && tabHit.IsNone && this.titleBarOn edge then
+                let hit = this.titleBarResizeAt edge pt |> Option.defaultValue CaptionDragPolicy.hitCaption
+                this.beginTitleBarDrag(window, window.ptToScreen pt, hit)
             if action = MouseUp && tabHit.IsNone then capturedCell.set(None)
             tabHit.iter <| fun(hitTab, hitPart) ->
                 match action with
@@ -2336,6 +2467,10 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 
     // Tab and button presses end with the capture, however it is lost.
     member private this.captureLost (msg: Win32Message) =
+        match titleBarDrag with
+        | Some(window, _) when window.hwnd = msg.hwnd ->
+            this.finishTitleBarDrag(false, if msg.msg = WindowMessages.WM_CANCELMODE then "cancel-mode" else "capture-changed")
+        | _ -> ()
         capturedCell.set(None)
         if msg.msg = WindowMessages.WM_CANCELMODE && addTabPress.IsSome then
             addTabPress <- None
@@ -2411,6 +2546,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             this.wheelSwitch(int msg.lParam) |> ignore
             0
         | WindowMessages.WM_MOUSEWHEEL when this.nativeWheelSwitch(msg) -> 0
+        | WindowMessages.WM_SETCURSOR -> this.titleBarCursor TabEdges.Edge.Top msg
         | WindowMessages.WM_MOUSEACTIVATE ->
 #if DEBUG
             MenuTrace.log (fun () ->
@@ -2464,6 +2600,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             this.wheelSwitch(int msg.lParam) |> ignore
             0
         | WindowMessages.WM_MOUSEWHEEL when this.nativeWheelSwitch(msg) -> 0
+        | WindowMessages.WM_SETCURSOR -> this.titleBarCursor edge msg
         | WindowMessages.WM_MOUSEACTIVATE ->
 #if DEBUG
             MenuTrace.log (fun () ->
@@ -2482,10 +2619,10 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let delta = int (int16 ((int64 msg.wParam >>> 16) &&& 0xFFFFL))
             this.scrollAcross(edge, Some(delta), None)
             0
-        | WindowMessages.WM_LBUTTONDOWN | WindowMessages.WM_LBUTTONDBLCLK when (button()).IsSome ->
+        | WindowMessages.WM_LBUTTONDOWN | WindowMessages.WM_LBUTTONDBLCLK when titleBarDrag.IsNone && (button()).IsSome ->
             this.scrollAcross(edge, None, button())
             msg.def()
-        | WindowMessages.WM_LBUTTONUP when (button()).IsSome -> msg.def()
+        | WindowMessages.WM_LBUTTONUP when titleBarDrag.IsNone && (button()).IsSome -> msg.def()
         | WindowMessages.WM_MOUSEMOVE -> mouse (MouseMove(mousePt()))
         | WindowMessages.WM_LBUTTONDOWN -> mouse (MouseClick(mousePt(), MouseLeft, MouseDown))
         | WindowMessages.WM_LBUTTONUP -> mouse (MouseClick(mousePt(), MouseLeft, MouseUp))
@@ -2566,7 +2703,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member this.topShows = not this.topBandEmpty
 
     member private this.update() =
-        if not destroyed && this.visible && not this.effectiveDimmedTabs.items.list.IsEmpty then
+        if not destroyed && this.visible && (not this.effectiveDimmedTabs.items.list.IsEmpty || TabEdges.priority |> List.exists this.titleBarOn) then
             TabGlass.refresh()
         let glassGeneration = TabGlass.generation()
         if destroyed then ()
@@ -2650,7 +2787,81 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // blurred wallpaper mixed into the image (TabGlass). `dimmed` gives the
     // rectangles of the image that hold tabs drawn faded (another virtual
     // desktop).
+    // Replay only body geometry, with the same origins, rotation and clipping as
+    // the strip renderers. Source alpha cannot distinguish gaps from faded tabs.
+    member private this.titleBarCoverage edge (size: Sz) =
+        let mask = Img(size)
+        try
+            use g = mask.graphics
+            let layout = this.buttonLayout edge
+            let horizontal = TabEdges.runsHorizontally edge
+            let logical = this.logicalSizeOf edge
+            let area =
+                if horizontal then Rectangle(layout.tabStart, 0, layout.tabLength, logical.height)
+                else Rectangle(0, layout.tabStart, logical.height, layout.tabLength)
+            g.SetClip(area)
+            if this.isAcross edge then
+                match this.acrossOf edge with
+                | Some rows ->
+                    g.TranslateTransform(0.0f, float32 layout.tabStart)
+                    let state = g.Save()
+                    g.SetClip(Rectangle(0, rows.viewStart, rows.stripWidth, rows.viewLength), CombineMode.Intersect)
+                    for (_, x, y, sprite) in List.rev rows.placed do
+                        let body = sprite.coverage
+                        try g.DrawImageUnscaled(body.bitmap, x, y)
+                        finally body.bitmap.Dispose()
+                    g.Restore(state)
+                    if rows.viewStart > 0 then
+                        g.SmoothingMode <- SmoothingMode.None
+                        for y in [0; rows.viewStart + rows.viewLength] do
+                            g.FillRectangle(Brushes.White, Rectangle(0, y, rows.stripWidth, max 1 rows.button))
+                | None -> ()
+            else
+                let ts = this.tsOn edge
+                for (at, sprite) in List.rev (this.bandSprites ts) do
+                    let body = sprite.coverage
+                    try
+                        if horizontal then g.DrawImageUnscaled(body.bitmap, layout.tabStart + at.x, at.y)
+                        else
+                            let clockwise = this.sideTextClockwise edge
+                            let column = TabEdges.sideTabColumn clockwise ts.size.height at.y body.height
+                            body.bitmap.RotateFlip(if clockwise then RotateFlipType.Rotate90FlipNone else RotateFlipType.Rotate270FlipNone)
+                            g.DrawImageUnscaled(body.bitmap, column, layout.tabStart + at.x)
+                    finally body.bitmap.Dispose()
+            g.ResetTransform()
+            g.ResetClip()
+            g.SmoothingMode <- SmoothingMode.None
+            for (_, rect) in this.addButtonsOn edge do g.FillRectangle(Brushes.White, rect)
+            mask
+        with _ -> mask.bitmap.Dispose(); reraise()
+
     member private this.show(window: Window, image: Img, location: Pt, alpha: byte, dimmed: unit -> Rectangle list) =
+        let edge = TabEdges.priority |> List.tryFind (fun e -> this.hwndOf e = window.hwnd)
+        match edge with
+        | Some edge when this.titleBarOn edge ->
+            let appearance =
+                match edgePlacementCell.value.TryFind edge with
+                | Some(_, a, _) when edge <> TabEdges.Edge.Top -> a
+                | _ -> this.appearance
+            let coverage = this.titleBarCoverage edge image.size
+            try
+                let alignments = (this.bandOf edge).list |> List.map this.getTabAlign |> Set.ofList
+                let leading, trailing =
+                    if this.isEdgeCentered edge then true, true
+                    elif alignments = Set.singleton TopLeft then false, true
+                    elif alignments = Set.singleton TopRight then true, false
+                    elif alignments.IsEmpty then
+                        let atStart = this.defaultAlignOn edge = TopLeft
+                        not atStart, atStart
+                    else true, true
+                let glass, mask = TabGlass.titleBar image coverage appearance.tabBarBackground
+                                                   appearance.tabBarBorder edge (this.scaleOn edge) leading trailing (this.titleBarFrameRows edge)
+                try this.showGlass(window, glass, location, alpha, fun () -> dimmed() @ mask)
+                finally glass.bitmap.Dispose()
+            finally coverage.bitmap.Dispose()
+        | _ -> this.showGlass(window, image, location, alpha, dimmed)
+
+    member private this.showGlass(window: Window, image: Img, location: Pt, alpha: byte, dimmed: unit -> Rectangle list) =
         let mixed (glass: Img) =
             try window.update(glass, location, 255uy)
             finally glass.bitmap.Dispose()
@@ -2717,7 +2928,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             | Some((bounds, _, _)) when this.visible && not bounds.size.isEmptyArea ->
                 if not (this.bandOf edge).isEmpty then
                     PerfTrace.time "stripRender" (fun () ->
-                        let generation = TabGlass.generation()
+                        let generation = TabGlass.generation() * 2 + (if this.titleBarOn edge then 1 else 0)
                         let img, location = this.presentEdge edge bounds
                         try
                             // Edge renderers return fresh images. Compare their
@@ -3989,6 +4200,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member this.destroying = destroyingEvent.Publish
 
     member this.destroy() = 
+        this.finishTitleBarDrag(false, "destroy")
+        titleBarTimer.Dispose()
         IconBitmapCache.clear()
         ScaledIcon.invalidate()
         destroyed <- true

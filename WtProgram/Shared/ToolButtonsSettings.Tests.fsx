@@ -202,3 +202,30 @@ for key in ["ToolButtonsSnapPanel"; "toolbuttonssnappanel"] do
   assertNoOldKeys current
   check "saving preserves explicit panel off" false (TabEdgeSettings.toolButtons (JObject.Parse(current.ToString()))).snapPanelButton
 printfn "PASS: obsolete panel key ignored and removed on migration and save"
+
+// Tab-bar visibility and drag snapping are independent persisted preferences.
+for json in ["{}"; "{\"TitleBar\":null}"; "{\"TitleBar\":{}}"; "{\"TitleBar\":{\"show\":0,\"dragSnap\":\"false\"}}"] do
+ let root = JObject.Parse(json)
+ check "tab bar defaults on" true (TabEdgeSettings.showTitleBar root)
+ check "tab bar drag snap defaults on" true (TabEdgeSettings.titleBarDragSnap root)
+for shown in [false; true] do
+ for snap in [false; true] do
+  let root = JObject.Parse("""{"TitleBar":{"other":17},"unrelated":23}""")
+  TabEdgeSettings.writeTitleBarDragSnap root snap
+  TabEdgeSettings.writeTitleBar root shown
+  let loaded = JObject.Parse(root.ToString())
+  check "tab bar visibility round trip" shown (TabEdgeSettings.showTitleBar loaded)
+  check "visibility preserves drag snapping" snap (TabEdgeSettings.titleBarDragSnap loaded)
+  TabEdgeSettings.writeTitleBarDragSnap loaded (not snap)
+  check "drag snapping preserves visibility" shown (TabEdgeSettings.showTitleBar loaded)
+  check "drag snapping can change independently" (not snap) (TabEdgeSettings.titleBarDragSnap loaded)
+  check "unrelated section value survives" 17 (loaded.["TitleBar"].["other"].Value<int>())
+  check "unrelated root value survives" 23 (loaded.["unrelated"].Value<int>())
+let mixedCase = JObject.Parse("""{"titlebar":{"SHOW":false,"DRAGSNAP":false}}""")
+check "visibility key is case insensitive" false (TabEdgeSettings.showTitleBar mixedCase)
+check "drag snap key is case insensitive" false (TabEdgeSettings.titleBarDragSnap mixedCase)
+TabEdgeSettings.writeTitleBar mixedCase true
+TabEdgeSettings.writeTitleBarDragSnap mixedCase true
+check "case insensitive visibility write" true (TabEdgeSettings.showTitleBar mixedCase)
+check "case insensitive drag snap write" true (TabEdgeSettings.titleBarDragSnap mixedCase)
+printfn "PASS: tab-bar defaults and independent preference persistence"

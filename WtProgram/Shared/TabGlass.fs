@@ -567,6 +567,100 @@ module TabGlass =
                 PerfTrace.count "glassFailed"
                 None
 
+    // Coordinates run along the physical strip and across its thickness.
+    // All decoration is composited below the existing body coverage mask.
+    let private titleBarPaint (tint: Color) (toolColor: Color) edge scale leading trailing (frameFirst, frameLast) width height =
+        let horizontal = TabEdges.runsHorizontally edge
+        let length = if horizontal then width else height
+        let scale = max 0.1 scale
+        let baseAlpha = TitleBarPolicy.backgroundAlpha
+        let baseInk = Color.FromArgb(baseAlpha, tint)
+        fun x y ->
+            let along, across = if horizontal then x, y else y, x
+            let d =
+                min (if leading then float along / scale else System.Double.PositiveInfinity)
+                    (if trailing then float (length - 1 - along) / scale else System.Double.PositiveInfinity)
+            // Match DrawRectangle's inclusive integer border rows and
+            // one-physical-pixel pen, with no cross-axis antialiasing.
+            let arm = min (float (frameLast-frameFirst+1) / 2.0) (float length / 2.0)
+            let extension = max 0.001 (float length * 0.30)
+            let distance = d * scale
+            let progress = max 0.0 (min 1.0 ((distance-arm) / extension))
+            let fade = 1.0 - progress * progress * (3.0 - 2.0 * progress)
+            let onRow = across = frameFirst || across = frameLast
+            let onSpine = (leading && along = 0) || (trailing && along = length-1)
+            let strength =
+                if frameLast < frameFirst || across < frameFirst || across > frameLast then 0.0
+                elif onSpine then 1.0
+                elif onRow then fade
+                else 0.0
+            let ink, coverage = toolColor, strength
+            // Empty or tiny strips never acquire an end treatment by accident.
+            if System.Double.IsInfinity d then baseInk
+            elif coverage >= 1.0 then ink
+            elif coverage <= 0.0 then baseInk
+            else
+                let channel a b = int (float a * (1.0-coverage) + float b * coverage)
+                Color.FromArgb(channel baseAlpha (int ink.A), channel (int tint.R) (int ink.R),
+                               channel (int tint.G) (int ink.G), channel (int tint.B) (int ink.B))
+
+    /// Coverage is opaque inside bodies even when their source pixels are dimmed.
+    /// Add glass only in uncovered space; blend antialiased fringes over that glass.
+    let titleBar (image: Img) (coverage: Img) (tint: Color) (toolColor: Color) edge scale leading trailing frameRows =
+        if image.size <> coverage.size then invalidArg "coverage" "Coverage must match the strip size."
+        let paint = titleBarPaint tint toolColor edge scale leading trailing frameRows image.width image.height
+        let result = Img(image.size)
+        try
+            let whole = AddTabButton.titleBarRectangle true image.width image.height
+            let source = image.bitmap.LockBits(whole, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb)
+            let rows = Array.init image.height (fun _ -> [])
+            try
+                let body = coverage.bitmap.LockBits(whole, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb)
+                try
+                    let data = result.bitmap.LockBits(whole, ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb)
+                    try
+                        let row = Array.zeroCreate<byte> (image.width * 4)
+                        let mask = Array.zeroCreate<byte> row.Length
+                        for y in 0 .. image.height - 1 do
+                            Marshal.Copy(source.Scan0 + nativeint (y * source.Stride), row, 0, row.Length)
+                            Marshal.Copy(body.Scan0 + nativeint (y * body.Stride), mask, 0, mask.Length)
+                            let runs = ResizeArray<int * int>()
+                            let mutable start = -1
+                            for x in 0 .. image.width - 1 do
+                                let i = x * 4
+                                let covered = int mask.[i + 3]
+                                let ink = if covered < 255 then paint x y else Color.Transparent
+                                if covered < 255 && ink.A > 1uy then
+                                    if start < 0 then start <- x
+                                elif start >= 0 then
+                                    runs.Add(start, x)
+                                    start <- -1
+                                if covered < 255 then
+                                    // Outside geometry, accumulated hit-test alpha is not visible ink.
+                                    if covered = 0 then
+                                        row.[i] <- ink.B
+                                        row.[i + 1] <- ink.G
+                                        row.[i + 2] <- ink.R
+                                        row.[i + 3] <- ink.A
+                                    else
+                                        let alpha = int row.[i + 3]
+                                        let added = min (255 - alpha) ((int ink.A * (255 - covered) + 127) / 255)
+                                        let combined = alpha + added
+                                        if combined > 0 then
+                                            for channel, color in [0, ink.B; 1, ink.G; 2, ink.R] do
+                                                row.[i + channel] <- byte ((int row.[i + channel] * alpha + int color * added + combined / 2) / combined)
+                                            row.[i + 3] <- byte combined
+                            if start >= 0 then runs.Add(start, image.width)
+                            rows.[y] <- List.ofSeq runs
+                            Marshal.Copy(row, 0, data.Scan0 + nativeint (y * data.Stride), row.Length)
+                    finally result.bitmap.UnlockBits(data)
+                finally coverage.bitmap.UnlockBits(body)
+            finally image.bitmap.UnlockBits(source)
+            result, TabGlassMath.glassRects rows System.Int32.MaxValue
+        with _ ->
+            result.bitmap.Dispose()
+            reraise()
+
     // The way each strip window was last shown, in the Debug record when the
     // way or its reason changes - not every time the strip is drawn.
     let private noteWay (hwnd: nativeint) (way: string) (reason: string) =

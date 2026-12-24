@@ -5,6 +5,35 @@ open System.Windows.Forms
 open System.Diagnostics
 open Bemo.Win32.Forms
 
+module private TitleBarSizing =
+    // WM_GETMINMAXINFO is system-marshalled across processes. Bound the wait
+    // and retain the system minimum if the application cannot answer.
+    let minimum hwnd (bounds: Rect) =
+        let fallback = SystemInformation.MinimumWindowSize
+        let sx, sy =
+            match CaptionDragInput.receiverPoint hwnd (bounds.x, bounds.y) |> snd,
+                  CaptionDragInput.receiverPoint hwnd (bounds.right, bounds.bottom) |> snd with
+            | Some(x, y), Some(right, bottom) when right > x && bottom > y ->
+                float bounds.width / float (right - x), float bounds.height / float (bottom - y)
+            | _ -> 1.0, 1.0
+        let memory = Runtime.InteropServices.Marshal.AllocHGlobal(40)
+        try
+            for offset in 0 .. 4 .. 36 do Runtime.InteropServices.Marshal.WriteInt32(memory, offset, 0)
+            Runtime.InteropServices.Marshal.WriteInt32(memory, 24, max 1 (int (ceil (float fallback.Width / sx))))
+            Runtime.InteropServices.Marshal.WriteInt32(memory, 28, max 1 (int (ceil (float fallback.Height / sy))))
+            let maximum = SystemInformation.MaxWindowTrackSize
+            Runtime.InteropServices.Marshal.WriteInt32(memory, 32, int (float maximum.Width / sx))
+            Runtime.InteropServices.Marshal.WriteInt32(memory, 36, int (float maximum.Height / sy))
+            let mutable result = IntPtr.Zero
+            let ok = WinUserApi.SendMessageTimeout(hwnd, WindowMessages.WM_GETMINMAXINFO, IntPtr.Zero, memory,
+                                                  SendMessageTimeoutFlags.SMTO_ABORTIFHUNG ||| SendMessageTimeoutFlags.SMTO_BLOCK,
+                                                  100, &result) <> IntPtr.Zero
+            if ok then
+                Sz(max fallback.Width (int (ceil (float (Runtime.InteropServices.Marshal.ReadInt32(memory, 24)) * sx))),
+                   max fallback.Height (int (ceil (float (Runtime.InteropServices.Marshal.ReadInt32(memory, 28)) * sy))))
+            else Sz(fallback.Width, fallback.Height)
+        finally Runtime.InteropServices.Marshal.FreeHGlobal(memory)
+
 // Tab group info for cross-thread access
 type TabGroupInfo = {
     hwnd: IntPtr
@@ -924,6 +953,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             |> List.filter (fun edge -> try TabEdgeSettings.addTabButton root edge with _ -> false)
             |> Set.ofList)
         this.ts.setToolButtons(TabEdgeSettings.toolButtons root)
+        this.ts.setTitleBarEnabled(TabEdgeSettings.showTitleBar root)
 
     // A window for each allowed edge other than the top that has none yet,
     // registered for drops and for files dropped on its tabs.
@@ -4813,7 +4843,9 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     CmiRegular({ text = Localization.getString caption; image = None
                                  flags = List2([ if this.ts.toolButtonsPosition = position then yield MenuFlags.MF_CHECKED
                                                  if not (TabEdgeSettings.toolButtonPositionEnabled this.ts.allowedEdges position) then yield MenuFlags.MF_GRAYED ])
-                                 click = fun () -> this.ts.setToolButtonsPosition(position) })))
+                                 click = fun () ->
+                                     TitleBarPolicy.changeToolPosition this.ts.anyTitleBarEnabled
+                                         (fun () -> this.ts.setToolButtonsPosition(position)) this.updateTsPlacement })))
                 flags = List2()
             })
 
@@ -5791,7 +5823,154 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                 System.Windows.Forms.Cursor.Position <- System.Drawing.Point(now.X + last.x - first.x, now.Y + last.y - first.y)
                             | _ -> ())
 
+    member private this.titleBarSnapAt(point: Pt, tenths: int) =
+        Mon.fromPoint point
+        |> Option.bind (fun mon ->
+            let box (r: Rect) = r.x, r.y, r.width, r.height
+            let scale = Dpi.scaleForMonitorHandle mon.hMonitor
+            let neighbors = Mon.all.list |> List.filter (fun other -> other.hMonitor <> mon.hMonitor)
+                                        |> List.map (fun other -> box other.displayRect)
+            let result =
+                let d = mon.displayRect
+                let bx, cornerY = d.width * tenths / 20, d.height * tenths / 10
+                // Top and bottom: half the tab bar's thickness (doubled to keep a shown snap).
+                let bar = os.windowFromHwnd(this.ts.hwnd).bounds
+                let by = max 1 (min bar.width bar.height * tenths / 2)
+                TitleBarPolicy.snapDirection (bx, by) (bx * 2, cornerY)
+                    (box mon.workRect) (box mon.displayRect) neighbors (point.x, point.y)
+            DragTrace.log (fun () ->
+                let d = mon.displayRect
+                sprintf "[TitleBarSnap] scale=%.2f fromLeft=%d fromRight=%d fromTop=%d fromBottom=%d result=%A"
+                    scale (point.x - d.x) (d.x + d.width - 1 - point.x) (point.y - d.y) (d.y + d.height - 1 - point.y) result)
+            result |> Option.map (fun direction -> MonitorScreen(mon), direction))
+
     interface ITabStripMonitor with
+        member x.titleBarResizeAllowed =
+            group.tryTopWindow |> Option.exists (fun hwnd ->
+                TitleBarPolicy.resizeAllowed group.lockWindowPosition (os.windowFromHwnd(hwnd)).isMaximized)
+        member x.titleBarDrag(point, hit) =
+            group.tryTopWindow |> Option.bind (fun hwnd ->
+                let window = os.windowFromHwnd(hwnd)
+                let eligible() =
+                    group.tryTopWindow = Some hwnd && window.isWindow && not window.isMinimized &&
+                    TitleBarPolicy.resizeAllowed group.lockWindowPosition window.isMaximized &&
+                    group.isTabResponsive(hwnd)
+                // A press only activates. Placement starts after the drag threshold.
+                let responsive = group.isTabResponsive(hwnd)
+                // Some apps (Chromium ones) refuse or delay the foreground
+                // change; activate best effort and drag regardless.
+                CaptionDragInput.foreground hwnd |> ignore
+                let activated = responsive
+                if not activated || not (eligible()) || not (CaptionDragInput.primaryButtonHeld()) then None
+                else
+                    let dragSnap = TabEdgeSettings.titleBarDragSnap Services.settings.root
+                    let original = window.bounds
+                    let minimum = if hit = CaptionDragPolicy.hitCaption then original.size else TitleBarSizing.minimum hwnd original
+                    let threshold = SystemInformation.DragSize
+                    let mutable moved = false
+                    let mutable ended = false
+                    let mutable lastPoint = point
+                    let mutable preview : SnapPreview option = None
+                    // Like the native snap: enter near an edge, and keep the
+                    // shown snap until the cursor leaves a wider band.
+                    let mutable heldSnap : (MonitorScreen * string) option = None
+                    let mutable previewKey : (IntPtr * Rectangle * string) option = None
+                    let hidePreview() =
+                        let previous = preview
+                        preview <- None
+                        previewKey <- None
+                        previous |> Option.iter (fun value ->
+                            try value.Hide() finally value.Dispose())
+                    let updatePreview cursor =
+                        if not dragSnap then
+                            heldSnap <- None
+                            hidePreview()
+                        elif hit = CaptionDragPolicy.hitCaption && moved && not ended then
+                            let entered = this.titleBarSnapAt(cursor, 1)
+                            let snap =
+                                match entered, heldSnap with
+                                | Some value, _ -> Some value
+                                | None, Some(heldScreen, heldDirection) ->
+                                    this.titleBarSnapAt(cursor, 2)
+                                    |> Option.filter (fun (screen, direction) -> direction = heldDirection && screen.Equals(heldScreen))
+                                | None, None -> None
+                            heldSnap <- snap
+                            match snap with
+                            | None -> hidePreview()
+                            | Some(screen, direction) ->
+                                let key = screen.Mon.hMonitor, screen.WorkingArea, direction
+                                if previewKey <> Some key then
+                                    // Top fills the work area; other edges keep the size, like the snap buttons.
+                                    // The snap buttons' preview, so it matches the placement exactly.
+                                    let percent = if direction = "snapmaximizedisplay" then Some 100 else None
+                                    let bounds = this.menuPlacementPreview(hwnd, false, Some screen, None, Some direction, percent)
+                                    if preview.IsNone then preview <- Some(new SnapPreview())
+                                    preview.Value.UpdateBounds(Some bounds, DarkMode.darkModeEnabled,
+                                                               [this.ts.hwnd; hwnd], startBounds = window.bounds)
+                                    previewKey <- Some key
+                    // Like the native move/size loop: hide the followers while
+                    // dragging and place them once when the drag ends.
+                    let mutable followersHidden = false
+                    let apply bounds =
+                        group.beginUserPlacement()
+                        if not followersHidden then
+                            followersHidden <- true
+                            group.onEnterMoveSize()
+                        window.move(bounds)
+                        group.recordInternalSnapGeometry(hwnd)
+                        // Reuse the snap-button placement/follower pipeline.
+                        this.updateTsPlacement()
+                    Some {
+                        move = fun cursor ->
+                            if ended || not (eligible()) then false
+                            else
+                                let dx, dy = cursor.x - point.x, cursor.y - point.y
+                                let outside = abs dx >= max 1 (threshold.Width / 2) || abs dy >= max 1 (threshold.Height / 2)
+                                if cursor <> lastPoint && (moved || hit <> CaptionDragPolicy.hitCaption || outside) then
+                                    let target =
+                                        if hit = CaptionDragPolicy.hitCaption then original.move(dx, dy)
+                                        else
+                                            let left = hit = 10 || hit = 13 || hit = 16
+                                            let right = hit = 11 || hit = 14 || hit = 17
+                                            let top = hit = 12 || hit = 13 || hit = 14
+                                            let bottom = hit = 15 || hit = 16 || hit = 17
+                                            let width = if left || right then max minimum.width (original.width + (if left then -dx else dx)) else original.width
+                                            let height = if top || bottom then max minimum.height (original.height + (if top then -dy else dy)) else original.height
+                                            Rect(Pt((if left then original.right - width else original.x),
+                                                    (if top then original.bottom - height else original.y)), Sz(width, height))
+                                    if (dx <> 0 || dy <> 0 || moved) && target <> window.bounds then
+                                        moved <- true
+                                        apply target
+                                lastPoint <- cursor
+                                updatePreview cursor
+                                true
+                        finish = fun (cancel, released) ->
+                            if not ended then
+                                ended <- true
+                                try
+                                    hidePreview()
+                                    if moved && eligible() then
+                                        if cancel then apply original
+                                        elif released && hit = CaptionDragPolicy.hitCaption && dragSnap then
+                                            heldSnap |> Option.iter (fun (screen, direction) ->
+                                                let here = screen.Equals(this.getCurrentScreenForWindow(hwnd))
+                                                match direction with
+                                                | "snapmaximizedisplay" ->
+                                                    if here then this.moveTabGroupToSnapWithPercent(hwnd, direction, 100)
+                                                    else this.moveTabGroupToScreenSnapWithPercent(hwnd, screen, direction, 100)
+                                                // The snap buttons' keep-size rule: keep the width (left/right) or height (bottom), or halve by the rule.
+                                                | _ when here -> this.moveTabGroupToSnap(hwnd, direction)
+                                                | _ -> this.moveTabGroupToScreenSnap(hwnd, screen, direction)
+                                                group.refreshToolSnapPlacement()
+                                                this.updateTsPlacement())
+                                finally
+                                    hidePreview()
+                                    if followersHidden then
+                                        followersHidden <- false
+                                        group.onExitMoveSize()
+                                        group.refreshToolSnapPlacement()
+                                        this.updateTsPlacement()
+                    })
         member x.beforeToolButtonClick(slot, button) =
             if DialogState.isSwitching() then () else
             let closeAll = match slot with AddTabButton.CloseAll _ -> true | _ -> false

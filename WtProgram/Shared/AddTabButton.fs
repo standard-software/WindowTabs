@@ -228,6 +228,8 @@ module AddTabButton =
         addLength: int
         before: int
         after: int
+        titleGap: int
+        titleLeadingGap: int
     }
 
     /// Equal reservations can contain different glyphs; cache both identity and geometry.
@@ -239,7 +241,7 @@ module AddTabButton =
         (if tailSize > 0 then max (-tailSize) trailing else trailing)
 
     let placementOffsets (layout: Layout) offsets =
-        let firstSize = layout.tabStart - layout.before
+        let firstSize = layout.tabStart - layout.before - layout.titleLeadingGap
         let tailSize = layout.addLength + (layout.closeEnds @ layout.menuEnds |> List.sumBy (fun (first, _, size) -> if first then 0 else size))
         limitOffsets firstSize tailSize offsets
 
@@ -265,15 +267,45 @@ module AddTabButton =
         let after = if lastSize > 0 || add > 0 then min trailing (max 0 (total - sizes - add - before)) else 0
         let reserved = sizes + before + after
         { closeEnds = close; menuEnds = menu; toolSlots = (if size > 0 then toolSlots else []); closeReservation = reserved; tabStart = firstSize + before
-          tabLength = max 0 (total - reserved - add); addLength = add; before = before; after = after }
+          tabLength = max 0 (total - reserved - add); addLength = add; before = before; after = after; titleGap = 0; titleLeadingGap = 0 }
+
+    /// Keep independent grips after the leading buttons and before a trailing
+    /// close button. With no close button, keep the original trailing grip.
+    /// A leading close button shares the leading grip with the other tools.
+    /// Very short strips retain the original grip before adding the new one.
+    let withTitleGap wanted (layout: Layout) =
+        // Negative shape overlap must never borrow pixels from the grip.
+        let before, after = max 0 layout.before, max 0 layout.after
+        let adjustment = before - layout.before + after - layout.after
+        let available = max 0 (layout.tabLength - adjustment)
+        let hasLeadingClose = layout.closeEnds |> List.exists (fun (first, _, _) -> first)
+        let hasTrailingClose = layout.closeEnds |> List.exists (fun (first, _, _) -> not first)
+        let hasLeading = layout.closeEnds @ layout.menuEnds |> List.exists (fun (first, _, _) -> first)
+        let primary = min (max 0 wanted) available
+        let leadingGap, trailingGap =
+            if hasLeadingClose then
+                primary, (if hasTrailingClose then min (max 0 wanted) (available - primary) else 0)
+            else
+                (if hasLeading then min (max 0 wanted) (available - primary) else 0), primary
+        let reserved = leadingGap + trailingGap
+        { layout with titleGap = trailingGap; titleLeadingGap = leadingGap
+                      tabLength = available - reserved; before = before; after = after
+                      closeReservation = layout.closeReservation + adjustment + reserved
+                      tabStart = layout.tabStart + before - layout.before + leadingGap }
+
+    /// The bar covers the entire strip in its physical orientation.
+    let titleBarRectangle horizontal length thickness =
+        if horizontal then System.Drawing.Rectangle(0, 0, max 0 length, max 0 thickness)
+        else System.Drawing.Rectangle(0, 0, max 0 thickness, max 0 length)
 
     /// Expose the body edge of tabs at unoccupied strip ends. Keep button
     /// anchors and neighbour spacing intact; every consumer uses this area.
+    /// Title grips occupy their ends just like buttons, including while sliding.
     let withEdgeInsets centered (leading, trailing) (layout: Layout) =
         if centered || layout.tabLength <= 0 then layout else
         let ends = layout.closeEnds @ layout.menuEnds
-        let first = if ends |> List.exists (fun (first, _, _) -> first) then 0 else max 0 leading
-        let last = if layout.addLength > 0 || (ends |> List.exists (fun (first, _, _) -> not first)) then 0 else max 0 trailing
+        let first = if layout.titleLeadingGap > 0 || (ends |> List.exists (fun (first, _, _) -> first)) then 0 else max 0 leading
+        let last = if layout.titleGap > 0 || layout.addLength > 0 || (ends |> List.exists (fun (first, _, _) -> not first)) then 0 else max 0 trailing
         { layout with tabStart = layout.tabStart - first
                       tabLength = layout.tabLength + first + last
                       closeReservation = layout.closeReservation - first - last
@@ -336,6 +368,16 @@ module AddTabButton =
         let get tab = tab |> Option.map (fun t -> values |> List.find (fun (u, _) -> u = t) |> snd)
         get startTail, get endHead, get endTail, get first
 
+    /// Tab widths are allocated and summed as doubles, while the available
+    /// area is in physical pixels. Normalize arithmetic noise at either end
+    /// before selecting shape offsets or rounding a following button anchor.
+    /// This tolerance is far below one physical pixel at every DPI.
+    let fittedExtent area extent =
+        let near boundary = abs (extent - boundary) <= 0.0000001
+        if near 0.0 then 0.0
+        elif near (float area) then float area
+        else extent
+
     /// Where each button starts along the strip. `area` is the length the
     /// tabs are laid out in (the strip less one button), `startEnd` where the
     /// start group ends and `endStart` where the end group starts.
@@ -359,6 +401,17 @@ module AddTabButton =
                     elif float (at + button) <= floor endStart then Some(AtStart, at)
                     else None)
 
+    /// Without a trailing close button, put the grip before the last plus.
+    /// The outermost button then reaches the configured strip end, while the
+    /// grip remains reserved outside the tab area. Earlier groups stay put.
+    let withTitleGapBeforeLastAdd (layout: Layout) positions =
+        let trailingClose = layout.closeEnds |> List.exists (fun (first, _, _) -> not first)
+        if layout.addLength <= 0 || layout.titleGap <= 0 || trailingClose || List.isEmpty positions then positions
+        else
+            let lastSlot = positions |> List.maxBy snd |> fst
+            positions |> List.map (fun (slot, at) ->
+                slot, at + (if slot = lastSlot then layout.titleGap else 0))
+
     /// Move leading buttons immediately before the first tab and trailing
     /// buttons with the last add position. Without an
     /// add button, use the same position with the close button's own length.
@@ -370,11 +423,12 @@ module AddTabButton =
         ends |> List.map (fun (atStart, at, size) ->
             if atStart then
                 let leading = if firstTabStart <= 0.0 then layout.before else fst (placementOffsets layout (leading, 0))
-                true, layout.tabStart - firstSize + at - leading + max 0 (min layout.tabLength (int (floor firstTabStart))), size
+                let leading = if layout.titleLeadingGap > 0 then max 0 leading else leading
+                true, layout.tabStart - firstSize + at - leading - layout.titleLeadingGap + max 0 (min layout.tabLength (int (floor firstTabStart))), size
             elif List.isEmpty positions then atStart, at, size
             else
                 let last = positions |> List.map snd |> List.max
-                let afterAdd = if layout.addLength > 0 then layout.addLength else 0
+                let afterAdd = (if layout.addLength > 0 then layout.addLength else 0) + layout.titleGap
                 false, min at (layout.tabStart + last + afterAdd + at - trailingStart), size)
 
     let followingCloseEnds layout leading positions firstTabStart = followingEnds layout leading positions firstTabStart layout.closeEnds
