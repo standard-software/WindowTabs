@@ -154,13 +154,14 @@ type UpdateToastForm() =
 
 module UpdateToast =
     // Keep the entire menu on the toast's monitor instead of relying on monitor selection
-    // from an overflowing popup. Prefer matching the button's bottom-right corner.
+    // from an overflowing popup. The menu opens to the left of the button, tops aligned;
+    // without room below, it grows upward with the bottoms aligned.
     let menuPlacement (workArea: Rectangle) (button: Rectangle) (menuSize: Size) =
-        let right = max (workArea.Left + menuSize.Width) (min workArea.Right button.Right)
-        if button.Bottom >= workArea.Top && button.Bottom + menuSize.Height <= workArea.Bottom then
-            Point(right, button.Bottom), ToolStripDropDownDirection.BelowLeft
+        let right = max (workArea.Left + menuSize.Width) (min workArea.Right button.Left)
+        if button.Top >= workArea.Top && button.Top + menuSize.Height <= workArea.Bottom then
+            Point(right, button.Top), ToolStripDropDownDirection.BelowLeft
         else
-            let bottom = max (workArea.Top + menuSize.Height) (min workArea.Bottom button.Top)
+            let bottom = max (workArea.Top + menuSize.Height) (min workArea.Bottom button.Bottom)
             Point(right, bottom), ToolStripDropDownDirection.AboveLeft
 
     let private roundedPath width height diameter =
@@ -297,9 +298,19 @@ module UpdateToast =
                 let centerX = float32 options.ClientSize.Width / 2.0f
                 let centerY = float32 options.ClientSize.Height / 2.0f
                 for offset in [-6; 0; 6] do
-                    e.Graphics.FillEllipse(brush, centerX - diameter / 2.0f, centerY + float32 (px offset) - diameter / 2.0f, diameter, diameter))
+                    e.Graphics.FillEllipse(brush, centerX + float32 (px offset) - diameter / 2.0f, centerY - diameter / 2.0f, diameter, diameter))
+            // The menu closes on the press by itself, so the click would reopen it.
+            // Keep it open while the button is pressed and let the click toggle it.
+            menu.Closing.Add(fun e ->
+                if e.CloseReason = ToolStripDropDownCloseReason.AppClicked
+                   && Control.MouseButtons = MouseButtons.Left
+                   && not form.IsDismissing && options.IsHandleCreated
+                   && options.RectangleToScreen(options.ClientRectangle).Contains(Cursor.Position) then
+                    e.Cancel <- true)
             options.Click.Add(fun _ ->
-                if form.IsDismissing then () else
+                if form.IsDismissing then ()
+                elif menu.Visible then menu.Close()
+                else
                 let workArea = Screen.FromControl(form).WorkingArea
                 // ToolStrip constrains exceptionally large menus to the same work area.
                 menu.MaximumSize <- workArea.Size

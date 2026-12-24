@@ -12,7 +12,7 @@
   - Dark mode switches when the settings dialog closes
 - Notices also show while an update downloads and when settings cannot
   be saved
-- Copy a notice's text from its ⋮ menu or with Ctrl+C
+- Copy a notice's text from its ⋯ menu or with Ctrl+C
 - Tab bar: a half-transparent bar behind the tabs and tool buttons,
   shown by default
   - Drag it to move the group, drag its outer edge to resize

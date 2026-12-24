@@ -37,10 +37,10 @@ for origin in [Point(0, 0); Point(-1600, -900); Point(1600, 200)] do
 let work = Rectangle(0, 0, 1600, 900)
 let belowButton = Rectangle(1500, 650, 28, 28)
 let anchor, direction = UpdateToast.menuPlacement work belowButton (Size(500, 40))
-check "bottom right anchors menu top right" (anchor = Point(belowButton.Right, belowButton.Bottom) && direction = ToolStripDropDownDirection.BelowLeft)
+check "button top left anchors menu top right" (anchor = Point(belowButton.Left, belowButton.Top) && direction = ToolStripDropDownDirection.BelowLeft)
 let aboveButton = Rectangle(1500, 870, 28, 28)
 let anchorAbove, directionAbove = UpdateToast.menuPlacement work aboveButton (Size(500, 40))
-check "top right anchors menu bottom right" (anchorAbove = Point(aboveButton.Right, aboveButton.Top) && directionAbove = ToolStripDropDownDirection.AboveLeft)
+check "button bottom left anchors menu bottom right" (anchorAbove = Point(aboveButton.Left, aboveButton.Bottom) && directionAbove = ToolStripDropDownDirection.AboveLeft)
 let keys = ["OpenAutoUpdateSettingFormat"; "AutoCheckForUpdates"; "AutoUpdateTitle"; "CopyText"; "MoreOptions"; "AutoUpdateAvailableFormat"; "UpdateNow"; "UpdateTomorrow"]
 let languages = Directory.GetFiles(Path.Combine(__SOURCE_DIRECTORY__, "../Settings/Language"), "*.json") |> Array.filter (fun p -> Path.GetFileNameWithoutExtension p <> "FileList")
 check "35 languages" (languages.Length = 35)
