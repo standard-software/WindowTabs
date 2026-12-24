@@ -218,3 +218,8 @@ html[lang=ja] .ja-product .film-hero h1{font-size:30px;letter-spacing:-.055em}
 .ja-product .four-edge-map small{display:block;font-size:11px;opacity:.8;margin-top:6px}
 }
 .ja-product .shot img{max-height:none!important}
+
+/* Hero order: the still picture first, the film below it. */
+.ja-product .film-hero .readme-preview{margin-top:8px;border-top:0;padding-top:0;margin-bottom:56px}
+.ja-product .film-hero .film-frame{margin-bottom:34px}
+@media (max-width:760px){.ja-product .film-hero .readme-preview{margin-top:0;padding-top:0;margin-bottom:32px}}
