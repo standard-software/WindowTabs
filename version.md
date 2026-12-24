@@ -2,7 +2,7 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
-## version ss_2026.12.24_next6
+## version ss_2026.12.24_next7
 
 - Update notification: slides in from and out to the right edge of the
   screen, like Windows notifications
@@ -13,6 +13,13 @@
 - Notices also show while an update downloads and when settings cannot
   be saved
 - Copy a notice's text from its ⋮ menu or with Ctrl+C
+- Tab bar: a half-transparent bar behind the tabs and tool buttons,
+  shown by default
+  - Drag it to move the group, drag its outer edge to resize
+  - Dragging it to a screen edge snaps the group (a setting turns it off)
+  - Its own background and border colours for each theme
+- Settings: the bar and its buttons are called tool buttons
+- Tabs: the default maximum width is now 150
 
 ## version ss_2026.12.24
 
