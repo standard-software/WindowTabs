@@ -26,7 +26,8 @@ open System.Windows.Forms
 //    translucent tab pixels (TabGlassMath.glassRects), so the gaps between
 //    tabs stay as they were. The window region is cut to the same
 //    rectangles, which keeps the window out of hit testing everywhere the
-//    strip does not already take the click.
+//    strip does not already take the click. A strip with the tab bar has no
+//    gaps and gets one rectangle for all of it (TabGlass.choose, `whole`).
 //  * Why a host backdrop brush and not DWM's system backdrop
 //    (DWMWA_SYSTEMBACKDROP_TYPE): the system backdrop turns to a solid
 //    colour while its window is inactive, and these windows are never

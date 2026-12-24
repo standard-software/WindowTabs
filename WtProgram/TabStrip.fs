@@ -2855,17 +2855,17 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                         not atStart, atStart
                     else true, true
                 let glass, mask = TabGlass.titleBar image coverage appearance.tabBarBackground
-                                                   appearance.tabBarBorder edge (this.scaleOn edge) leading trailing (this.titleBarFrameRows edge)
-                try this.showGlass(window, glass, location, alpha, fun () -> dimmed() @ mask)
+                                                   appearance.tabBarBorder edge leading trailing (this.titleBarFrameRows edge)
+                try this.showGlass(window, glass, location, alpha, true, fun () -> dimmed() @ mask)
                 finally glass.bitmap.Dispose()
             finally coverage.bitmap.Dispose()
-        | _ -> this.showGlass(window, image, location, alpha, dimmed)
+        | _ -> this.showGlass(window, image, location, alpha, false, dimmed)
 
-    member private this.showGlass(window: Window, image: Img, location: Pt, alpha: byte, dimmed: unit -> Rectangle list) =
+    member private this.showGlass(window: Window, image: Img, location: Pt, alpha: byte, whole: bool, dimmed: unit -> Rectangle list) =
         let mixed (glass: Img) =
             try window.update(glass, location, 255uy)
             finally glass.bitmap.Dispose()
-        match TabGlass.choose window.hwnd image location alpha dimmed with
+        match TabGlass.choose window.hwnd image location alpha whole dimmed with
         | TabGlass.Mixed glass -> mixed glass
         | TabGlass.AsIs -> window.update(image, location, alpha)
         | TabGlass.Host ->

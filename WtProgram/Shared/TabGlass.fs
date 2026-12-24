@@ -569,24 +569,26 @@ module TabGlass =
 
     // Coordinates run along the physical strip and across its thickness.
     // All decoration is composited below the existing body coverage mask.
-    let private titleBarPaint (tint: Color) (toolColor: Color) edge scale leading trailing (frameFirst, frameLast) width height =
+    let private titleBarPaint (tint: Color) (toolColor: Color) edge leading trailing (frameFirst, frameLast) (leadingGap, trailingGap) width height =
         let horizontal = TabEdges.runsHorizontally edge
         let length = if horizontal then width else height
-        let scale = max 0.1 scale
         let baseAlpha = TitleBarPolicy.backgroundAlpha
         let baseInk = Color.FromArgb(baseAlpha, tint)
         fun x y ->
             let along, across = if horizontal then x, y else y, x
-            let d =
-                min (if leading then float along / scale else System.Double.PositiveInfinity)
-                    (if trailing then float (length - 1 - along) / scale else System.Double.PositiveInfinity)
             // Match DrawRectangle's inclusive integer border rows and
             // one-physical-pixel pen, with no cross-axis antialiasing.
-            let arm = min (float (frameLast-frameFirst+1) / 2.0) (float length / 2.0)
-            let extension = max 0.001 (float length * 0.30)
-            let distance = d * scale
-            let progress = max 0.0 (min 1.0 ((distance-arm) / extension))
-            let fade = 1.0 - progress * progress * (3.0 - 2.0 * progress)
+            // In the free space between its end of the bar and the nearest tab
+            // or tool button, each line is solid for the first 10% and fades
+            // out over the rest.
+            let fadeFrom distance gap =
+                let gap = float gap
+                let solid = gap * 0.10
+                let progress = max 0.0 (min 1.0 ((float distance-solid) / max 0.001 (gap-solid)))
+                1.0 - progress * progress * (3.0 - 2.0 * progress)
+            let fade =
+                max (if leading then fadeFrom along leadingGap else 0.0)
+                    (if trailing then fadeFrom (length - 1 - along) trailingGap else 0.0)
             let onRow = across = frameFirst || across = frameLast
             let onSpine = (leading && along = 0) || (trailing && along = length-1)
             let strength =
@@ -596,7 +598,7 @@ module TabGlass =
                 else 0.0
             let ink, coverage = toolColor, strength
             // Empty or tiny strips never acquire an end treatment by accident.
-            if System.Double.IsInfinity d then baseInk
+            if not leading && not trailing then baseInk
             elif coverage >= 1.0 then ink
             elif coverage <= 0.0 then baseInk
             else
@@ -604,11 +606,30 @@ module TabGlass =
                 Color.FromArgb(channel baseAlpha (int ink.A), channel (int tint.R) (int ink.R),
                                channel (int tint.G) (int ink.G), channel (int tint.B) (int ink.B))
 
+    // The free length before the first body and after the last one, along the
+    // strip. The whole length at both ends when there is no body.
+    let private titleBarGaps (coverage: Img) edge =
+        let horizontal = TabEdges.runsHorizontally edge
+        let width, height = coverage.width, coverage.height
+        let length, thickness = if horizontal then width, height else height, width
+        let data = coverage.bitmap.LockBits(Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb)
+        try
+            let occupied along =
+                Seq.exists (fun across ->
+                    let x, y = if horizontal then along, across else across, along
+                    Marshal.ReadByte(data.Scan0, y * data.Stride + x * 4 + 3) >= 128uy) (seq { 0 .. thickness - 1 })
+            match Seq.tryFind occupied (seq { 0 .. length - 1 }) with
+            | None -> length, length
+            | Some first ->
+                let last = Seq.find occupied (seq { length - 1 .. -1 .. first })
+                first, length - 1 - last
+        finally coverage.bitmap.UnlockBits(data)
+
     /// Coverage is opaque inside bodies even when their source pixels are dimmed.
     /// Add glass only in uncovered space; blend antialiased fringes over that glass.
-    let titleBar (image: Img) (coverage: Img) (tint: Color) (toolColor: Color) edge scale leading trailing frameRows =
+    let titleBar (image: Img) (coverage: Img) (tint: Color) (toolColor: Color) edge leading trailing frameRows =
         if image.size <> coverage.size then invalidArg "coverage" "Coverage must match the strip size."
-        let paint = titleBarPaint tint toolColor edge scale leading trailing frameRows image.width image.height
+        let paint = titleBarPaint tint toolColor edge leading trailing frameRows (titleBarGaps coverage edge) image.width image.height
         let result = Img(image.size)
         try
             let whole = AddTabButton.titleBarRectangle true image.width image.height
@@ -716,7 +737,14 @@ module TabGlass =
     /// behind the translucent tabs, other windows included (TabGlassHost);
     /// the blurred wallpaper mixed in; the image as it is. Called on the
     /// strip window's thread, before it is drawn.
-    let choose (hwnd: nativeint) (image: Img) (location: Pt) (windowAlpha: byte) (dimmed: unit -> Rectangle list) : Shown =
+    ///
+    /// `whole`: the image has no gaps (the tab bar fills them), so the blur
+    /// goes behind all of it as one rectangle. Cut to the translucent pixels
+    /// instead, the bar's edge rows showed the lines behind them sharp: the
+    /// fading lines are too opaque for glassRuns and got no blur, and a row
+    /// left as a rectangle one pixel high had nothing to blend with.
+    /// Expects `windowAlpha` 255.
+    let choose (hwnd: nativeint) (image: Img) (location: Pt) (windowAlpha: byte) (whole: bool) (dimmed: unit -> Rectangle list) : Shown =
         let rects = lazy (dimmed())
         if windowAlpha = 0uy || (windowAlpha = 255uy && List.isEmpty rects.Value) then
             TabGlassHost.hide hwnd
@@ -728,7 +756,9 @@ module TabGlass =
                 | Some reason -> Some reason
                 | None ->
                     try
-                        let glass = PerfTrace.time "glass.host" (fun () -> glassRectsOf image windowAlpha rects.Value)
+                        let glass =
+                            if whole then [ Rectangle(0, 0, image.width, image.height) ]
+                            else PerfTrace.time "glass.host" (fun () -> glassRectsOf image windowAlpha rects.Value)
                         // An empty or too complex shape gets the wallpaper this
                         // time only: the next drawing decides again.
                         match TabGlassWay.maskRefused glass.Length TabGlassHost.MaxRects with
