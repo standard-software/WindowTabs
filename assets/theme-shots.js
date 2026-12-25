@@ -10,6 +10,7 @@
     shot.nodes.forEach(node=>{
       if(node.nodeType!==1)return;
       node.querySelectorAll('picture source').forEach(source=>{
+        if(source.dataset.light){source.srcset=source.dataset[mode];return;}
         source.srcset=delivery;
         source.type=delivery.endsWith('.webp')?'image/webp':'image/png';
       });
