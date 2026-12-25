@@ -20,6 +20,9 @@
   - Its own background and border colours for each theme
   - Show or hide it per group from the "Tab Group Behavior" menu, where
     the tool button position has moved too
+- Tab groups: the tool button position chosen for a group is now kept
+  after a restart and in workspaces; workspaces also keep "Prevent moving
+  windows and resizing them from the top"
 - Settings: the bar and its buttons are called tool buttons
 - Tabs: the default maximum width is now 150
 

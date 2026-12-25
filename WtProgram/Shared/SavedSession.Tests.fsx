@@ -77,7 +77,7 @@ let saveScreen (groups: (SavedTab list * string option * string option * Pending
                   mirrorOrder = ts |> List.map (fun t -> t.hwnd)
                   seeds = seeds
                   centeredTabEdges = []
-                  tabBarVisibility = None
+                  tabBarVisibility = None; toolbarPosition = None
                   tabPosition = pos
                   snapMargin = margin; lockPosition = None; desktop = None }
             g))
@@ -165,13 +165,13 @@ let mixedOrder =
     let byHandle = [a; b; c] |> List.map (fun t -> t.hwnd, t) |> Map.ofList
     let g : GroupToSave =
         { stripOrder = [hwnd 3; hwnd 1]; mirrorOrder = [hwnd 1; hwnd 2]
-          seeds = []; centeredTabEdges = []; tabBarVisibility = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None }
+          seeds = []; centeredTabEdges = []; tabBarVisibility = None; toolbarPosition = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None }
     (read (write (fun h -> byHandle.TryFind(h)) [g])).[0].windows
 is "which is what the save writes" ["c"; "a"; "b"] (titlesOf mixedOrder)
 let deadHandle =
     let g : GroupToSave =
         { stripOrder = [hwnd 1; hwnd 2]; mirrorOrder = []
-          seeds = []; centeredTabEdges = []; tabBarVisibility = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None }
+          seeds = []; centeredTabEdges = []; tabBarVisibility = None; toolbarPosition = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None }
     read (write (fun h -> if h = hwnd 1 then Some(tab 1 editor "a") else None) [g])
 is "a handle that is no longer a window is left out" ["a"] (titlesOf deadHandle.[0].windows)
 
@@ -244,7 +244,7 @@ printfn "   group is the plainest way of saying it is finished with."
 let emptyGroup =
     let g : GroupToSave =
         { stripOrder = [hwnd 1]; mirrorOrder = []; seeds = []
-          centeredTabEdges = []; tabBarVisibility = None; tabPosition = Some("TopLeft"); snapMargin = Some(SnapTabMarginMode.windowTabs); lockPosition = None; desktop = None }
+          centeredTabEdges = []; tabBarVisibility = None; toolbarPosition = None; tabPosition = Some("TopLeft"); snapMargin = Some(SnapTabMarginMode.windowTabs); lockPosition = None; desktop = None }
     write (fun _ -> None) [g]
 is "no group object is written" 0 emptyGroup.Count
 
@@ -299,7 +299,7 @@ printfn "   sits in the file for days, so the number in it can belong to an"
 printfn "   unrelated window by the time it is read - it is trusted only while"
 printfn "   the application still agrees."
 let reused = planOf [ { windows = [ { tab 0x101 editor "title-notes" with rect = at 0 0 } ]
-                        centeredTabEdges = []; tabBarVisibility = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None } ]
+                        centeredTabEdges = []; tabBarVisibility = None; toolbarPosition = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None } ]
                     [ liveWindow 0x101 browser "something else" (at 0 0) ]
 is "the window is not taken" None reused.[0].tabs.[0].live
 is "the entry waits for its own application instead" Waiting reused.[0].tabs.[0].outcome
@@ -308,7 +308,7 @@ is "the entry waits for its own application instead" Waiting reused.[0].tabs.[0]
 // an unrelated window of the same application take the closed tab's name,
 // colours and pin without its title ever being looked at.
 let closedByUserEntry = { tab 0x101 editor "title-notes" with closedByUser = true }
-let closedReuse = planOf [ { windows = [closedByUserEntry]; centeredTabEdges = []; tabBarVisibility = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None } ]
+let closedReuse = planOf [ { windows = [closedByUserEntry]; centeredTabEdges = []; tabBarVisibility = None; toolbarPosition = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None } ]
                          [ liveWindow 0x101 editor "title-other" None ]
 is "a closed tab does not claim a window by handle either" None closedReuse.[0].tabs.[0].live
 
@@ -324,7 +324,7 @@ printfn "        the first entry take the only window that fitted the second."
 let twinTabs = [
     { tab 0x301 terminal "title-terminal" with align = Some(AlignLeft); isPinned = true; rect = at 0 0 }
     { tab 0x302 terminal "title-terminal" with align = Some(AlignRight); rect = at 500 0 } ]
-let twinsFile = [ { windows = twinTabs; centeredTabEdges = []; tabBarVisibility = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None } ]
+let twinsFile = [ { windows = twinTabs; centeredTabEdges = []; tabBarVisibility = None; toolbarPosition = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None } ]
 // Enumerated in the other order on purpose: the answer must come from the
 // rectangles, not from the order Windows happened to list the windows in.
 let twinsHome = planOf twinsFile [ liveWindow 0x402 terminal "title-terminal" (at 500 0)
@@ -349,7 +349,7 @@ printfn "        taken in saved order against the order the windows came in,"
 printfn "        so the answer is at least the same every time."
 let twinsNowhere () =
     planOf [ { windows = twinTabs |> List.map (fun t -> { t with rect = None })
-               centeredTabEdges = []; tabBarVisibility = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None } ]
+               centeredTabEdges = []; tabBarVisibility = None; toolbarPosition = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None } ]
            [ liveWindow 0x401 terminal "title-terminal" None
              liveWindow 0x402 terminal "title-terminal" None ]
 is "saved order against arrival order"
@@ -382,7 +382,7 @@ printfn "        alike - and otherwise held back."
 let renamedTwins (a: string) (b: string) =
     planOf [ { windows = [ { tab 0x301 terminal "title-terminal" with renamedTabName = Some(a); rect = None }
                            { tab 0x302 terminal "title-terminal" with renamedTabName = Some(b); rect = None } ]
-               centeredTabEdges = []; tabBarVisibility = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None } ]
+               centeredTabEdges = []; tabBarVisibility = None; toolbarPosition = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None } ]
            [ liveWindow 0x401 terminal "title-terminal" None
              liveWindow 0x402 terminal "title-terminal" None ]
 is "twins that agree keep the name"
@@ -403,7 +403,7 @@ is "and the entries say so, for a claim that arrives later"
 let waitingTwins (a: string) (b: string) =
     planOf [ { windows = [ { tab 0x301 terminal "title-terminal" with renamedTabName = Some(a) }
                            { tab 0x302 terminal "title-terminal" with renamedTabName = Some(b) } ]
-               centeredTabEdges = []; tabBarVisibility = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None } ]
+               centeredTabEdges = []; tabBarVisibility = None; toolbarPosition = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None } ]
            []
 is "waiting twins that agree may hand their name over when claimed"
     [true; true] ((waitingTwins "work" "work").[0].tabs |> List.map (fun t -> t.stateIsCertain))
@@ -415,8 +415,8 @@ is "and both are still waiting, with their names intact"
 printfn ""
 printfn "    (e) Cross-group identities use position, then saved order."
 let crossGroup =
-    planOf [ { windows = [tab 0x301 terminal "title-terminal"]; centeredTabEdges = []; tabBarVisibility = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None }
-             { windows = [tab 0x302 terminal "title-terminal"]; centeredTabEdges = []; tabBarVisibility = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None } ]
+    planOf [ { windows = [tab 0x301 terminal "title-terminal"]; centeredTabEdges = []; tabBarVisibility = None; toolbarPosition = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None }
+             { windows = [tab 0x302 terminal "title-terminal"]; centeredTabEdges = []; tabBarVisibility = None; toolbarPosition = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None } ]
            [ liveWindow 0x401 terminal "title-terminal" None ]
 is "first saved group takes the first arrival"
     [Some(hwnd 0x401); None] (crossGroup |> List.map (fun g -> g.tabs.[0].live))
@@ -441,7 +441,7 @@ let waitingWriteBack (groups: SavedGroup list) =
                       seeds = g.tabs
                               |> List.filter (fun t -> t.outcome = Waiting || t.outcome = Ambiguous)
                               |> List.map pendingOfPlanned
-                      centeredTabEdges = g.centeredTabEdges; tabBarVisibility = g.tabBarVisibility; tabPosition = g.tabPosition
+                      centeredTabEdges = g.centeredTabEdges; tabBarVisibility = g.tabBarVisibility; toolbarPosition = g.toolbarPosition; tabPosition = g.tabPosition
                       snapMargin = g.snapMargin; lockPosition = g.lockPosition; desktop = g.desktop }
                 gs))
 let cycle1 = asText (waitingWriteBack (loadText screenText))
@@ -495,7 +495,7 @@ printfn "    has not stays in it."
 let waitedFile (days: float) (byUser: bool) =
     [ { windows = [ { tab 0x301 terminal "title-terminal" with
                         seedSince = Some(daysAgo days); closedByUser = byUser } ]
-        centeredTabEdges = []; tabBarVisibility = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None } ]
+        centeredTabEdges = []; tabBarVisibility = None; toolbarPosition = None; tabPosition = None; snapMargin = None; lockPosition = None; desktop = None } ]
 is "a seed of 31 days is dropped" Expired ((planOf (waitedFile 31.0 false) []).[0].tabs.[0].outcome)
 is "a seed of 29 days waits on" Waiting ((planOf (waitedFile 29.0 false) []).[0].tabs.[0].outcome)
 is "a closed tab of 9 days is dropped" Expired ((planOf (waitedFile 9.0 true) []).[0].tabs.[0].outcome)
@@ -602,7 +602,7 @@ is "however late the rest start, the group ends up in the saved order"
 printfn "14. Shared windows retain one assignment per saved handle."
 let sharedTab n = { tab n terminal "same" with onAllDesktops = true }
 let sharedGroup desktop tabs : SavedGroup =
-    { windows = tabs; centeredTabEdges = []; tabBarVisibility = None; tabPosition = None; snapMargin = None
+    { windows = tabs; centeredTabEdges = []; tabBarVisibility = None; toolbarPosition = None; tabPosition = None; snapMargin = None
       lockPosition = None; desktop = Some desktop }
 let sharedA = sharedTab 1
 let sharedB = sharedTab 2
@@ -839,7 +839,7 @@ do
     let b = tab 902 "other.exe" "title-2"
     let c = tab 903 "app.exe" "title-1"
     let make ts : SavedGroup =
-        { windows=ts; centeredTabEdges=[]; tabBarVisibility=None; tabPosition=None; snapMargin=None; lockPosition=None; desktop=None }
+        { windows=ts; centeredTabEdges=[]; tabBarVisibility=None; toolbarPosition = None; tabPosition=None; snapMargin=None; lockPosition=None; desktop=None }
     let groups = [make [a;b]; make [c]]
     let windows = [liveWindow 903 "app.exe" "title-1" None
                    liveWindow 902 "other.exe" "title-2" None
@@ -884,7 +884,7 @@ do
         (pairs [point 0.;point 100.;point 200.] [point 201.;point 2.] |> List.map (fun p -> p.distance,p.candidates))
     let make n rect : SavedGroup =
         { windows=[{tab n "app.exe" "title-1" with rect=Some rect}]
-          centeredTabEdges=[]; tabBarVisibility=None; tabPosition=None; snapMargin=None; lockPosition=None; desktop=None }
+          centeredTabEdges=[]; tabBarVisibility=None; toolbarPosition = None; tabPosition=None; snapMargin=None; lockPosition=None; desktop=None }
     let groups = [make 901 (0,0,20,20);make 902 (0,0,200,20)]
     let arrivals = [liveWindow 904 "app.exe" "title-1" (Some(90,0,20,20))
                     liveWindow 903 "app.exe" "title-1" (Some(0,0,20,20))]
@@ -907,7 +907,7 @@ for visibility in [None; Some false; Some true] do
     let savedTab = tab 950 "app.exe" "title-1"
     let g : GroupToSave =
         { stripOrder=[savedTab.hwnd]; mirrorOrder=[]; seeds=[]
-          centeredTabEdges=[]; tabBarVisibility=visibility
+          centeredTabEdges=[]; tabBarVisibility=visibility; toolbarPosition=None
           tabPosition=None; snapMargin=None; lockPosition=None; desktop=None }
     let saved = write (fun _ -> Some savedTab) [g]
     is "visibility key omitted only for inheritance" visibility.IsNone (isNull saved.[0].["showTabBar"])
@@ -919,6 +919,28 @@ for visibility in [None; Some false; Some true] do
 for json in ["[]"; "{}"; "{\"showTabBar\":null}"; "{\"showTabBar\":0}"; "{\"showTabBar\":\"false\"}"; "{\"showTabBar\":{}}"; "{\"showTabBar\":[]}"] do
     is "old and malformed visibility follows settings" None (groupTabBarVisibility (JToken.Parse json))
 is "visibility key case insensitive" (Some false) (groupTabBarVisibility (JObject.Parse "{\"SHOWTABBAR\":false}"))
+
+// Both live and waiting groups preserve explicit toolbar choices independently.
+for position in None :: (toolButtonPositions |> List.map Some) do
+    for visibility in [None; Some false; Some true] do
+        let savedTab = tab 1 "app.exe" "title-1"
+        let group : GroupToSave =
+            { stripOrder=[savedTab.hwnd]; mirrorOrder=[]; seeds=[]
+              centeredTabEdges=[]; tabBarVisibility=visibility; toolbarPosition=position
+              tabPosition=None; snapMargin=None; lockPosition=None; desktop=None }
+        let json = write (fun _ -> Some savedTab) [group]
+        is "toolbar session key omitted only for inheritance" position.IsNone (isNull json.[0].["toolButtonsPosition"])
+        let loaded = json |> string |> loadText
+        is "toolbar session round trip" position loaded.Head.toolbarPosition
+        is "toolbar restore plan" position (planOf loaded []).Head.toolbarPosition
+        let waiting = waitingWriteBack loaded |> string |> loadText
+        is "toolbar waiting second restart" position waiting.Head.toolbarPosition
+        is "toolbar save preserves visibility" visibility waiting.Head.tabBarVisibility
+for raw in ["null"; "true"; "12"; "{}"; "[]"; "\"unknown\""] do
+    let json = JArray.Parse("""[{"windows":[{"hwnd":1}]}]""")
+    json.[0].["toolButtonsPosition"] <- JToken.Parse raw
+    is "session invalid toolbar inherits" None (read json).Head.toolbarPosition
+is "session old toolbar inherits" None (read (JArray.Parse("""[{"windows":[{"hwnd":1}]}]"""))).Head.toolbarPosition
 
 if failures = 0 then printfn "%d checks, all passed." checks
 else printfn "%d checks, %d FAILED." checks failures

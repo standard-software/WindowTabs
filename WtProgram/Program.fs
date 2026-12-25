@@ -106,6 +106,7 @@ type ClosedTabInfo = {
     tabEdge: TabEdges.Edge
     centeredTabEdges: Set<TabEdges.Edge>
     tabBarVisibility: bool option
+    toolbarPosition: string option
     groupRef: GroupRef
     tabIndex: int
     closedHwnd: IntPtr
@@ -451,7 +452,7 @@ type Program() as this =
     // auto-grouping, which knows nothing of what was saved, so without this
     // the group came back on the default side of its windows and lost the
     // setting again at the next save.
-    let seededGroupSettings = Cell.create(Map2() : Map2<IntPtr, string option * string option * bool option * string list * bool option>)
+    let seededGroupSettings = Cell.create(Map2() : Map2<IntPtr, string option * string option * bool option * string list * bool option * string option>)
     // The virtual desktop such a group belongs to, as the file names it.
     let seededGroupDesktops = Cell.create(Map2() : Map2<IntPtr, string>)
     // Maps a restored window's NEW hwnd to the hwnd it had before closing, so
@@ -468,7 +469,7 @@ type Program() as this =
     let restoredFromMap = System.Collections.Concurrent.ConcurrentDictionary<IntPtr, IntPtr>()
     // Temporary storage for tab group configuration (used during disable/enable)
     // Keep each group's own tab state as well as its home and settings.
-    let savedTabGroups = Cell.create<List2<SavedTabState.SavedTab list * string * string * bool * Guid option * Set<TabEdges.Edge> * bool option>>(List2())
+    let savedTabGroups = Cell.create<List2<SavedTabState.SavedTab list * string * string * bool * Guid option * Set<TabEdges.Edge> * bool option * string option>>(List2())
     let windowNameOverride = Cell.create(Map2())
     let windowNameOverrideSnapshot = windowNameOverride.createSnapshot()
     // Global per-HWND storage for fill color, underline color and pinned state (persists across group transfers)
@@ -704,16 +705,23 @@ type Program() as this =
         TabEdgeSettings.changed.Publish.Add(fun root ->
             let shown = TabEdgeSettings.showTitleBar root
             let position = (TabEdgeSettings.toolButtons root).position
+            let allowed = TabEdgeSettings.allowedOf root
             invoker.asyncInvoke(fun () ->
+                // As in live groups, losing the edge to "first" is not a new choice.
+                previousToolbarPosition <- TabEdgeSettings.normalizeToolButtonPosition allowed previousToolbarPosition
                 if previousToolbarPosition <> position then pendingDetachedToolbars.set(Map2<IntPtr, string>())
-                if previousTabBarVisibility <> shown then
-                    pendingDetachedTabBars.set(Map2<IntPtr, bool>())
-                    let clear (info: ClosedTabInfo) = { info with tabBarVisibility = None }
+                if previousTabBarVisibility <> shown then pendingDetachedTabBars.set(Map2<IntPtr, bool>())
+                if previousToolbarPosition <> position || previousTabBarVisibility <> shown then
+                    let tabBar = TabEdgeSettings.titleBarOverrideAfterChange previousTabBarVisibility shown
+                    let toolbar = TabEdgeSettings.toolButtonOverrideAfterChange previousToolbarPosition position
+                    let clear (info: ClosedTabInfo) =
+                        { info with tabBarVisibility = tabBar info.tabBarVisibility
+                                    toolbarPosition = toolbar info.toolbarPosition }
                     closedTabCache.map(List.map clear)
                     windowLastGroup.map(fun m -> Map2(m.items.map(fun (key, info) -> key, clear info)))
                     pendingClosedTabRestores.map(fun m -> Map2(m.items.map(fun (key, info) -> key, clear info)))
-                    seededGroupSettings.map(fun m -> Map2(m.items.map(fun (key, (p, m, l, c, _)) -> key, (p, m, l, c, None))))
-                    savedTabGroups.map(fun groups -> groups.map(fun (t, p, m, l, h, c, _) -> t, p, m, l, h, c, None))
+                    seededGroupSettings.map(fun m -> Map2(m.items.map(fun (key, (p, m, l, c, b, t)) -> key, (p, m, l, c, tabBar b, toolbar t))))
+                    savedTabGroups.map(fun groups -> groups.map(fun (t, p, m, l, h, c, b, buttons) -> t, p, m, l, h, c, tabBar b, toolbar buttons))
                 previousTabBarVisibility <- shown
                 previousToolbarPosition <- position))
         TabEdgeSettings.placementChanged.Publish.Add(fun changes ->
@@ -741,12 +749,12 @@ type Program() as this =
             windowLastGroup.map(fun m -> Map2(m.items.map(fun (key, info) -> key, update info)))
             pendingClosedTabRestores.map(fun m -> Map2(m.items.map(fun (key, info) -> key, update info)))
             pendingDetachedCenteredEdges.map(fun m -> Map2(m.items.map(fun (key, edges) -> key, apply edges)))
-            seededGroupSettings.map(fun m -> Map2(m.items.map(fun (key, (position, margin, locked, names, tabBar)) ->
-                key, (TabEdgeSettings.applySavedGroupPosition changes position, margin, locked, names |> TabEdges.centeredFromNames |> apply |> TabEdges.centeredNames, tabBar))))
-            savedTabGroups.map(fun groups -> groups.map(fun (tabs, position, margin, locked, home, edges, tabBar) ->
+            seededGroupSettings.map(fun m -> Map2(m.items.map(fun (key, (position, margin, locked, names, tabBar, toolbar)) ->
+                key, (TabEdgeSettings.applySavedGroupPosition changes position, margin, locked, names |> TabEdges.centeredFromNames |> apply |> TabEdges.centeredNames, tabBar, toolbar))))
+            savedTabGroups.map(fun groups -> groups.map(fun (tabs, position, margin, locked, home, edges, tabBar, toolbar) ->
                 tabs |> List.map (TabEdgeSettings.applySavedTabPlacement changes),
                 TabEdgeSettings.applySavedGroupPosition changes (Some position) |> Option.get,
-                margin, locked, home, apply edges, tabBar))
+                margin, locked, home, apply edges, tabBar, toolbar))
             Services.desktop.groups.iter(fun group ->
                 match group with
                 | :? GroupInfo as info ->
@@ -1265,6 +1273,7 @@ type Program() as this =
                             | None -> owning |> Option.map inGroup |> Option.defaultValue TabEdges.Edge.Top
                     centeredTabEdges = owningGroup |> Option.map (fun g -> g.centeredTabEdges) |> Option.defaultWith (fun () -> windowLastGroup.value.tryFind(hwnd) |> Option.map (fun info -> info.centeredTabEdges) |> Option.defaultValue Set.empty)
                     tabBarVisibility = owningGroup |> Option.map (fun g -> g.tabBarVisibility) |> Option.defaultWith (fun () -> windowLastGroup.value.tryFind(hwnd) |> Option.bind (fun info -> info.tabBarVisibility))
+                    toolbarPosition = owningGroup |> Option.map (fun g -> g.toolbarPosition) |> Option.defaultWith (fun () -> windowLastGroup.value.tryFind(hwnd) |> Option.bind (fun info -> info.toolbarPosition))
                     groupRef = LiveStrip(groupHwnd)
                     tabIndex = tabIndex
                     closedHwnd = hwnd
@@ -1309,9 +1318,10 @@ type Program() as this =
     // been bound to it.
     member private this.applySeededGroupSettings(token: IntPtr, g: IGroup) =
         match seededGroupSettings.value.tryFind(token) with
-        | Some(pos, margin, locked, centered, tabBar) ->
+        | Some(pos, margin, locked, centered, tabBar, toolbar) ->
             g.centeredTabEdges <- TabEdges.centeredFromNames centered
             g.tabBarVisibility <- tabBar
+            g.toolbarPosition <- toolbar
             pos |> Option.iter (fun p -> g.perGroupTabPositionValue <- p)
             margin |> Option.iter (fun m -> g.snapTabMarginMode <- m)
             locked |> Option.iter (fun l -> g.lockWindowPosition <- l)
@@ -2375,6 +2385,7 @@ type Program() as this =
                             tabEdge = this.windowEdgeInGroup(gi, hwnd)
                             centeredTabEdges = gi.centeredTabEdges
                             tabBarVisibility = gi.tabBarVisibility
+                            toolbarPosition = gi.toolbarPosition
                             groupRef = LiveStrip(groupHwnd)
                             tabIndex = ownIndex
                             closedHwnd = hwnd
@@ -2531,6 +2542,7 @@ type Program() as this =
             if isNewGroup then
                 group.centeredTabEdges <- info.centeredTabEdges |> Set.filter ((=) info.tabEdge)
                 group.tabBarVisibility <- info.tabBarVisibility
+                group.toolbarPosition <- info.toolbarPosition
             if not isNewGroup && this.isInfoGroup group info then
                 pendingClosedTabRestores.map(fun m -> m.add hwnd info)
                 RestoreTrace.log (fun () -> sprintf "return hwnd=%X to group=%X rank=%d" (hwnd.ToInt64()) ((groupRefHandle info.groupRef).ToInt64()) info.tabIndex)
@@ -2586,7 +2598,8 @@ type Program() as this =
         if isNewGroup && not isDropped then
             returningState |> Option.iter (fun info ->
                 group.centeredTabEdges <- info.centeredTabEdges
-                group.tabBarVisibility <- info.tabBarVisibility)
+                group.tabBarVisibility <- info.tabBarVisibility
+                group.toolbarPosition <- info.toolbarPosition)
         // Capture restore correspondence on the main thread; the insertion
         // callback must not read the mutable dictionary from the group thread.
         let restoreOrder =
@@ -3763,6 +3776,7 @@ type Program() as this =
                           seeds = seeds
                           centeredTabEdges = TabEdges.centeredNames gi.centeredTabEdges
                           tabBarVisibility = gi.tabBarVisibility
+                          toolbarPosition = gi.toolbarPosition
                           tabPosition = Some(gi.perGroupTabPositionValue)
                           snapMargin = Some(gi.snapTabMarginMode)
                           lockPosition = Some(gi.lockWindowPosition)
@@ -3796,16 +3810,17 @@ type Program() as this =
                         // The group's own settings go with it. Read from the
                         // live group above, they have no live group to be read
                         // from here, and a second restart would have lost them.
-                        let pos, margin, locked, centered, tabBar =
+                        let pos, margin, locked, centered, tabBar, toolbar =
                             match seededGroupSettings.value.tryFind(token) with
-                            | Some(p, m, l, c, b) -> p, m, l, c, b
-                            | None -> None, None, None, [], None
+                            | Some(p, m, l, c, b, t) -> p, m, l, c, b, t
+                            | None -> None, None, None, [], None, None
                         let group : SavedSession.GroupToSave =
                             { stripOrder = []
                               mirrorOrder = []
                               seeds = entries
                               centeredTabEdges = centered
                               tabBarVisibility = tabBar
+                              toolbarPosition = toolbar
                               tabPosition = pos
                               snapMargin = margin
                               lockPosition = locked
@@ -4044,6 +4059,7 @@ type Program() as this =
                         // A saved group default is also known before any tab joins.
                         group.centeredTabEdges <- TabEdges.centeredFromNames g.centeredTabEdges
                         group.tabBarVisibility <- g.tabBarVisibility
+                        group.toolbarPosition <- g.toolbarPosition
                         g.tabPosition |> Option.iter (fun pos -> group.perGroupTabPositionValue <- pos)
                         matched |> List.iter (fun t ->
                             let hwnd = t.live.Value
@@ -4124,7 +4140,7 @@ type Program() as this =
                                                         (createdGroup.IsSome)
                                                         (g.savedOrder |> List.map (fun h -> sprintf "%X" (h.ToInt64())) |> String.concat ","))
                     if g.token <> IntPtr.Zero then
-                        seededGroupSettings.map(fun m -> m.add g.token (g.tabPosition, g.snapMargin, g.lockPosition, g.centeredTabEdges, g.tabBarVisibility))
+                        seededGroupSettings.map(fun m -> m.add g.token (g.tabPosition, g.snapMargin, g.lockPosition, g.centeredTabEdges, g.tabBarVisibility, g.toolbarPosition))
                         homes.[gi] |> Option.iter (fun h ->
                             seededGroupDesktops.map(fun m -> m.add g.token (VirtualDesktopGroups.formatDesktop h)))
                         (match createdGroup with
@@ -4193,6 +4209,7 @@ type Program() as this =
                                         tabEdge = TabEdges.edgeOfSaved p.tab.edge
                                         centeredTabEdges = TabEdges.centeredFromNames g.centeredTabEdges
                                         tabBarVisibility = g.tabBarVisibility
+                                        toolbarPosition = g.toolbarPosition
                                         groupRef = SavedToken(g.token)
                                         tabIndex = p.rank
                                         closedHwnd = p.tab.hwnd
@@ -4595,7 +4612,7 @@ type Program() as this =
                             RestoreTrace.log (fun () ->
                                 sprintf "disable-snapshot token=%X rank=%d hwnd=%X reason=saved"
                                     (int64 token) rank (int64 tab.hwnd)))
-                        (tabs, gi.perGroupTabPositionValue, gi.snapTabMarginMode, gi.lockWindowPosition, gi.desktopHome, gi.centeredTabEdges, gi.tabBarVisibility))
+                        (tabs, gi.perGroupTabPositionValue, gi.snapTabMarginMode, gi.lockWindowPosition, gi.desktopHome, gi.centeredTabEdges, gi.tabBarVisibility, gi.toolbarPosition))
                 savedTabGroups.set(List2(groupConfigs))
 
                 // Set disabled state before destroying groups
@@ -4632,7 +4649,7 @@ type Program() as this =
                 needsRestoreOnStartup.set(false)
 
                 // Restore saved tab groups
-                savedTabGroups.value.iter <| fun (tabs, savedTabPos, savedSnapMargin, savedLockPosition, home, centered, tabBar) ->
+                savedTabGroups.value.iter <| fun (tabs, savedTabPos, savedSnapMargin, savedLockPosition, home, centered, tabBar, toolbar) ->
                     let token = tabs |> List.tryHead |> Option.map (fun t -> t.hwnd) |> Option.defaultValue IntPtr.Zero
                     let trace rank hwnd reason =
                         RestoreTrace.log (fun () ->
@@ -4650,6 +4667,7 @@ type Program() as this =
                         let group = Services.desktop.createGroup()
                         group.centeredTabEdges <- centered
                         group.tabBarVisibility <- tabBar
+                        group.toolbarPosition <- toolbar
                         group.perGroupTabPositionValue <- savedTabPos
                         group.snapTabMarginMode <- savedSnapMargin
                         group.lockWindowPosition <- savedLockPosition

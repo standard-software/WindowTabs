@@ -250,14 +250,57 @@ let saved () =
  let root = JObject.Parse("""{"SavedTabGroupsForRestart":[{"showTabBar":false,"windows":[1]},{"windows":[]},[2],null],"Workspaces":[{"showTabBar":false}]}""")
  TabEdgeSettings.writeTitleBar root true
  root
-let unchangedSaved = TabEdgeSettings.withSavedTabBarVisibility (saved()) (saved())
+let unchangedSaved = TabEdgeSettings.withSavedGroupDefaults (saved()) (saved())
 check "unrelated edit keeps saved group visibility" true (JToken.DeepEquals(saved(), unchangedSaved))
 let hiddenBar = saved()
 TabEdgeSettings.writeTitleBar hiddenBar false
-let clearedSaved = TabEdgeSettings.withSavedTabBarVisibility (saved()) hiddenBar
+let clearedSaved = TabEdgeSettings.withSavedGroupDefaults (saved()) hiddenBar
 check "saved group visibility cleared" true (isNull (clearedSaved.["SavedTabGroupsForRestart"].[0].["showTabBar"]))
 check "saved group windows kept" 1 (clearedSaved.["SavedTabGroupsForRestart"].[0].["windows"].[0].Value<int>())
 check "workspace visibility kept" false (clearedSaved.["Workspaces"].[0].["showTabBar"].Value<bool>())
 check "tab bar setting kept" false (TabEdgeSettings.showTitleBar clearedSaved)
-check "no saved groups" false (TabEdgeSettings.showTitleBar (TabEdgeSettings.withSavedTabBarVisibility (saved()) (JObject.Parse("""{"TitleBar":{"show":false}}"""))))
+check "no saved groups" false (TabEdgeSettings.showTitleBar (TabEdgeSettings.withSavedGroupDefaults (saved()) (JObject.Parse("""{"TitleBar":{"show":false}}"""))))
 printfn "PASS: saved group visibility follows a changed default"
+
+// Defaults clear only their own override, including groups not loaded while disabled.
+check "persisted toolbar choices match settings" TabEdgeSettings.toolButtonPositions SavedTabState.toolButtonPositions
+for changeBar in [false; true] do
+ for changeToolbar in [false; true] do
+  for position in None :: (TabEdgeSettings.toolButtonPositions |> List.map Some) do
+   for visibility in [None; Some false; Some true] do
+    let before = JObject.Parse("""{"SavedTabGroupsForRestart":[{"windows":[1]},[],null],"workspaces":[{"groups":[{"windows":[],"lockWindowPosition":true,"snapTabMarginMode":"all"}]}]}""")
+    let group = before.["SavedTabGroupsForRestart"].[0] :?> JObject
+    SavedTabState.writeToolbarPosition position group
+    SavedTabState.writeTabBarVisibility visibility group
+    let workspace = before.["workspaces"].[0].["groups"].[0] :?> JObject
+    SavedTabState.writeToolbarPosition position workspace
+    SavedTabState.writeTabBarVisibility visibility workspace
+    TabEdgeSettings.writeTitleBar before true
+    TabEdgeSettings.writeToolButtons before { defaults with position="first" }
+    let next = before.DeepClone() :?> JObject
+    TabEdgeSettings.writeTitleBar next (not changeBar)
+    TabEdgeSettings.writeToolButtons next { defaults with position=(if changeToolbar then "none" else "first"); settingsButton=false }
+    let nextCopy = next.DeepClone()
+    let result = TabEdgeSettings.withSavedGroupDefaults before next
+    let restored = result.["SavedTabGroupsForRestart"].[0]
+    check "saved toolbar only clears on position edit" (if changeToolbar then None else position) (SavedTabState.groupToolbarPosition restored)
+    check "saved visibility only clears on visibility edit" (if changeBar then None else visibility) (SavedTabState.groupTabBarVisibility restored)
+    check "workspace behavior survives default edits" true (JToken.DeepEquals(before.["workspaces"], result.["workspaces"]))
+    check "default edit leaves input unchanged" true (JToken.DeepEquals(nextCopy, next))
+    check "cached toolbar uses same rule" (SavedTabState.groupToolbarPosition restored)
+        (TabEdgeSettings.toolButtonOverrideAfterChange "first" (if changeToolbar then "none" else "first") position)
+    check "cached visibility uses same rule" (SavedTabState.groupTabBarVisibility restored)
+        (TabEdgeSettings.titleBarOverrideAfterChange true (not changeBar) visibility)
+printfn "PASS: independent group overrides and saved workspace preservation"
+
+// Turning an edge off moves the default to "first"; that is not a new choice.
+let leftDefault = JObject.Parse("""{"TabEdges":["Top","Left"],"ToolButtonsPosition":"Left","SavedTabGroupsForRestart":[{"toolButtonsPosition":"Top"}]}""")
+check "left default is in use" "Left" (TabEdgeSettings.toolButtons leftDefault).position
+let leftOff = leftDefault.DeepClone() :?> JObject
+leftOff.["TabEdges"] <- JArray("Top")
+let savedPosition (root: JObject) = SavedTabState.groupToolbarPosition root.["SavedTabGroupsForRestart"].[0]
+check "edge turned off keeps saved toolbar" (Some "Top") (savedPosition (TabEdgeSettings.withSavedGroupDefaults leftDefault leftOff))
+let leftToNone = leftOff.DeepClone() :?> JObject
+leftToNone.["ToolButtonsPosition"] <- JValue("none")
+check "edge turned off with a new position clears saved toolbar" None (savedPosition (TabEdgeSettings.withSavedGroupDefaults leftDefault leftToNone))
+printfn "PASS: turning an edge off keeps saved toolbar choices"

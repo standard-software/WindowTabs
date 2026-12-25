@@ -257,6 +257,8 @@ and
     // Missing in older workspaces: keep the new group's current default.
     member val snapTabMarginMode : string option = None with get, set
     member val tabBarVisibility : bool option = None with get, set
+    member val toolbarPosition : string option = None with get, set
+    member val lockWindowPosition : bool option = None with get, set
     
     interface IWorkspaceNode with
         member x.showSettings = false
@@ -283,6 +285,8 @@ and
         this.snapTabMarginMode |> Option.iter (fun mode ->
             SnapTabMarginMode.writeJson "snapTabHeightMargin" "snapTabMarginMode" mode groupObj)
         SavedTabState.writeTabBarVisibility this.tabBarVisibility groupObj
+        SavedTabState.writeToolbarPosition this.toolbarPosition groupObj
+        this.lockWindowPosition |> Option.iter (fun locked -> groupObj.Add("lockWindowPosition", JValue(locked)))
         groupObj
 
     static member deserialize(obj:JObject) =
@@ -301,6 +305,8 @@ and
         obj.getObjectArray("windows").Value.map(WorkspaceWindow.deserialize).iter(group.addWindow)
         group.snapTabMarginMode <- SavedTabState.groupSnapMarginMode obj
         group.tabBarVisibility <- SavedTabState.groupTabBarVisibility obj
+        group.toolbarPosition <- SavedTabState.groupToolbarPosition obj
+        group.lockWindowPosition <- SavedTabState.groupLockPosition obj
         group
 
 
@@ -461,6 +467,8 @@ type WorkspaceModel() as this =
                 name = sprintf "Group %d" (i + 1),
                 snapTabMarginMode = Some group.snapTabMarginMode,
                 tabBarVisibility = group.tabBarVisibility,
+                toolbarPosition = group.toolbarPosition,
+                lockWindowPosition = Some group.lockWindowPosition,
                 // Read in the DPI-unaware coordinate space - see the comment
                 // on restoreWorkspace below. GetWindowPlacement answers in the
                 // caller's space, and this rectangle goes straight into
@@ -662,6 +670,9 @@ type WorkspaceModel() as this =
                         trace index "create" "end" members
                         onGroup false index "add" members (destination :?> GroupInfo) (fun group ->
                             group.setTabBarVisibility((groupInfo :?> WorkspaceGroup).tabBarVisibility)
+                            group.setToolbarPosition((groupInfo :?> WorkspaceGroup).toolbarPosition)
+                            (groupInfo :?> WorkspaceGroup).lockWindowPosition
+                            |> Option.iter (fun locked -> group.lockWindowPosition <- locked)
                             (groupInfo :?> WorkspaceGroup).snapTabMarginMode
                             |> Option.iter (fun margin -> group.snapTabMarginMode <- margin)
                             // OS owns thread-affine caches; never use the model's OS here.

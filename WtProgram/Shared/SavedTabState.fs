@@ -319,6 +319,20 @@ module SavedTabState =
         group.Remove("centeredTabEdges") |> ignore
         if not valid.IsEmpty then group.Add("centeredTabEdges", JArray(valid |> List.map JValue))
 
+    // Shared with TabEdgeSettings so persisted overrides use the same choices.
+    let toolButtonPositions = [ "none"; "first"; "Top"; "Left"; "Right"; "Bottom" ]
+
+    let groupToolbarPosition (groupToken: JToken) =
+        match groupToken with
+        | :? JObject as g -> stringOf g "toolButtonsPosition" |> Option.filter (fun p -> List.contains p toolButtonPositions)
+        | _ -> None
+
+    let writeToolbarPosition (value: string option) (group: JObject) =
+        group.Properties() |> Seq.filter (fun p -> String.Equals(p.Name, "toolButtonsPosition", StringComparison.OrdinalIgnoreCase))
+        |> Seq.toList |> List.iter (fun p -> p.Remove())
+        value |> Option.filter (fun p -> List.contains p toolButtonPositions)
+        |> Option.iter (fun position -> group.Add("toolButtonsPosition", JValue(position)))
+
     let groupTabBarVisibility (groupToken: JToken) =
         match groupToken with
         | :? JObject as g -> boolOf g "showTabBar"

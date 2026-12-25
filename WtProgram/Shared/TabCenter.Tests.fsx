@@ -100,7 +100,7 @@ for names in [[];["Top"];["Left";"Bottom"];["Top";"Left";"Right";"Bottom"]] do
     equal "state names round trip" names (centeredFromNames names |> centeredNames)
     let tab = SavedTabState.ofJson (JObject.Parse("{\"hwnd\":1}")) |> Option.get
     let g : SavedSession.GroupToSave =
-        {stripOrder=[IntPtr 1];mirrorOrder=[];seeds=[];tabBarVisibility=None;centeredTabEdges=names;tabPosition=None;snapMargin=None;lockPosition=None;desktop=None}
+        {stripOrder=[IntPtr 1];mirrorOrder=[];seeds=[];tabBarVisibility=None; toolbarPosition = None;centeredTabEdges=names;tabPosition=None;snapMargin=None;lockPosition=None;desktop=None}
     let saved = SavedSession.write (fun _ -> Some tab) [g]
     let read = SavedSession.read (JArray.Parse(saved.ToString()))
     equal "session read" names read.Head.centeredTabEdges
@@ -121,11 +121,20 @@ let stateOf h =
     let n = int h
     Some {SavedTabState.ofHwnd h with isPinned=(n=1 || n=3);align=Some(if n<=2 then SavedTabState.AlignLeft else SavedTabState.AlignRight)}
 let saveGroup : SavedSession.GroupToSave =
-    {stripOrder=orderedIds;mirrorOrder=[];seeds=[];tabBarVisibility=None;centeredTabEdges=["Top";"Left"];tabPosition=None;snapMargin=None;lockPosition=None;desktop=None}
+    {stripOrder=orderedIds;mirrorOrder=[];seeds=[];tabBarVisibility=None; toolbarPosition = None;centeredTabEdges=["Top";"Left"];tabPosition=None;snapMargin=None;lockPosition=None;desktop=None}
 let roundTrip = SavedSession.write stateOf [saveGroup] |> fun json -> SavedSession.read (JArray.Parse(json.ToString()))
 equal "mixed compatibility alignments keep saved central order" orderedIds (roundTrip.Head.windows |> List.map(fun t -> t.hwnd))
 let seed : SavedSession.PendingTab = {tab=stateOf(IntPtr 1) |> Option.get;rank=0;isRestoreSeed=true}
 let waiting = {saveGroup with stripOrder=[];seeds=[seed]}
 let waitingRead = SavedSession.write (fun _ -> None) [waiting] |> SavedSession.read
 equal "seed-only group keeps empty centered edges" ["Top";"Left"] waitingRead.Head.centeredTabEdges
+printfn "%d total checks passed" checks
+
+// Centering and toolbar overrides remain independent during seed-only saves.
+for position in None :: (SavedTabState.toolButtonPositions |> List.map Some) do
+    let group = { waiting with toolbarPosition=position; tabBarVisibility=Some false }
+    let restored = SavedSession.write (fun _ -> None) [group] |> SavedSession.read
+    equal "waiting centered group toolbar round trip" position restored.Head.toolbarPosition
+    equal "toolbar preserves centered edges" group.centeredTabEdges restored.Head.centeredTabEdges
+    equal "toolbar preserves hidden tab bar" (Some false) restored.Head.tabBarVisibility
 printfn "%d total checks passed" checks

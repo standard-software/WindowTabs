@@ -121,3 +121,37 @@ for value in ["null"; "0"; "\"false\""; "[]"; "{}"] do
     equal "invalid workspace visibility inherits" None (WorkspaceGroup.deserialize json).tabBarVisibility
 equal "old workspace visibility inherits" None oldGroup.tabBarVisibility
 printfn "PASS: workspace visibility round trips and old or malformed data"
+
+// All group behavior options survive workspace copies and JSON imports together.
+for position in None :: (TabEdgeSettings.toolButtonPositions |> List.map Some) do
+    for locked in [None; Some false; Some true] do
+        for visibility in [None; Some false; Some true] do
+            let group = WorkspaceGroup.deserialize legacy
+            group.toolbarPosition <- position
+            group.lockWindowPosition <- locked
+            group.tabBarVisibility <- visibility
+            group.snapTabMarginMode <- Some SnapTabMarginMode.all
+            let json = group.serialize() |> string |> JObject.Parse
+            equal "workspace toolbar omitted only for inheritance" position.IsNone (isNull json.["toolButtonsPosition"])
+            equal "workspace lock omitted only for old default" locked.IsNone (isNull json.["lockWindowPosition"])
+            let copied = WorkspaceGroup.deserialize json
+            copied.name <- "group-2"
+            let imported = WorkspaceGroup.deserialize (copied.serialize() |> string |> JObject.Parse)
+            equal "workspace copied toolbar" position imported.toolbarPosition
+            equal "workspace copied lock" locked imported.lockWindowPosition
+            equal "workspace copied visibility" visibility imported.tabBarVisibility
+            equal "workspace copied margin" (Some SnapTabMarginMode.all) imported.snapTabMarginMode
+            imported.toolbarPosition <- None
+            imported.lockWindowPosition <- None
+            equal "workspace toolbar reset omits key" true (isNull (imported.serialize()).["toolButtonsPosition"])
+            equal "workspace lock reset omits key" true (isNull (imported.serialize()).["lockWindowPosition"])
+for raw in ["null"; "12"; "{}"; "[]"; "\"unknown\""] do
+    let json = legacy.DeepClone() :?> JObject
+    json.["toolButtonsPosition"] <- JToken.Parse raw
+    json.["lockWindowPosition"] <- JToken.Parse raw
+    let group = WorkspaceGroup.deserialize json
+    equal "invalid workspace toolbar inherits" None group.toolbarPosition
+    equal "invalid workspace lock leaves default" None group.lockWindowPosition
+equal "old workspace toolbar inherits" None (WorkspaceGroup.deserialize legacy).toolbarPosition
+equal "old workspace lock leaves default" None (WorkspaceGroup.deserialize legacy).lockWindowPosition
+printfn "Workspace group behavior: %d checks, 0 failures" checks

@@ -281,7 +281,7 @@ module TabEdgeSettings =
         hideGroupItems: bool
     }
 
-    let toolButtonPositions = [ "none"; "first"; "Top"; "Left"; "Right"; "Bottom" ]
+    let toolButtonPositions = SavedTabState.toolButtonPositions
     /// Non-directional choices remain available regardless of the enabled edges.
     let toolButtonPositionEnabled allowed position =
         match parseEdgeName position with
@@ -355,7 +355,7 @@ module TabEdgeSettings =
           hideGroupItems = position <> "none" && menu && defaultArg (boolIn root "HideGroupItemsInTabMenu") true }
         |> restoreDefaultToolButton
 
-    /// A group override is transient; only a changed global position clears it.
+    /// A group override is kept until the global position changes.
     let toolButtonOverrideAfterChange previousPosition nextPosition overridePosition =
         if previousPosition <> nextPosition then None else overridePosition
 
@@ -641,17 +641,23 @@ module TabEdgeSettings =
             | _ -> ()
         result
 
-    /// A changed tab bar default also clears the choices of groups not loaded
+    /// Changed defaults also clear the corresponding choices of groups not loaded
     /// yet, such as startup while disabled. Saved workspaces keep theirs.
-    let withSavedTabBarVisibility (before: JObject) (root: JObject) =
-        if showTitleBar before = showTitleBar root then root
+    let withSavedGroupDefaults (before: JObject) (root: JObject) =
+        let clearTabBar = titleBarOverrideAfterChange (showTitleBar before) (showTitleBar root) (Some true) |> Option.isNone
+        // As in live groups, losing the edge to "first" is not a new choice.
+        let previousPosition = normalizeToolButtonPosition (allowedOf root) (toolButtons before).position
+        let clearToolbar = toolButtonOverrideAfterChange previousPosition (toolButtons root).position (Some "first") |> Option.isNone
+        if not clearTabBar && not clearToolbar then root
         else
             let result = root.DeepClone() :?> JObject
             match propertyOf result "SavedTabGroupsForRestart" with
             | Some(:? JArray as groups) ->
                 for token in groups do
                     match token with
-                    | :? JObject as group -> SavedTabState.writeTabBarVisibility None group
+                    | :? JObject as group ->
+                        if clearTabBar then SavedTabState.writeTabBarVisibility None group
+                        if clearToolbar then SavedTabState.writeToolbarPosition None group
                     | _ -> ()
             | _ -> ()
             result

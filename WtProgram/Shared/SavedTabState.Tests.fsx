@@ -225,4 +225,25 @@ module SnapTabMarginModeTests =
         equal "malformed mode inherits" None (SnapTabMarginMode.readJson "SnapTabHeightMargin" "SnapTabMarginMode" obj)
     printfn "Snap tab margin modes: %d checks, 0 failures" checks
 
+// Optional toolbar overrides share the settings choices and never store inheritance.
+for position in None :: (toolButtonPositions |> List.map Some) do
+    let group = JObject()
+    writeToolbarPosition position group
+    is "toolbar key omitted only for inheritance" position.IsNone (isNull group.["toolButtonsPosition"])
+    is "toolbar round trip" position (groupToolbarPosition (JObject.Parse(string group)))
+    writeToolbarPosition None group
+    is "toolbar reset removes key" None (groupToolbarPosition group)
+for raw in ["null"; "true"; "12"; "{}"; "[]"; "\"unknown\""; "\"top\""] do
+    let group = JObject()
+    group.["toolButtonsPosition"] <- JToken.Parse raw
+    is "invalid toolbar follows settings" None (groupToolbarPosition group)
+for raw in ["{}"; "[]"; "null"] do
+    is "old toolbar follows settings" None (groupToolbarPosition (JToken.Parse raw))
+let upperToolbar = JObject.Parse("""{"TOOLBUTTONSPOSITION":"Left"}""")
+is "toolbar key case insensitive" (Some "Left") (groupToolbarPosition upperToolbar)
+writeToolbarPosition None upperToolbar
+is "toolbar reset handles key casing" None (groupToolbarPosition upperToolbar)
+writeToolbarPosition (Some "unknown") upperToolbar
+is "invalid override is not written" true (isNull upperToolbar.["toolButtonsPosition"])
+
 exit (if failures = 0 then 0 else 1)
