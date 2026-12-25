@@ -53,3 +53,19 @@
 }
 
 @media(max-width:760px){.practice-steps .grouped-state{margin-left:-14px;width:calc(100% + 14px);max-width:none}}
+/* r6: only native crops, with no local horizontal scrolling. */
+.r6-mobile-only{display:none}
+.r6-color-menu{display:flex;flex-wrap:wrap;gap:16px;align-items:start}
+.r6-color-menu .shot{margin-block:16px}
+.r6-transfer-lead{line-height:1.8}
+.r6-transfer-state{border-top:2px solid var(--line);padding-top:12px;margin-top:24px}
+.r6-transfer-state h3{margin-top:0}
+@media(max-width:1100px){
+ .shot[class*=shot-h4-r6-settings-].shot-responsive,.shot[class*=shot-h4-r6-detach-],.shot[class*=shot-h4-r6-direction-]{--image-width:314px!important}
+ .shot[class*=shot-h4-r6-].shot-responsive img{width:auto!important}
+ .r6-mobile-only{display:block}
+}
+
+.guide-layout .side-text-comparison .shot{width:314px;margin-inline:0}
+
+@media(max-width:1100px){.shot[class*=shot-h4-r6-snap-]{--image-width:314px!important}.shot[class*=shot-h4-r6-snap-] img{width:auto!important}}

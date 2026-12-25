@@ -311,7 +311,7 @@ html[lang=ja] .ja-product .film-hero h1{font-size:30px;letter-spacing:-.055em}
  .grouped-state>.shot{margin-top:0!important}
 }
 
-/* A single-monitor choice and its native destination crop form one sequence. */
+/* Native single-monitor photographs. */
 .ja-product .snap-normal-study{display:flex;align-items:center;justify-content:center;gap:32px;margin-bottom:44px}
 .ja-product .snap-normal-study .shot{margin:0}
 .ja-product .snap-preview-pair{display:grid;grid-template-columns:322px 40px 520px;gap:24px;align-items:center;justify-content:center;max-width:930px;border-top:1px solid var(--line);padding-top:32px}
@@ -329,3 +329,24 @@ html[lang=ja] .ja-product .film-hero h1{font-size:30px;letter-spacing:-.055em}
  .ja-product .snap-normal-study .shot{margin-inline:auto}
  .ja-product .snap-preview-pair{padding-top:24px}
 }
+/* r6: a three-step sequence, with the same coordinates for preview and result. */
+.ja-product .snap-r6{display:grid;grid-template-columns:322px 740px;gap:32px;justify-content:center;align-items:start;border-top:1px solid var(--line);padding-top:32px}
+.ja-product .snap-r6 .snap-choice{grid-row:1/3}
+.ja-product .snap-r6 .snap-result{grid-column:2;padding:0;background:none;width:auto;max-width:100%}
+.ja-product .snap-r6 .shot{margin:0}
+.ja-product .transfer-editorial>.wrap{display:block}
+.ja-product .transfer-editorial .feature-copy{max-width:650px;margin-bottom:36px}
+.r6-transfer-lead{line-height:1.8;margin-bottom:24px}
+.r6-transfer-states{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.r6-transfer-state{min-width:0;border-top:3px solid var(--product-blue);padding-top:16px}
+.r6-transfer-state h3{margin:0 0 20px;font-size:22px}
+.ja-product .r6-transfer-state .shot{margin:0 0 24px}
+@media(max-width:1400px){.ja-product .r6-transfer-states{grid-template-columns:1fr;justify-items:center}}
+@media(max-width:1100px){
+ .ja-product .snap-r6{grid-template-columns:minmax(0,1fr);justify-items:center}
+ .ja-product .snap-r6 .snap-choice{grid-row:auto}
+ .ja-product .snap-r6 .snap-result{grid-column:auto}
+}
+@media(max-width:760px){.ja-product .snap-r6>div{max-width:100%;min-width:0}.ja-product .snap-r6 .shot{margin-inline:auto}}
+
+@media(max-width:1100px){.shot[class*=shot-h4-r6-snap-]{--image-width:314px!important}.shot[class*=shot-h4-r6-snap-] img{width:auto!important}}
