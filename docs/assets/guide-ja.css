@@ -25,3 +25,10 @@
 @media(max-width:760px){.four-edge-map{display:block;margin:20px 0;max-width:314px}.four-edge-map svg{max-width:100%;height:auto}.four-edge-map figcaption{font-size:13px}.four-edge-map small{display:block;font-size:11px;margin-top:6px}}
 .shot img{max-height:none!important}
 @media(max-width:760px){.practice-steps{padding-left:24px}.practice-steps li{padding-left:0}.practice-steps .shot{margin-inline:0}}
+
+.h4-steps{padding-left:1.6em;line-height:1.9;margin-block:20px}
+.h4-steps li{padding-left:.3em;margin-block:10px}
+
+@media(min-width:761px){.shot-panorama figcaption::after{content:"↔ 横にスクロールして全体を見る";display:block;font-size:11px;margin-top:8px}}
+
+@media(max-width:1100px){.shot[class*=shot-h4-settings-]{--image-width:314px!important}.shot[class*=shot-h4-settings-] img{width:auto!important}}

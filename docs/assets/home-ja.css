@@ -223,3 +223,54 @@ html[lang=ja] .ja-product .film-hero h1{font-size:30px;letter-spacing:-.055em}
 .ja-product .film-hero .readme-preview{margin-top:8px;border-top:0;padding-top:0;margin-bottom:56px}
 .ja-product .film-hero .film-frame{margin-bottom:34px}
 @media (max-width:760px){.ja-product .film-hero .readme-preview{margin-top:0;padding-top:0;margin-bottom:32px}}
+
+/* Hero4 photographs retain their pixels and the editorial scale. */
+.ja-product .film-hero .readme-preview{display:block}
+.ja-product .readme-preview>div:first-child{display:none}
+.ja-product .hero-gallery{min-width:0;margin:0 auto;max-width:1140px}
+.ja-product .hero-gallery .shot{margin:0}
+.hero-theme-choices{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.hero-theme-choices button{padding:9px 13px;font:inherit;font-size:12px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink);cursor:pointer}
+.hero-theme-choices button[aria-pressed=true]{background:var(--product-blue);color:var(--surface)}
+.hero-theme-choices button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.ja-product .edge-corners{display:flex;flex-wrap:wrap;align-items:start;gap:28px;justify-content:center}
+.ja-product .preview-pair{display:block}
+.ja-product .preview-pair .shot{margin-inline:auto}
+.ja-product .snap-stage{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.ja-product .panel-focus{width:auto}
+.ja-product .snap-outcome{margin-top:36px;max-width:100%}
+.ja-product .shot-h4-snap-preview{--image-width:1920px}
+@media(max-width:760px){
+ .ja-product .snap-stage{grid-template-columns:1fr;justify-items:start}
+ .ja-product .hero-gallery .shot-responsive{--image-width:328px!important}
+ .ja-product .hero-gallery .shot{margin-inline:auto}
+ .ja-product .hero-gallery .shot img{width:auto!important}
+ .hero-theme-choices{justify-content:center}
+}
+
+@media(min-width:761px){.shot-panorama figcaption::after{content:"↔ 横にスクロールして全体を見る";display:block;font-size:11px;margin-top:8px}}
+
+.ja-product .edge-corners .shot-h4-edge-right{width:160px}
+
+@media(min-width:761px) and (max-width:1250px){.ja-product .hero-gallery .shot{--image-width:740px!important}.ja-product .hero-gallery .shot img{width:auto!important}}
+
+/* Follow-up: a complete four-edge view and the decorated tab row. */
+.ja-product .edge-stage{max-width:100%}
+.ja-product .edge-overview .shot{margin-inline:auto}
+.ja-product .edge-details{display:none}
+.ja-product .identity-editorial>.wrap{display:block}
+.ja-product .identity-editorial .feature-copy{display:grid;grid-template-columns:1fr 1fr;column-gap:70px}
+.ja-product .identity-editorial .feature-label{grid-column:1/-1}
+.ja-product .identity-editorial h2{grid-row:2/5}
+.ja-product .identity-editorial .evidence{margin-top:32px}
+.ja-product .decoration-overview .shot{margin:0 auto 32px}
+.ja-product .identity-editorial .color-studies{max-width:900px;margin-inline:auto;grid-template-columns:repeat(4,minmax(0,1fr))}
+.ja-product .identity-editorial .color-study:nth-child(even){margin-block:0}
+@media(max-width:1350px){
+ .ja-product .edge-overview{display:none}
+ .ja-product .edge-details{display:block}
+}
+@media(max-width:900px){
+ .ja-product .identity-editorial .feature-copy{display:block}
+ .ja-product .identity-editorial .color-studies{grid-template-columns:repeat(2,minmax(0,1fr));max-width:520px}
+}
