@@ -239,7 +239,6 @@ html[lang=ja] .ja-product .film-hero h1{font-size:30px;letter-spacing:-.055em}
 .ja-product .snap-stage{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 .ja-product .panel-focus{width:auto}
 .ja-product .snap-outcome{margin-top:36px;max-width:100%}
-.ja-product .shot-h4-snap-preview{--image-width:1920px}
 @media(max-width:760px){
  .ja-product .snap-stage{grid-template-columns:1fr;justify-items:start}
  .ja-product .hero-gallery .shot-responsive{--image-width:328px!important}
@@ -291,9 +290,42 @@ html[lang=ja] .ja-product .film-hero h1{font-size:30px;letter-spacing:-.055em}
 .selection-capture{width:275px;max-width:100%}
 .selection-capture .shot{margin:0!important}
 .selection-capture .shot:first-child figcaption{display:none}
+/* r5: give native detail photographs a deliberate place beside their copy. */
+.ja-product .preview-studies{display:grid;grid-template-columns:minmax(0,1fr) 330px;align-items:center;gap:40px;max-width:900px;margin-inline:auto}
+.ja-product .preview-studies>div:first-child{display:block}
+.ja-product .preview-studies .eyebrow{font-size:20px;letter-spacing:.03em;color:var(--ink)}
+.ja-product .preview-pair{margin-top:0}
+.ja-product .snap-outcome{max-width:1140px}
+.ja-product .tool-strip{max-width:1120px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:24px}
+.ja-product .tool-strip p{margin:0;font-size:20px;font-weight:600}
+.ja-product .tool-strip small{font-size:13px;font-weight:400;color:var(--muted)}
+@media(max-width:760px){
+ .ja-product .preview-studies{grid-template-columns:minmax(0,1fr);gap:20px}
+ .ja-product .tool-strip{justify-content:flex-start;gap:20px}
+ .ja-product .snap-outcome .shot{margin-inline:auto}
+}
 @media(max-width:760px){
  .grouped-tabs-mobile{display:block;margin-bottom:12px}
  .grouped-tabs-mobile .shot{--image-width:328px!important;margin:0 auto!important}
  .grouped-tabs-mobile figcaption{display:none}
  .grouped-state>.shot{margin-top:0!important}
+}
+
+/* A single-monitor choice and its native destination crop form one sequence. */
+.ja-product .snap-normal-study{display:flex;align-items:center;justify-content:center;gap:32px;margin-bottom:44px}
+.ja-product .snap-normal-study .shot{margin:0}
+.ja-product .snap-preview-pair{display:grid;grid-template-columns:322px 40px 520px;gap:24px;align-items:center;justify-content:center;max-width:930px;border-top:1px solid var(--line);padding-top:32px}
+.ja-product .snap-step{display:flex;gap:12px;align-items:baseline;margin:0 0 18px;color:var(--product-blue);font-size:14px}
+.ja-product .snap-step strong{font-size:24px;color:var(--ink)}
+.ja-product .snap-step span{font-size:12px;color:var(--muted)}
+.ja-product .snap-pair-arrow{font-size:36px;color:var(--product-blue);text-align:center}
+@media(max-width:1100px){
+ .ja-product .snap-preview-pair{grid-template-columns:minmax(0,1fr);justify-items:center;gap:20px}
+ .ja-product .snap-pair-arrow{transform:rotate(90deg);line-height:1}
+ .ja-product .snap-choice,.ja-product .snap-destination{max-width:100%;min-width:0}
+}
+@media(max-width:760px){
+ .ja-product .snap-normal-study{flex-direction:column;align-items:flex-start;gap:16px}
+ .ja-product .snap-normal-study .shot{margin-inline:auto}
+ .ja-product .snap-preview-pair{padding-top:24px}
 }
