@@ -274,3 +274,26 @@ html[lang=ja] .ja-product .film-hero h1{font-size:30px;letter-spacing:-.055em}
  .ja-product .identity-editorial .feature-copy{display:block}
  .ja-product .identity-editorial .color-studies{grid-template-columns:repeat(2,minmax(0,1fr));max-width:520px}
 }
+
+/* The two states use identical crop coordinates at each viewport size. */
+.ja-product .opening>.wrap:first-child{display:block}
+.ja-product .opening>.wrap:first-child .feature-copy{max-width:100%;margin-bottom:36px}
+.ja-product .switch-pair{display:grid;grid-template-columns:1fr;justify-items:center;gap:28px}
+.ja-product .grouped-state{max-width:100%;min-width:0}
+.ja-product .grouped-state .shot{margin:0 auto}
+.ja-product .selection-capture{margin-inline:auto}
+@media(min-width:761px) and (max-width:1250px){
+ .ja-product .shot-h4-grouped-a,.ja-product .shot-h4-grouped-b{--image-width:730px!important}
+ .ja-product .shot-h4-grouped-a img,.ja-product .shot-h4-grouped-b img{width:auto!important}
+}
+
+.grouped-tabs-mobile{display:none}
+.selection-capture{width:275px;max-width:100%}
+.selection-capture .shot{margin:0!important}
+.selection-capture .shot:first-child figcaption{display:none}
+@media(max-width:760px){
+ .grouped-tabs-mobile{display:block;margin-bottom:12px}
+ .grouped-tabs-mobile .shot{--image-width:328px!important;margin:0 auto!important}
+ .grouped-tabs-mobile figcaption{display:none}
+ .grouped-state>.shot{margin-top:0!important}
+}
