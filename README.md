@@ -119,7 +119,9 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 
 ### Snap panel
 
-<img src="README_Image/SnapPanel.png" width="720" alt="Snap panel with 70% selected and the pointer on the left destination">
+| One display, Standard | Two displays, 70% |
+| --- | --- |
+| <img src="README_Image/SnapPanelOneDisplay.png" width="361" alt="Snap panel for one display: Standard, left half"> | <img src="README_Image/SnapPanelTwoDisplays.png" width="428" alt="Snap panel for two displays: 70%, right side of the second display"> |
 
 - Pick a destination on a map of your displays to place the tab group.
 - Switch between Move, Standard, 90%, 70%, 50% and 30%.

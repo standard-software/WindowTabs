@@ -119,7 +119,9 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 
 ### スナップパネル
 
-<img src="README_Image/SnapPanel_Japanese.png" width="720" alt="70% を選び、左の行き先にマウスを重ねたスナップパネル">
+| 1 ディスプレイ・通常 | 2 ディスプレイ・70% |
+| --- | --- |
+| <img src="README_Image/SnapPanelOneDisplay_Japanese.png" width="361" alt="1 ディスプレイのスナップパネル。通常で左半分を選んだところ"> | <img src="README_Image/SnapPanelTwoDisplays_Japanese.png" width="428" alt="2 ディスプレイのスナップパネル。70% で 2 台目の右側を選んだところ"> |
 
 - ディスプレイの並びを映した図から行き先を選んで、タブグループを配置します。
 - 移動・通常・90%・70%・50%・30% を切り替えられます。
