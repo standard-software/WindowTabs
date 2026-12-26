@@ -349,6 +349,80 @@ for aligned in [true; false] do
            [1; 2; 3; 4; 5; 9; 6; 7; 8]
            (TabOrder.addTab 9 zone (Some anchor) (fun _ -> zone) edgeTabs)
 
+// Tabs closed one by one until their group is gone, then reopened one by one:
+// the order comes back whatever the two sequences were.
+is "nothing closed earlier" [1n; 2n] (TabOrder.withClosedTabs [] [1n; 2n])
+is "an earlier tab goes back beside its neighbour" [1n; 2n; 3n; 4n] (TabOrder.withClosedTabs [1n; 2n; 3n] [2n; 3n; 4n])
+is "the newer order of the remaining tabs is kept" [1n; 3n; 2n] (TabOrder.withClosedTabs [1n; 2n; 3n] [3n; 2n])
+for size in [2; 3; 4] do
+    let tabs = [1 .. size]
+    let rec orders items =
+        match items with
+        | [] -> [[]]
+        | _ -> items |> List.collect (fun x -> orders (List.filter ((<>) x) items) |> List.map (fun rest -> x :: rest))
+    let closings =
+        orders tabs |> List.map (fun closing ->
+            closing |> List.fold (fun (records: Map<int, nativeint list>, earlier, live) tab ->
+                let order = TabOrder.withClosedTabs earlier live
+                records.Add(tab, order), order, live |> List.filter ((<>) (nativeint tab)))
+                (Map.empty, [], tabs |> List.map nativeint)
+            |> fun (records, _, _) -> closing, records)
+    for closing, records in closings do
+        for opening in orders tabs do
+            // A reopened window has a new handle, known to stand for the old one.
+            let reopened tab = nativeint (tab + 100)
+            let oldOf (h: nativeint) = if h > 100n then Some(h - 100n) else None
+            let final =
+                opening |> List.fold (fun current tab ->
+                    let placed = current @ [reopened tab] |> List.map (fun h -> TabOrder.placed h 0)
+                    TabOrder.placeRestoredTab records.[tab] oldOf (reopened tab) (nativeint tab) 0 placed) []
+            is (sprintf "closed %A, reopened %A" closing opening) (tabs |> List.map reopened) final
+
+// Reopened, closed again and reopened: the records follow the handle of now,
+// as Program.recordClosedTabIn keeps them.
+let sequences size steps =
+    let rng = System.Random(size * 1000 + steps)
+    for _ in 1 .. 400 do
+        let mutable next = 100n
+        let mutable records : Map<int, nativeint * nativeint list> = Map.empty
+        let mutable live : (int * nativeint) list = [for t in 1 .. size -> t, nativeint t]
+        let oldHandle = System.Collections.Generic.Dictionary<nativeint, nativeint>()
+        let mutable last : nativeint list = []
+        let close tab =
+            let handle = live |> List.find (fst >> (=) tab) |> snd
+            let order = live |> List.map snd
+            for h in order do
+                match oldHandle.TryGetValue h with
+                | true, old ->
+                    let now = List.map (fun x -> if x = old then h else x)
+                    records <- records |> Map.map (fun _ (c, o) -> c, now o)
+                    last <- now last
+                | _ -> ()
+            let earlier = if records.IsEmpty then [] else last
+            let whole = TabOrder.withClosedTabs earlier order
+            records <- records.Add(tab, (handle, whole))
+            last <- whole
+            live <- live |> List.filter (fst >> (<>) tab)
+        let reopen tab =
+            let closed, order = records.[tab]
+            records <- records.Remove tab
+            next <- next + 1n
+            let handle = next
+            oldHandle.[handle] <- closed
+            let oldOf h = match oldHandle.TryGetValue h with | true, o -> Some o | _ -> None
+            let placed = (live |> List.map snd) @ [handle] |> List.map (fun h -> TabOrder.placed h 0)
+            let result = TabOrder.placeRestoredTab order oldOf handle closed 0 placed
+            let all = live @ [tab, handle]
+            live <- result |> List.map (fun h -> all |> List.find (snd >> (=) h))
+        for _ in 1 .. steps do
+            let tab = rng.Next(1, size + 1)
+            if live |> List.exists (fst >> (=) tab) then close tab else reopen tab
+        for tab in 1 .. size do
+            if not (live |> List.exists (fst >> (=) tab)) then reopen tab
+        is (sprintf "%d tabs, %d closings and reopenings" size steps) [1 .. size] (live |> List.map fst)
+for size in [2; 3; 4; 5] do
+    for steps in [3; 6; 15; 40] do sequences size steps
+
 if failures = 0 then printfn "%d checks, all passed." checks
 else printfn "%d checks, %d FAILED." checks failures
 exit (if failures = 0 then 0 else 1)

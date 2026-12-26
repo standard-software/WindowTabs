@@ -188,6 +188,21 @@ module TabOrder =
             |> List.sortBy fst
             |> List.map snd)
 
+    // The order a closing tab is recorded with, when others of its group were
+    // closed before it: they are put back beside the neighbour they had, so
+    // that the tabs know their order whichever of them is reopened first.
+    // The order of the tabs still there is the newer one and is kept.
+    let withClosedTabs (earlier: IntPtr list) (current: IntPtr list) : IntPtr list =
+        let step (order: IntPtr list, previous: IntPtr option) handle =
+            if List.contains handle order then order, Some handle
+            else
+                let at =
+                    previous |> Option.bind (fun p -> order |> List.tryFindIndex ((=) p))
+                    |> Option.map ((+) 1) |> Option.defaultValue 0
+                let before, after = List.splitAt at order
+                before @ [handle] @ after, Some handle
+        earlier |> List.fold step (current, None) |> fst
+
     // Restore one arrival without replaying a stale snapshot over its peers.
     // Use the saved order to choose its predecessor in its own visual band;
     // splice only this handle into the current order. Conflicting peer order
