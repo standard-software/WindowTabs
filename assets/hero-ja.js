@@ -9,16 +9,20 @@
   const buttons = [...gallery.querySelectorAll('[data-hero-theme]')];
   function select(button) {
     const url = '../assets/shots/ja/h4-hero-' + button.dataset.heroTheme;
+    const dark = document.documentElement.dataset.theme === 'dark';
+    const suffix = dark ? '-dark' : '';
     picture.querySelectorAll('source').forEach(source => {
-      if (source.media) {
-        source.srcset = url + (source.media.includes('1250') ? '-medium.png' : '-mobile.png');
-        source.dataset.light = source.dataset.dark = source.srcset;
-      } else source.srcset = url + '.webp';
+      const size = source.media ? (source.media.includes('1250') ? '-medium' : '-mobile') : '';
+      source.dataset.light = url + size + '.png';
+      source.dataset.dark = url + size + '-dark.png';
+      source.srcset = url + size + suffix + '.png';
+      source.type = 'image/png';
     });
-    image.src = link.href = url + '.png';
+    image.src = link.href = url + suffix + '.png';
     image.alt = caption.textContent = button.textContent + ' / タブとウィンドウのプレビュー';
     buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
   }
+  window.addEventListener('shot-theme-change', () => select(buttons.find(b => b.getAttribute('aria-pressed') === 'true')));
   buttons.forEach((button, index) => {
     button.addEventListener('click', () => select(button));
     button.addEventListener('keydown', event => {
