@@ -62,9 +62,9 @@ module Localization =
         currentLanguage <- normalized
         loadedStrings <- loadLanguageFromJson(normalized)
 
-    let getString(key: string) =
+    let resolveString (strings: IDictionary<string, string> option) (key: string) =
         // First, try to get from loaded JSON strings
-        match loadedStrings with
+        match strings with
         | Some(dict) ->
             match dict.TryGetValue(key) with
             | true, value -> value
@@ -78,3 +78,5 @@ module Localization =
             match Localization_English.strings.TryGetValue(key) with
             | true, value -> value
             | false, _ -> key
+
+    let getString(key: string) = resolveString loadedStrings key

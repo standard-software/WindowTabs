@@ -5,6 +5,20 @@ open System.Windows.Forms
 open System.Diagnostics
 open Bemo.Win32.Forms
 
+module private SnapAnimationNative =
+    [<Runtime.InteropServices.StructLayout(Runtime.InteropServices.LayoutKind.Sequential)>]
+    type AnimationInfo = struct
+        val mutable size: uint32
+        val mutable enabled: int
+    end
+    [<Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")>]
+    extern bool animationInfo(uint32 action, uint32 param, AnimationInfo& info, uint32 flags)
+    [<Runtime.InteropServices.DllImport("dwmapi.dll")>]
+    extern int DwmFlush()
+    let enabled() =
+        let mutable info = AnimationInfo(size = 8u)
+        animationInfo(0x0048u, 8u, &info, 0u) && info.enabled <> 0
+
 module private TitleBarSizing =
     // WM_GETMINMAXINFO is system-marshalled across processes. Bound the wait
     // and retain the system minimum if the application cannot answer.
@@ -170,6 +184,9 @@ type MonitorScreen(mon: Mon) =
     override this.GetHashCode() = mon.hMonitor.GetHashCode()
 
 type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge * Set<TabEdges.Edge> * string option * bool option -> unit) as this =
+    // Hold strip stack repairs while the temporary composition cover is visible.
+    let mutable imageSnapActive = false
+
     // A detached snap must not copy the source's centered state back afterwards.
     let detachedCenteredOverrides = System.Collections.Generic.Dictionary<IntPtr, Set<TabEdges.Edge>>()
     let detachedCentered hwnd =
@@ -1071,7 +1088,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 // WindowGroup is the single owner of visibility policy. Keeping
                 // placement updates on the same decision prevents move-state races.
                 this.ts.visible <- group.shouldShowTabs
-                if TabEdges.isTopOnly this.ts.allowedEdges then group.repairStripZorder("placement")
+                if not imageSnapActive && TabEdges.isTopOnly this.ts.allowedEdges then group.repairStripZorder("placement")
 
                 // The strips of the other edges (none while the top edge is the
                 // only one): placed from the same window rectangle, and kept in
@@ -1079,10 +1096,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 if not (List.isEmpty this.ts.edgeHwnds) then
                     this.updateSidePlacements(placement)
 
-            this.updateTopEdgeGuard()
+            if imageSnapActive then topEdgeGuard.hide() else this.updateTopEdgeGuard()
         )
         // Rendering and side placement must finish before repairing the stack.
-        if not (TabEdges.isTopOnly this.ts.allowedEdges) then group.repairStripZorder("placement")
+        if not imageSnapActive && not (TabEdges.isTopOnly this.ts.allowedEdges) then group.repairStripZorder("placement")
 
     // The scale of the display an edge's side of the frame is on.
     static member private sideScale (edge: TabEdges.Edge) ((fx, fy, fw, fh): TabEdgeLayout.Box) (fallback: float) =
@@ -1470,6 +1487,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         if stepRequest.TryAcquire() then
             try
                 group.invokeAsync(fun () ->
+                    let animated = try TabEdgeSettings.snapAnimation Services.settings.root <> "none" with _ -> true
+                    if animated then stepRequest.Release()
                     try
                         let alive = lock decorators (fun () ->
                             match decorators.TryGetValue(group.hwnd) with
@@ -1478,7 +1497,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                         if alive && group.tryTopWindow.IsSome &&
                            (group.windows.items.list |> List.contains (WinUserApi.GetForegroundWindow())) then
                             this.stepSnap(direction, None)
-                    finally stepRequest.Release())
+                    finally
+                        if not animated then stepRequest.Release())
             with _ ->
                 stepRequest.Release()
                 reraise()
@@ -3126,20 +3146,214 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     screen.Bounds.IntersectsWith(System.Drawing.Rectangle(x, y, width, height))) then Some frame
                 else None
 
-    member private this.placeTabGroup(targetScreen: MonitorScreen, placement: MonitorScreen -> Rect -> (int * int * int * int) option) =
+    // Synchronous completion preserves the existing callers and queued input.
+    member private this.animateGroupSnap(window: Window, target: Rect, allowed: bool, finish: unit -> Rect) =
+        let preparation = Stopwatch.StartNew()
+        let start = window.bounds
+        let box (r: Rect) = r.x,r.y,r.width,r.height
+        let rect (x,y,w,h) = Rect(Pt(x,y), Sz(w,h))
+        let requested = TabEdgeSettings.snapAnimation Services.settings.root
+        let live() = window.isWindow && not window.isMinimized && not window.isMaximized &&
+                     not window.isInMoveSize && group.tryTopWindow = Some window.hwnd && group.canApplySnapRoom
+        let eligible = requested <> "none" &&
+                       SnapAnimation.shouldAnimate (SnapAnimationNative.enabled()) (start <> target)
+                           (not (WinUserApi.IsHungAppWindow(window.hwnd)))
+                           (Dpi.scaleForRect start = Dpi.scaleForRect target) (allowed && live())
+        if not eligible then finish()
+        else
+            let ownsMove = not group.isInMoveSizeThreadSafe
+            let clock = Stopwatch()
+            let mutable frames, previous, maximum, intervals = 0, 0.0, 0.0, 0.0
+            let mutable captureMs, enterMs, writeMs, tabsMs, finalMs, prepareMs = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+            let mutable methodName, reason = requested, "none"
+            let mutable surface : SnapImageSurface option = None
+            let mutable entered, written, slow = false, false, false
+            let mutable result = start
+            let countFrame() =
+                let now = clock.Elapsed.TotalMilliseconds
+                if frames > 0 then
+                    let interval = now-previous
+                    maximum <- max maximum interval
+                    intervals <- intervals+interval
+                else prepareMs <- preparation.Elapsed.TotalMilliseconds
+                previous <- now
+                frames <- frames + 1
+            let presentTabs() =
+                this.updateTsPlacement()
+                this.ts.presentSnapAnimation()
+            let bands() =
+                this.ts.snapAnimationBands |> List.map (fun (hwnd,horizontal,anchor,bounds) ->
+                    { SnapImageBand.hwnd=hwnd; horizontal=horizontal; anchor=anchor; bounds=bounds })
+            let frameBounds() =
+                let mutable frame = RECT()
+                if DwmApi.DwmGetWindowAttribute(window.hwnd, DWMWINDOWATTRIBUTE.DWMWA_EXTENDED_FRAME_BOUNDS, &frame, 16) = 0 &&
+                   frame.Right > frame.Left && frame.Bottom > frame.Top then
+                    Some(Rect(Pt(frame.Left,frame.Top), Sz(frame.Right-frame.Left,frame.Bottom-frame.Top)))
+                else None
+            // The writes below wait for the applications. Never keep the still
+            // cover on screen for one that has stopped answering.
+            let answers hwnd =
+                let mutable result = IntPtr.Zero
+                WinUserApi.SendMessageTimeout(hwnd, 0, IntPtr.Zero, IntPtr.Zero,
+                    SendMessageTimeoutFlags.SMTO_ABORTIFHUNG, 100, &result) <> IntPtr.Zero
+            let mutable coverLimit : Threading.Timer option = None
+            let dismiss() =
+                coverLimit |> Option.iter (fun timer -> timer.Dispose())
+                coverLimit <- None
+                let old = surface
+                surface <- None
+                old |> Option.iter (fun value -> value.Dispose())
+            try
+                if requested = "image" then
+                    try
+                        match frameBounds() with
+                        | None -> reason <- "frame-unavailable"
+                        | Some _ when not (group.windows.items.list |> List.forall answers) -> reason <- "not-answering"
+                        | Some frame ->
+                            let oldBands = bands()
+                            let shadow = int (ceil (32.0 * Dpi.scaleForRect start))
+                            let areas =
+                                [SnapImageGeometry.inflate shadow (box start); SnapImageGeometry.inflate shadow (box target)] @
+                                (oldBands |> List.collect (fun band ->
+                                    [box band.bounds; SnapImageGeometry.translateFrame (box start) (box band.bounds) (box target)]))
+                            let coverage = areas |> List.reduce SnapImageGeometry.cover |> rect
+                            let sameDpi = Mon.all.list |> List.forall (fun monitor ->
+                                (SnapImageGeometry.intersect (box coverage) (box monitor.displayRect)).IsNone ||
+                                Dpi.scaleForMonitorHandle monitor.hMonitor = Dpi.scaleForRect start)
+                            if not sameDpi then reason <- "coverage-dpi"
+                            else
+                                let value = new SnapImageSurface(window.hwnd, coverage, start, frame, oldBands)
+                                surface <- Some value
+                                imageSnapActive <- true
+                                let capture = Stopwatch.StartNew()
+                                value.Prepare(this.ts.snapAnimationMask)
+                                captureMs <- capture.Elapsed.TotalMilliseconds
+                                let cover = value.Handle
+                                // A thread waiting in a cross-process write still takes this.
+                                coverLimit <- Some(new Threading.Timer((fun _ ->
+                                    WinUserApi.ShowWindow(cover, 0) |> ignore), null, 1500, -1))
+                                if SnapAnimationNative.DwmFlush() <> 0 then raise (SnapImageFailure "initial-flush")
+                                reason <- "none"
+                    with
+                    | SnapImageFailure why -> reason <- why
+                    | _ -> reason <- "image-prepare"
+                    if reason <> "none" then
+                        dismiss()
+                        imageSnapActive <- false
+                        methodName <- "window"
+                if ownsMove then
+                    entered <- true
+                    let before = preparation.Elapsed.TotalMilliseconds
+                    group.onEnterMoveSize()
+                    enterMs <- preparation.Elapsed.TotalMilliseconds-before
+                match surface with
+                | Some _ when not (live()) ->
+                    // Minimized, closed or left its group while the cover was prepared.
+                    reason <- "changed-before-write"
+                    dismiss()
+                | Some value ->
+                    // The original final writer runs exactly once, on screen.
+                    // Its exceptions escape; finally always removes the cover.
+                    let writer = Stopwatch.StartNew()
+                    reason <- "final-write"
+                    result <- finish()
+                    written <- true
+                    reason <- "none"
+                    writeMs <- writer.Elapsed.TotalMilliseconds
+                    try
+                        let tabs = Stopwatch.StartNew()
+                        group.refreshSnapAnimationPlacement()
+                        presentTabs()
+                        let finalBands = bands()
+                        tabsMs <- tabs.Elapsed.TotalMilliseconds
+                        // Keep the full still cover until DWM has seen the final
+                        // layout; querying a stale source size would reject it.
+                        if SnapAnimationNative.DwmFlush() <> 0 then raise (SnapImageFailure "layout-flush")
+                        match frameBounds() with
+                        | Some frame when live() ->
+                            let before = preparation.Elapsed.TotalMilliseconds
+                            value.SetFinal(window.bounds, frame, finalBands, int (ceil (32.0 * Dpi.scaleForRect start)))
+                            finalMs <- preparation.Elapsed.TotalMilliseconds-before
+                        | _ -> raise (SnapImageFailure "final-source")
+                    with
+                    | SnapImageFailure why -> reason <- why; dismiss()
+                    | _ -> reason <- "image-final"; dismiss()
+                    clock.Restart()
+                    // No placement, redraw, save or stack repair in this loop.
+                    while surface.IsSome && clock.Elapsed.TotalMilliseconds < SnapAnimation.durationMs && live() && not slow do
+                        let time = clock.Elapsed.TotalMilliseconds / SnapAnimation.durationMs
+                        if not (value.Present(time)) then reason <- "thumbnail-update"; slow <- true
+                        countFrame()
+                        if SnapAnimationNative.DwmFlush() <> 0 then reason <- "frame-flush"; slow <- true
+                    if surface.IsSome then
+                        if not (value.Present(1.0)) then reason <- "final-update"
+                        countFrame()
+                        SnapAnimationNative.DwmFlush() |> ignore
+                | None ->
+                    // Preserve the real-window backend, including its slow-write cutoff.
+                    clock.Restart()
+                    while clock.Elapsed.TotalMilliseconds < SnapAnimation.durationMs && live() && not slow &&
+                          not (WinUserApi.IsHungAppWindow(window.hwnd)) do
+                        let time = clock.Elapsed.TotalMilliseconds / SnapAnimation.durationMs
+                        let before = clock.Elapsed.TotalMilliseconds
+                        let x,y,w,h = SnapAnimation.rectangle (box start) (box target) time
+                        WinUserApi.SetWindowPos(window.hwnd, IntPtr.Zero, x,y,w,h,
+                            SetWindowPosFlags.SWP_NOACTIVATE ||| SetWindowPosFlags.SWP_NOZORDER |||
+                            SetWindowPosFlags.SWP_NOOWNERZORDER) |> ignore
+                        slow <- clock.Elapsed.TotalMilliseconds-before >= 100.0
+                        group.recordInternalSnapGeometry(window.hwnd)
+                        group.refreshSnapAnimationPlacement()
+                        presentTabs()
+                        countFrame()
+                        if not slow && clock.Elapsed.TotalMilliseconds < SnapAnimation.durationMs &&
+                           SnapAnimationNative.DwmFlush() <> 0 then Threading.Thread.Sleep(8)
+                    if live() then
+                        result <- finish()
+                        written <- true
+                        if live() then
+                            group.refreshSnapAnimationPlacement()
+                            presentTabs()
+                        countFrame()
+                result
+            finally
+                clock.Stop()
+                try dismiss()
+                finally
+                    imageSnapActive <- false
+                    try
+                        if requested = "image" && written then
+                            group.repairStripZorder("snap-animation")
+                            this.updateTopEdgeGuard()
+                    finally
+                        try
+                            if entered then group.onExitMoveSize(activate = false)
+                        finally
+#if DEBUG
+                            DragTrace.log (fun () -> sprintf "snap-animation method=%s fallback=%s frames=%d elapsedMs=%.3f prepareMs=%.3f captureMs=%.3f enterMs=%.3f writeMs=%.3f tabsMs=%.3f finalMs=%.3f avgFrameMs=%.3f maxFrameMs=%.3f"
+                                                        methodName reason frames clock.Elapsed.TotalMilliseconds prepareMs captureMs enterMs writeMs tabsMs finalMs
+                                                        (if frames<2 then 0.0 else intervals / float (frames-1)) maximum)
+#else
+                            ()
+#endif
+
+
+    member private this.placeTabGroup(targetScreen: MonitorScreen, placement: MonitorScreen -> Rect -> (int * int * int * int) option, ?animate: bool) =
         group.beginUserPlacement()
         let activeHwnd = group.topWindow
         let window = os.windowFromHwnd(activeHwnd)
+        let animate = defaultArg animate false && not window.isMinimized && not window.isMaximized
         let margin = group.capturePlacementMargin(activeHwnd)
         let bounds = FramePlacement.read activeHwnd margin (FramePlacement.restoredBounds window)
         let sourceScreen = this.getCurrentScreenForWindow(activeHwnd)
         let sameScreen = targetScreen.Equals(sourceScreen)
+        let sameDpi = Dpi.scaleForHwnd activeHwnd = Dpi.scaleForMonitorHandle targetScreen.Mon.hMonitor
+        let animate = animate && sameDpi
         match placement sourceScreen bounds with
         | None -> ()
         | Some(x, y, w, h) ->
             if window.isMinimized || window.isMaximized then
                 window.showWindow(ShowWindowCommands.SW_RESTORE)
-            if not sameScreen then
+            if not sameScreen && (not animate || Dpi.scaleForHwnd activeHwnd <> Dpi.scaleForMonitorHandle targetScreen.Mon.hMonitor) then
                 // Follow screen moves: settle the DPI change before writing the pixel size.
                 let initialDpi = WinUserApi.GetDpiForWindow(activeHwnd)
                 window.setPositionOnly x y
@@ -3151,24 +3365,38 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     System.Threading.Thread.Sleep(20)
             let finalBounds = FramePlacement.target activeHwnd margin (Rect(Pt(x, y), Sz(w, h)))
             // Moving the front member uses the same group propagation as snapping.
-            window.move(finalBounds)
-            group.recordInternalSnapGeometry(activeHwnd)
-            if group.hasWindowMargin(activeHwnd) then
-                group.recordMarginApplied(activeHwnd, finalBounds.width, finalBounds.height)
+            this.animateGroupSnap(window, finalBounds, animate, fun () ->
+                window.move(finalBounds)
+                group.recordInternalSnapGeometry(activeHwnd)
+                if group.hasWindowMargin(activeHwnd) then
+                    group.recordMarginApplied(activeHwnd, finalBounds.width, finalBounds.height)
+                finalBounds) |> ignore
 
     member private this.resizeTabGroup(targetScreen: MonitorScreen, width: int, height: int) =
         this.placeTabGroup(targetScreen, fun source bounds -> this.sizePlacementBounds(source, targetScreen, bounds, width, height))
 
-    member private this.writeGroupSnap(window: Window, bounds: Rect) =
+    member private this.writeGroupSnap(window: Window, bounds: Rect, ?animate: bool, ?imageLayout: unit -> unit) =
         group.beginUserPlacement()
-        let written =
-            if group.hasWindowMargin(window.hwnd) then
-                let wanted = group.applyWindowMarginForWrite(window.hwnd, bounds)
-                window.move(wanted)
-                wanted
-            else FramePlacement.moveSnap window (fun _ -> (0,0,0,0)) bounds
-        group.recordInternalSnapGeometry(window.hwnd)
-        written
+        let finish() =
+            let written =
+                if group.hasWindowMargin(window.hwnd) then
+                    let wanted = group.applyWindowMarginForWrite(window.hwnd, bounds)
+                    window.move(wanted)
+                    wanted
+                else FramePlacement.moveSnap window (fun _ -> (0,0,0,0)) bounds
+            group.recordInternalSnapGeometry(window.hwnd)
+            if imageSnapActive then
+                if group.hasWindowMargin(window.hwnd) then
+                    group.recordMarginApplied(window.hwnd, written.width, written.height)
+                imageLayout |> Option.iter (fun layout -> layout())
+            written
+        if not (defaultArg animate false) then finish()
+        else
+            let target =
+                if group.hasWindowMargin(window.hwnd) then group.applyWindowMarginForWrite(window.hwnd, bounds)
+                else FramePlacement.target window.hwnd (fun _ -> (0,0,0,0))
+                        (FramePlacement.snapBase window.hwnd (fun _ -> (0,0,0,0)) bounds)
+            this.animateGroupSnap(window, target, true, finish)
 
     // Use the same common rectangle that follower placement reads and writes.
     // Raw HWND bounds differ for external frames and configured interior shadows.
@@ -3225,7 +3453,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 let bounds = TitleBarPolicy.restoreSnapBox (source |> Option.map (fun _ -> snd saved.screen))
                                  (area.X, area.Y, area.Width, area.Height) saved.before
                 // The existing size/move path handles destination DPI and member margins.
-                this.placeTabGroup(target, fun _ _ -> Some bounds)
+                this.placeTabGroup(target, (fun _ _ -> Some bounds), animate = true)
                 group.refreshToolSnapPlacement()
                 this.updateTsPlacement()
                 group.snapMaximizeRestore <- TitleBarPolicy.afterRestore saved (this.snapRestoreBounds window)
@@ -3236,6 +3464,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         // Move the entire tab group to snap position (resize and position)
         let activeHwnd = group.topWindow
         let window = os.windowFromHwnd(activeHwnd)
+        let animate = not window.isMinimized && not window.isMaximized
         let readRestoreSource = this.prepareSnapRestore(Some snapDirection, window)
         let bounds = window.bounds
         let wasMaximized = window.isMaximized && not window.isMinimized
@@ -3276,7 +3505,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 #if DEBUG
         group.traceMarginGeometry("snap-before-write", None)
 #endif
-        let finalBounds = this.writeGroupSnap(window, snapBounds)
+        let mutable imageAligned = false
+        let finalBounds = this.writeGroupSnap(window, snapBounds, animate = animate, imageLayout = (fun () ->
+            this.applyGroupSnapRealign(snapDirection)
+            imageAligned <- true))
 #if DEBUG
         WindowFrameMargin.trace (sprintf "geometry-compensation name=snap-write-frame-margin group=%X hwnd=%X margin=%A base=%A target=%A"
                                     (int64 group.hwnd) (int64 activeHwnd) (group.getWindowMargin(activeHwnd, snapBounds)) snapBounds finalBounds)
@@ -3285,7 +3517,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         // Record shrunk size for tracking
         if group.hasWindowMargin(activeHwnd) then
             group.recordMarginApplied(activeHwnd, finalBounds.width, finalBounds.height)
-        this.applyGroupSnapRealign(snapDirection)
+        if not imageAligned then this.applyGroupSnapRealign(snapDirection)
         this.finishSnapRestore(window, restoreSource)
 
     member this.moveTabGroupToScreenSnap(hwnd: IntPtr, targetScreen: MonitorScreen, snapDirection: string, ?useDestinationScale: bool) =
@@ -3293,6 +3525,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         // Move the entire tab group to snap position on target screen (resize and position)
         let activeHwnd = group.topWindow
         let window = os.windowFromHwnd(activeHwnd)
+        let animate = not window.isMinimized && not window.isMaximized
         let readRestoreSource = this.prepareSnapRestore(Some snapDirection, window)
         let bounds = window.bounds
         let wasMaximized = window.isMaximized && not window.isMinimized
@@ -3346,26 +3579,32 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                 else None))
 
         // DPI-aware window placement: move position first, wait for DPI change, then set size
-        let initialDpi = WinUserApi.GetDpiForWindow(hwnd)
-        window.setPositionOnly newX newY
+        let sameDpi = Dpi.scaleForHwnd activeHwnd = Dpi.scaleForMonitorHandle targetScreen.Mon.hMonitor
+        let animate = animate && sameDpi
+        if not sameDpi then
+            let initialDpi = WinUserApi.GetDpiForWindow(hwnd)
+            window.setPositionOnly newX newY
 
-        // Wait for DPI change (max 200ms)
-        let mutable currentDpi = initialDpi
-        let mutable elapsed = 0
-        while elapsed < 200 && currentDpi = initialDpi do
-            System.Threading.Thread.Sleep(10)
-            elapsed <- elapsed + 10
-            currentDpi <- WinUserApi.GetDpiForWindow(hwnd)
+            // Wait for DPI change (max 200ms)
+            let mutable currentDpi = initialDpi
+            let mutable elapsed = 0
+            while elapsed < 200 && currentDpi = initialDpi do
+                System.Threading.Thread.Sleep(10)
+                elapsed <- elapsed + 10
+                currentDpi <- WinUserApi.GetDpiForWindow(hwnd)
 
-        if currentDpi <> initialDpi then
-            System.Threading.Thread.Sleep(20)
+            if currentDpi <> initialDpi then
+                System.Threading.Thread.Sleep(20)
 
         let snapBounds = Rect(Pt(newX, newY), Sz(finalWidth, finalHeight))
         // Apply detected frame margin
 #if DEBUG
         group.traceMarginGeometry("snap-before-write", None)
 #endif
-        let finalBounds2 = this.writeGroupSnap(window, snapBounds)
+        let mutable imageAligned = false
+        let finalBounds2 = this.writeGroupSnap(window, snapBounds, animate = animate, imageLayout = (fun () ->
+            this.applyGroupSnapRealign(snapDirection)
+            imageAligned <- true))
 #if DEBUG
         WindowFrameMargin.trace (sprintf "geometry-compensation name=snap-write-frame-margin group=%X hwnd=%X margin=%A base=%A target=%A"
                                     (int64 group.hwnd) (int64 activeHwnd) (group.getWindowMargin(activeHwnd, snapBounds)) snapBounds finalBounds2)
@@ -3373,7 +3612,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 #endif
         if group.hasWindowMargin(activeHwnd) then
             group.recordMarginApplied(activeHwnd, finalBounds2.width, finalBounds2.height)
-        this.applyGroupSnapRealign(snapDirection)
+        if not imageAligned then this.applyGroupSnapRealign(snapDirection)
         this.finishSnapRestore(window, restoreSource)
 
     member this.moveTabGroupToSnapWithPercent(hwnd: IntPtr, snapDirection: string, percent: int) =
@@ -3381,6 +3620,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         // Move the entire tab group to snap position with percentage
         let activeHwnd = group.topWindow
         let window = os.windowFromHwnd(activeHwnd)
+        let animate = not window.isMinimized && not window.isMaximized
         let readRestoreSource = this.prepareSnapRestore(Some snapDirection, window)
         let screen = this.getCurrentScreenForWindow(activeHwnd)
 
@@ -3398,7 +3638,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 #if DEBUG
         group.traceMarginGeometry("snap-before-write", None)
 #endif
-        let finalBounds = this.writeGroupSnap(window, snapBounds)
+        let mutable imageAligned = false
+        let finalBounds = this.writeGroupSnap(window, snapBounds, animate = animate, imageLayout = (fun () ->
+            this.applyGroupSnapRealign(snapDirection)
+            imageAligned <- true))
 #if DEBUG
         WindowFrameMargin.trace (sprintf "geometry-compensation name=snap-write-frame-margin group=%X hwnd=%X margin=%A base=%A target=%A"
                                     (int64 group.hwnd) (int64 activeHwnd) (group.getWindowMargin(activeHwnd, snapBounds)) snapBounds finalBounds)
@@ -3406,7 +3649,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 #endif
         if group.hasWindowMargin(activeHwnd) then
             group.recordMarginApplied(activeHwnd, finalBounds.width, finalBounds.height)
-        this.applyGroupSnapRealign(snapDirection)
+        if not imageAligned then this.applyGroupSnapRealign(snapDirection)
         this.finishSnapRestore(window, restoreSource)
 
     member this.moveTabGroupToScreenSnapWithPercent(hwnd: IntPtr, targetScreen: MonitorScreen, snapDirection: string, percent: int) =
@@ -3414,6 +3657,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         // Move the entire tab group to snap position on target screen with percentage
         let activeHwnd = group.topWindow
         let window = os.windowFromHwnd(activeHwnd)
+        let animate = not window.isMinimized && not window.isMaximized
         let readRestoreSource = this.prepareSnapRestore(Some snapDirection, window)
 
         if window.isMinimized || window.isMaximized then
@@ -3427,24 +3671,30 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             targetWorkArea,
             true)
 
-        let initialDpi = WinUserApi.GetDpiForWindow(hwnd)
-        window.setPositionOnly newX newY
+        let sameDpi = Dpi.scaleForHwnd activeHwnd = Dpi.scaleForMonitorHandle targetScreen.Mon.hMonitor
+        let animate = animate && sameDpi
+        if not sameDpi then
+            let initialDpi = WinUserApi.GetDpiForWindow(hwnd)
+            window.setPositionOnly newX newY
 
-        let mutable currentDpi = initialDpi
-        let mutable elapsed = 0
-        while elapsed < 200 && currentDpi = initialDpi do
-            System.Threading.Thread.Sleep(10)
-            elapsed <- elapsed + 10
-            currentDpi <- WinUserApi.GetDpiForWindow(hwnd)
+            let mutable currentDpi = initialDpi
+            let mutable elapsed = 0
+            while elapsed < 200 && currentDpi = initialDpi do
+                System.Threading.Thread.Sleep(10)
+                elapsed <- elapsed + 10
+                currentDpi <- WinUserApi.GetDpiForWindow(hwnd)
 
-        if currentDpi <> initialDpi then
-            System.Threading.Thread.Sleep(20)
+            if currentDpi <> initialDpi then
+                System.Threading.Thread.Sleep(20)
 
         let snapBounds = Rect(Pt(newX, newY), Sz(newWidth, newHeight))
 #if DEBUG
         group.traceMarginGeometry("snap-before-write", None)
 #endif
-        let finalBounds2 = this.writeGroupSnap(window, snapBounds)
+        let mutable imageAligned = false
+        let finalBounds2 = this.writeGroupSnap(window, snapBounds, animate = animate, imageLayout = (fun () ->
+            this.applyGroupSnapRealign(snapDirection)
+            imageAligned <- true))
 #if DEBUG
         WindowFrameMargin.trace (sprintf "geometry-compensation name=snap-write-frame-margin group=%X hwnd=%X margin=%A base=%A target=%A"
                                     (int64 group.hwnd) (int64 activeHwnd) (group.getWindowMargin(activeHwnd, snapBounds)) snapBounds finalBounds2)
@@ -3452,7 +3702,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 #endif
         if group.hasWindowMargin(activeHwnd) then
             group.recordMarginApplied(activeHwnd, finalBounds2.width, finalBounds2.height)
-        this.applyGroupSnapRealign(snapDirection)
+        if not imageAligned then this.applyGroupSnapRealign(snapDirection)
         this.finishSnapRestore(window, restoreSource)
 
     member private this.closeSnapPanel() =
@@ -6430,7 +6680,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             os.windowFromHwnd(hwnd).close()
 
         member x.windowMsg(msg) =
-            if msg.msg = 0x0047 then group.repairStripZorder("strip-position")
+            if msg.msg = 0x0047 && not imageSnapActive then group.repairStripZorder("strip-position")
             // Native layer changes can follow the group notification. Hide an
             // unsafe band synchronously, then repair after strip placement.
             let follows =

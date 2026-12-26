@@ -169,6 +169,7 @@ if $(ConfigurationName) == Release (
     <Compile Include="Shared/RestoreFrontPolicy.fs" />
     <Compile Include="Shared/HiddenReplacement.fs" />
     <Compile Include="Shared/SnapGeometry.fs" />
+    <Compile Include="Shared/SnapAnimation.fs" />
     <Compile Include="Shared/TabEdges.fs" />
     <Compile Include="Shared/WheelSwitchTab.fs" />
     <Compile Include="Shared/TabPreviewPolicy.fs" />
@@ -217,6 +218,7 @@ if $(ConfigurationName) == Release (
     <Compile Include="Shared/LaunchPath.fs" />
     <Compile Include="Shared/Dpi.fs" />
     <Compile Include="Shared/ParkedWindow.fs" />
+    <Compile Include="Shared/SnapImageGeometry.fs" />
     <Compile Include="Shared/OffScreenTrap.fs" />
     <Compile Include="Shared/MemberZorder.fs" />
     <Compile Include="Shared/Win32.fs" />
@@ -253,6 +255,8 @@ if $(ConfigurationName) == Release (
     <Compile Include="Shared/ToastLogic.fs" />
     <Compile Include="Shared/UpdateToast.fs" />
     <Compile Include="Shared/ToastHost.fs" />
+    <Compile Include="Shared/ThumbnailNative.fs" />
+    <Compile Include="Shared/SnapImageSurface.fs" />
     <Compile Include="NewWindowLaunch.fs" />
     <Compile Include="HotKeyManager.fs" />
     <Compile Include="DragDropController.fs" />

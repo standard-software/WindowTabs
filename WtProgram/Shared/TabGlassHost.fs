@@ -1737,6 +1737,12 @@ module TabGlassHost =
             result
         | _ -> Some "host-window-gone"
 
+    // Read only, on the strip thread, for a temporary composition snapshot.
+    let snapBackdrop strip =
+        match slots.TryGetValue strip with
+        | true, slot when slot.Shown -> Some(slotHwnd slot)
+        | _ -> None
+
     /// The strip window shows no blur now: its backdrop hidden. Strip's
     /// thread.
     let hide (strip: nativeint) =

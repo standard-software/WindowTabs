@@ -151,7 +151,7 @@ module FramePlacement =
             let top, left, right, bottom = snapInsets hwnd margin window.bounds
             convert WindowFrameMargin.inset (scale top, scale left, scale right, scale bottom) bounds
 
-    let private snapBase hwnd margin bounds =
+    let snapBase hwnd margin bounds =
         let amount = snapInsets hwnd margin bounds
         convert WindowFrameMargin.outset amount bounds
     let moveSnap (window: Window) margin (bounds: Rect) =
@@ -3448,6 +3448,11 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 
     member this.beginUserPlacement() = joinPlacements.Remove(this.topWindow) |> ignore
 
+    // Publish placement explicitly while the outer input transaction is batched.
+    member this.refreshSnapAnimationPlacement() =
+        this.saveTopWindowPlacement()
+        boundsExport.update()
+
     member this.recordInternalSnapGeometry(hwnd) =
         snapRoomPendingWrites.Remove(hwnd) |> ignore
         if this.windows.contains(hwnd) then
@@ -3519,19 +3524,25 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
         this.saveTopWindowPlacement()
         this.updateIsVisible()
 
-    member this.onExitMoveSize() =
-        // However the loop ended - MOVESIZEEND, or CASE 777 where the window
-        // leaves the group inside it - the fallback settles or goes.
-        this.finishCaptionDragFallback()
-        inMoveSizeSnapshot <- false
-        inMoveSize.set(false)
-        this.saveTopWindowPlacement()
-        this.adjustChildWindows()
-        this.restoreParkedWindows()
-        this.makeTopWindowForeground()
-        this.updateIsVisible()
-        updateTabVisibility()
-        snapRoomEvent.Trigger(false)
+    member this.onExitMoveSize(?activate: bool) =
+        // Restore parked members even if the front window disappears mid-move.
+        try
+            try this.finishCaptionDragFallback()
+            finally
+                inMoveSizeSnapshot <- false
+                inMoveSize.set(false)
+                // An enter and exit within one update never reach the listener
+                // when the place stays the same, as with an app that refuses a snap.
+                TaskbarAppId.setPositionMoving this.hwnd this.windows.items.list false
+            if this.tryTopWindow.IsSome then
+                this.saveTopWindowPlacement()
+                this.adjustChildWindows()
+        finally
+            this.restoreParkedWindows()
+            if defaultArg activate true then this.makeTopWindowForeground()
+            this.updateIsVisible()
+            updateTabVisibility()
+            snapRoomEvent.Trigger(false)
 
     // Thread-safe version for cross-thread reads (reads from volatile snapshot)
     member this.isInMoveSizeThreadSafe = inMoveSizeSnapshot

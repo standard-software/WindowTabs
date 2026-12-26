@@ -24,6 +24,8 @@
 - Tab groups: the tool button position chosen for a group is now kept
   after a restart and in workspaces; workspaces also keep "Prevent moving
   windows and resizing them from the top"
+- Snapping: windows now glide to their new place like Windows' own snap
+  (can be changed on the Interaction settings page)
 - Group menu: "Tab Direction (all tabs)" moves all tabs to the top, left,
   right or bottom
 - Settings: the bar and its buttons are called tool buttons

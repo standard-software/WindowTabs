@@ -4152,6 +4152,74 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             this.foreground <- Some tab
             this.setDimmedTabs(dimmed))
 
+    // Submit all edge strips without waiting for the outer Cell batch.
+    member this.presentSnapAnimation() = this.update()
+
+    // The title bar is painted into the same strip image. Backdrops precede
+    // their strips so DWM registers them in back-to-front order.
+    // Reuse rendered alpha only when it describes the pixels still on screen.
+    // The caller owns the returned bitmap; no persistent snapshot cache is added.
+    member this.snapAnimationMask(hwnd: IntPtr) =
+        match this.edgeOfHwnd hwnd with
+        | None -> None
+        | Some edge ->
+            let cached =
+                if edge = TabEdges.Edge.Top then
+                    lastPresentation |> Option.map (fun (image,_,_) -> image.bitmap.Clone() :?> Bitmap)
+                else
+                    match edgePresentations.TryGetValue edge with
+                    | true, (pixels,_,_,size,_,_) ->
+                        let bitmap = new Bitmap(size.width, size.height, PixelFormat.Format32bppArgb)
+                        try
+                            let data = bitmap.LockBits(Rectangle(0,0,size.width,size.height), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb)
+                            try
+                                for y in 0..size.height-1 do
+                                    System.Runtime.InteropServices.Marshal.Copy(pixels, y*size.width*4, data.Scan0 + nativeint (y*data.Stride), size.width*4)
+                            finally bitmap.UnlockBits(data)
+                            Some bitmap
+                        with _ -> bitmap.Dispose(); reraise()
+                    | _ -> None
+            cached |> Option.map (fun bitmap ->
+                if not (this.titleBarOn edge) then bitmap
+                else
+                    use original = bitmap
+                    let image = Img(bitmap)
+                    let coverage = this.titleBarCoverage edge image.size
+                    try
+                        let appearance =
+                            match edgePlacementCell.value.TryFind edge with
+                            | Some(_,a,_) when edge <> TabEdges.Edge.Top -> a
+                            | _ -> this.appearance
+                        let alignments = (this.bandOf edge).list |> List.map this.getTabAlign |> Set.ofList
+                        let leading,trailing =
+                            if this.isEdgeCentered edge then true,true
+                            elif alignments = Set.singleton TopLeft then false,true
+                            elif alignments = Set.singleton TopRight then true,false
+                            elif alignments.IsEmpty then
+                                let atStart = this.defaultAlignOn edge = TopLeft
+                                not atStart,atStart
+                            else true,true
+                        let glass = TabGlass.titleBar image coverage appearance.tabBarBackground appearance.tabBarBorder
+                                                       edge leading trailing (this.titleBarFrameRows edge)
+                        glass.bitmap
+                    finally coverage.bitmap.Dispose())
+
+    member this.snapAnimationBands =
+        TabEdges.priority |> List.collect (fun edge ->
+            let hwnd = this.hwndOf edge
+            let window = _os.windowFromHwnd(hwnd)
+            if hwnd = IntPtr.Zero || not window.isVisible || window.bounds.size.isEmptyArea then []
+            else
+                let horizontal = TabEdges.runsHorizontally edge
+                let alignments = (this.bandOf edge).list |> List.map this.getTabAlign |> Set.ofList
+                let anchor =
+                    if this.isEdgeCentered edge then 0.5
+                    elif alignments = Set.singleton TopRight ||
+                         (alignments.IsEmpty && this.defaultAlignOn edge = TopRight) then 1.0
+                    else 0.0
+                let handles = (TabGlassHost.snapBackdrop hwnd |> Option.toList) @ [hwnd]
+                handles |> List.map (fun h -> h, horizontal, anchor, (_os.windowFromHwnd(h)).bounds))
+
     member this.presentDesktopSwitch() =
 #if DEBUG
         paintReason <- "click-preparation"

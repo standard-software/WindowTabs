@@ -232,6 +232,13 @@ module TabEdgeSettings =
     [<Literal>]
     let snapButtonMoveCursorKey = "SnapButtonMoveCursor"
 
+    // Read on each snap; legacy fade and unknown values select image.
+    let snapAnimationChoices = ["image"; "window"; "none"]
+    let normalizeSnapAnimation value =
+        if List.contains value snapAnimationChoices then value else "image"
+    let snapAnimation (root: JObject) =
+        stringIn root "SnapAnimation" |> Option.defaultValue "image" |> normalizeSnapAnimation
+
     /// Missing or invalid values preserve the original cursor-follow behavior.
     let snapButtonMoveCursor (root: JObject) =
         defaultArg (boolIn root snapButtonMoveCursorKey) true
@@ -552,6 +559,9 @@ module TabEdgeSettings =
         | Some edge when not (TabEdges.isAllowed (allowedOf root) edge) ->
             put root "ToolButtonsPosition" (JValue("first"))
         | _ -> ()
+
+    let writeSnapAnimation (root: JObject) value =
+        put root "SnapAnimation" (JValue(normalizeSnapAnimation value))
 
     let writeSnapButtonMoveCursor (root: JObject) enabled =
         put root snapButtonMoveCursorKey (JValue(enabled: bool))
