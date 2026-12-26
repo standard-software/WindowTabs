@@ -216,6 +216,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     let os = OS()
     let snapRoomClock = System.Diagnostics.Stopwatch.StartNew()
     let mutable snapPanel: SnapPanelWindow option = None
+    let mutable dragSnapRestoreSource : (TitleBarPolicy.SnapBox * (IntPtr * TitleBarPolicy.SnapBox)) option = None
     let mutable snapRoomChangedAt = 0L
     let mutable snapRoomSettleMs = 3000
     let mutable snapRoomFront : IntPtr option = None
@@ -2054,7 +2055,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     member private this.detachTabsCommon(
             tabsInOrder: List<IntPtr>,
             applyToSeedWindow: MonitorScreen -> Rect -> (Rect -> unit) -> unit,
-            ?snap: bool
+            ?snap: bool, ?snapDirection: string
         ) =
         let snap = defaultArg snap false
         match tabsInOrder with
@@ -2068,7 +2069,11 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     let alignment = Services.program.getWindowAlignment(h) |> Option.defaultValue (this.ts.getTabAlign(tab))
                     h, (this.ts.edgeOf(tab), alignment, this.ts.isPinned(tab))) |> Map.ofList
             let window = os.windowFromHwnd(firstHwnd)
-            let margins = tabsInOrder |> List.map (fun h -> h, group.capturePlacementMargin(h)) |> Map.ofList
+            let readRestoreSource = this.prepareSnapRestore(snapDirection, window)
+            let readMargin =
+                if snapDirection |> Option.exists TitleBarPolicy.isSnapMaximize then group.snapshotPlacementMargin
+                else group.capturePlacementMargin
+            let margins = tabsInOrder |> List.map (fun h -> h, readMargin h) |> Map.ofList
             let margin = margins.[firstHwnd]
             let bounds = (if snap then FramePlacement.readSnap else FramePlacement.read) firstHwnd margin (FramePlacement.restoredBounds window)
             let screen = this.getCurrentScreenForWindow(firstHwnd)
@@ -2083,9 +2088,11 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
                 if window.isMinimized || window.isMaximized then
                     window.showWindow(ShowWindowCommands.SW_RESTORE)
+                let restoreSource = readRestoreSource()
 
                 applyToSeedWindow screen bounds ((if snap then FramePlacement.moveDetachedSnap else FramePlacement.moveDetached) window margin)
 
+                FramePlacement.rememberDetachedSnap window margin restoreSource
                 notifyDetached(firstHwnd, (let edge, _, _ = states.[firstHwnd] in edge))
             finally
                 Services.program.resumeTabMonitoring()
@@ -2160,7 +2167,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 let (newX, newY, newWidth, newHeight) = this.calculateSnapBounds(
                     snapDirection, screen.WorkingArea,
                     bounds.size.width, bounds.size.height, detachedEdges = detachedEdges)
-                place (Rect(Pt(newX, newY), Sz(newWidth, newHeight)))), snap = true)
+                place (Rect(Pt(newX, newY), Sz(newWidth, newHeight)))), snap = true, snapDirection = snapDirection)
 
     member private this.detachTabsToSnapWithPercent(tabsInOrder: List<IntPtr>, snapDirection: string, percent: int) =
         match tabsInOrder with
@@ -2171,7 +2178,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             this.detachTabsCommon(tabsInOrder, (fun screen _bounds place ->
                 let (newX, newY, newWidth, newHeight) = this.calculateSnapBoundsWithPercent(
                     snapDirection, percent, screen.WorkingArea, detachedEdges = detachedEdges)
-                place (Rect(Pt(newX, newY), Sz(newWidth, newHeight)))), snap = true)
+                place (Rect(Pt(newX, newY), Sz(newWidth, newHeight)))), snap = true, snapDirection = snapDirection)
 
     member private this.detachTabsToScreen(tabsInOrder: List<IntPtr>, targetScreen: MonitorScreen, position: Option<string>) =
         match tabsInOrder with
@@ -2218,7 +2225,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 let newHeight = int(float(targetWorkArea.Height) * heightPercent)
                 let (newX, newY, finalWidth, finalHeight) = this.calculateSnapBounds(
                     snapDirection, targetWorkArea, newWidth, newHeight, detachedEdges = detachedEdges)
-                place (Rect(Pt(newX, newY), Sz(finalWidth, finalHeight)))), snap = true)
+                place (Rect(Pt(newX, newY), Sz(finalWidth, finalHeight)))), snap = true, snapDirection = snapDirection)
 
     member private this.detachTabsToScreenSnapWithPercent(tabsInOrder: List<IntPtr>, targetScreen: MonitorScreen, snapDirection: string, percent: int) =
         match tabsInOrder with
@@ -2229,7 +2236,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             this.detachTabsCommon(tabsInOrder, (fun _src _bounds place ->
                 let (newX, newY, newWidth, newHeight) = this.calculateSnapBoundsWithPercent(
                     snapDirection, percent, targetScreen.WorkingArea, detachedEdges = detachedEdges)
-                place (Rect(Pt(newX, newY), Sz(newWidth, newHeight)))), snap = true)
+                place (Rect(Pt(newX, newY), Sz(newWidth, newHeight)))), snap = true, snapDirection = snapDirection)
 
     // Resolve the action-target list for the detach menu and order it
     // by visualOrder so that the resulting tab strip matches the source
@@ -2666,7 +2673,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             raise (System.InvalidOperationException("detachTabToSnap should not be called when there is only one tab"))
 
         let window = os.windowFromHwnd(hwnd)
-        let margin = group.capturePlacementMargin(hwnd)
+        let readRestoreSource = this.prepareSnapRestore(Some snapDirection, window)
+        let margin =
+            if TitleBarPolicy.isSnapMaximize snapDirection then group.snapshotPlacementMargin(hwnd)
+            else group.capturePlacementMargin(hwnd)
         let bounds = FramePlacement.readSnap hwnd margin (FramePlacement.restoredBounds window)
         let screen = this.getCurrentScreenForWindow(hwnd)
 
@@ -2681,6 +2691,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
             if window.isMinimized || window.isMaximized then
                 window.showWindow(ShowWindowCommands.SW_RESTORE)
+            let restoreSource = readRestoreSource()
 
             let (newX, newY, newWidth, newHeight) = this.calculateSnapBounds(
                 snapDirection,
@@ -2690,6 +2701,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
             FramePlacement.moveDetachedSnap window margin (Rect(Pt(newX, newY), Sz(newWidth, newHeight)))
 
+            FramePlacement.rememberDetachedSnap window margin restoreSource
             notifyDetached(hwnd, sourceEdge)
 
         finally
@@ -2702,7 +2714,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             raise (System.InvalidOperationException("detachTabToScreenSnap should not be called when there is only one tab"))
 
         let window = os.windowFromHwnd(hwnd)
-        let margin = group.capturePlacementMargin(hwnd)
+        let readRestoreSource = this.prepareSnapRestore(Some snapDirection, window)
+        let margin =
+            if TitleBarPolicy.isSnapMaximize snapDirection then group.snapshotPlacementMargin(hwnd)
+            else group.capturePlacementMargin(hwnd)
         let bounds = FramePlacement.readSnap hwnd margin (FramePlacement.restoredBounds window)
         let sourceScreen = this.getCurrentScreenForWindow(hwnd)
         let sourceWorkArea = sourceScreen.WorkingArea
@@ -2721,6 +2736,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
             if window.isMinimized || window.isMaximized then
                 window.showWindow(ShowWindowCommands.SW_RESTORE)
+            let restoreSource = readRestoreSource()
 
             // Calculate new size based on target screen (using percentage for DPI-awareness)
             let targetWorkArea = targetScreen.WorkingArea
@@ -2750,6 +2766,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
             FramePlacement.moveDetachedSnap window margin (Rect(Pt(newX, newY), Sz(finalWidth, finalHeight)))
 
+            FramePlacement.rememberDetachedSnap window margin restoreSource
             notifyDetached(hwnd, sourceEdge)
 
         finally
@@ -2762,7 +2779,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             raise (System.InvalidOperationException("detachTabToSnapWithPercent should not be called when there is only one tab"))
 
         let window = os.windowFromHwnd(hwnd)
-        let margin = group.capturePlacementMargin(hwnd)
+        let readRestoreSource = this.prepareSnapRestore(Some snapDirection, window)
+        let margin =
+            if TitleBarPolicy.isSnapMaximize snapDirection then group.snapshotPlacementMargin(hwnd)
+            else group.capturePlacementMargin(hwnd)
         let screen = this.getCurrentScreenForWindow(hwnd)
 
         let tab = Tab(hwnd)
@@ -2776,6 +2796,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
             if window.isMinimized || window.isMaximized then
                 window.showWindow(ShowWindowCommands.SW_RESTORE)
+            let restoreSource = readRestoreSource()
 
             let (newX, newY, newWidth, newHeight) = this.calculateSnapBoundsWithPercent(
                 snapDirection,
@@ -2784,6 +2805,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
             FramePlacement.moveDetachedSnap window margin (Rect(Pt(newX, newY), Sz(newWidth, newHeight)))
 
+            FramePlacement.rememberDetachedSnap window margin restoreSource
             notifyDetached(hwnd, sourceEdge)
 
         finally
@@ -2796,7 +2818,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             raise (System.InvalidOperationException("detachTabToScreenSnapWithPercent should not be called when there is only one tab"))
 
         let window = os.windowFromHwnd(hwnd)
-        let margin = group.capturePlacementMargin(hwnd)
+        let readRestoreSource = this.prepareSnapRestore(Some snapDirection, window)
+        let margin =
+            if TitleBarPolicy.isSnapMaximize snapDirection then group.snapshotPlacementMargin(hwnd)
+            else group.capturePlacementMargin(hwnd)
 
         let tab = Tab(hwnd)
         Services.program.suspendTabMonitoring()
@@ -2809,6 +2834,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
             if window.isMinimized || window.isMaximized then
                 window.showWindow(ShowWindowCommands.SW_RESTORE)
+            let restoreSource = readRestoreSource()
 
             let targetWorkArea = targetScreen.WorkingArea
             let (newX, newY, newWidth, newHeight) = this.calculateSnapBoundsWithPercent(
@@ -2831,6 +2857,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
             FramePlacement.moveDetachedSnap window margin (Rect(Pt(newX, newY), Sz(newWidth, newHeight)))
 
+            FramePlacement.rememberDetachedSnap window margin restoreSource
             notifyDetached(hwnd, sourceEdge)
 
         finally
@@ -3143,11 +3170,73 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         group.recordInternalSnapGeometry(window.hwnd)
         written
 
+    // Use the same common rectangle that follower placement reads and writes.
+    // Raw HWND bounds differ for external frames and configured interior shadows.
+    member private this.snapRestoreBounds(window: Window) =
+        let margin = group.snapshotPlacementMargin(window.hwnd)
+        let bounds = FramePlacement.read window.hwnd margin window.bounds
+        bounds.x, bounds.y, bounds.width, bounds.height
+
+    member private this.snapRestoreScreen(window: Window) =
+        let screen = this.getCurrentScreenForWindow(window.hwnd)
+        let area = screen.WorkingArea
+        screen.Mon.hMonitor, (area.X, area.Y, area.Width, area.Height)
+
+    // Capture normal geometry before any margin refresh or off-screen parking.
+    // Native restore stays at the caller's original point; read its result there.
+    // The immutable margin reader never refreshes or repositions the source group.
+    member private this.prepareSnapRestore(direction, window: Window) =
+        if not (direction |> Option.exists TitleBarPolicy.isSnapMaximize) then fun () -> None
+        else
+            match dragSnapRestoreSource with
+            | Some source -> fun () -> Some source
+            | None ->
+                let margin = group.snapshotPlacementMargin(window.hwnd)
+                let read() =
+                    let bounds = FramePlacement.read window.hwnd margin window.bounds
+                    Some((bounds.x, bounds.y, bounds.width, bounds.height), this.snapRestoreScreen window)
+                if window.isMinimized || window.isMaximized then read
+                else
+                    let source = read()
+                    fun () -> source
+
+    member private this.finishSnapRestore(window: Window, source) =
+        source |> Option.iter (fun (before, screen) ->
+            // Publish accepted geometry and finish margin replacement before sampling.
+            // Maximize realignment changes no tab axes; queued followers use this base.
+            group.refreshToolSnapPlacement()
+            this.updateTsPlacement()
+            if window.isWindow && not window.isMinimized && not window.isMaximized then
+                group.snapMaximizeRestore <- TitleBarPolicy.rememberSnap group.snapMaximizeRestore before screen (this.snapRestoreBounds window))
+
+    member private this.doubleClickTitleBar() =
+        match group.tryTopWindow with
+        | None -> ()
+        | Some hwnd ->
+            let window = os.windowFromHwnd(hwnd)
+            let normal = not window.isMinimized && not window.isMaximized
+            match TitleBarPolicy.doubleClickAction group.lockWindowPosition normal (this.snapRestoreBounds window) group.snapMaximizeRestore with
+            | TitleBarPolicy.Ignore -> ()
+            | TitleBarPolicy.Maximize -> this.stepSnap("snapmaximizedisplay", None)
+            | TitleBarPolicy.Restore saved ->
+                let source = this.getAllScreensSorted() |> Array.tryFind (fun screen -> screen.Mon.hMonitor = fst saved.screen)
+                let target = source |> Option.defaultWith (fun () -> this.getCurrentScreenForWindow(hwnd))
+                let area = target.WorkingArea
+                let bounds = TitleBarPolicy.restoreSnapBox (source |> Option.map (fun _ -> snd saved.screen))
+                                 (area.X, area.Y, area.Width, area.Height) saved.before
+                // The existing size/move path handles destination DPI and member margins.
+                this.placeTabGroup(target, fun _ _ -> Some bounds)
+                group.refreshToolSnapPlacement()
+                this.updateTsPlacement()
+                group.snapMaximizeRestore <- TitleBarPolicy.afterRestore saved (this.snapRestoreBounds window)
+                group.tabActivate(Tab(hwnd), false, userInitiated=true)
+
     member this.moveTabGroupToSnap(hwnd: IntPtr, snapDirection: string) =
         group.beginUserPlacement()
         // Move the entire tab group to snap position (resize and position)
         let activeHwnd = group.topWindow
         let window = os.windowFromHwnd(activeHwnd)
+        let readRestoreSource = this.prepareSnapRestore(Some snapDirection, window)
         let bounds = window.bounds
         let wasMaximized = window.isMaximized && not window.isMinimized
         let screen = this.getCurrentScreenForWindow(activeHwnd)
@@ -3158,6 +3247,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         // Restore window if minimized or maximized
         if window.isMinimized || window.isMaximized then
             window.showWindow(ShowWindowCommands.SW_RESTORE)
+        let restoreSource = readRestoreSource()
 
         let bounds = TabStripDecorator.snapSourceBounds(this.useTopOnlySnap(true) || wasMaximized, bounds, window.bounds)
 
@@ -3196,12 +3286,14 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         if group.hasWindowMargin(activeHwnd) then
             group.recordMarginApplied(activeHwnd, finalBounds.width, finalBounds.height)
         this.applyGroupSnapRealign(snapDirection)
+        this.finishSnapRestore(window, restoreSource)
 
     member this.moveTabGroupToScreenSnap(hwnd: IntPtr, targetScreen: MonitorScreen, snapDirection: string, ?useDestinationScale: bool) =
         group.beginUserPlacement()
         // Move the entire tab group to snap position on target screen (resize and position)
         let activeHwnd = group.topWindow
         let window = os.windowFromHwnd(activeHwnd)
+        let readRestoreSource = this.prepareSnapRestore(Some snapDirection, window)
         let bounds = window.bounds
         let wasMaximized = window.isMaximized && not window.isMinimized
         let sourceScreen = this.getCurrentScreenForWindow(activeHwnd)
@@ -3231,6 +3323,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         // Restore window if minimized or maximized
         if window.isMinimized || window.isMaximized then
             window.showWindow(ShowWindowCommands.SW_RESTORE)
+        let restoreSource = readRestoreSource()
 
         // Calculate new size based on target screen (using percentage for DPI-awareness)
         let targetWorkArea = targetScreen.WorkingArea
@@ -3281,16 +3374,19 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         if group.hasWindowMargin(activeHwnd) then
             group.recordMarginApplied(activeHwnd, finalBounds2.width, finalBounds2.height)
         this.applyGroupSnapRealign(snapDirection)
+        this.finishSnapRestore(window, restoreSource)
 
     member this.moveTabGroupToSnapWithPercent(hwnd: IntPtr, snapDirection: string, percent: int) =
         group.beginUserPlacement()
         // Move the entire tab group to snap position with percentage
         let activeHwnd = group.topWindow
         let window = os.windowFromHwnd(activeHwnd)
+        let readRestoreSource = this.prepareSnapRestore(Some snapDirection, window)
         let screen = this.getCurrentScreenForWindow(activeHwnd)
 
         if window.isMinimized || window.isMaximized then
             window.showWindow(ShowWindowCommands.SW_RESTORE)
+        let restoreSource = readRestoreSource()
 
         let (newX, newY, newWidth, newHeight) = this.calculateSnapBoundsWithPercent(
             snapDirection,
@@ -3311,15 +3407,18 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         if group.hasWindowMargin(activeHwnd) then
             group.recordMarginApplied(activeHwnd, finalBounds.width, finalBounds.height)
         this.applyGroupSnapRealign(snapDirection)
+        this.finishSnapRestore(window, restoreSource)
 
     member this.moveTabGroupToScreenSnapWithPercent(hwnd: IntPtr, targetScreen: MonitorScreen, snapDirection: string, percent: int) =
         group.beginUserPlacement()
         // Move the entire tab group to snap position on target screen with percentage
         let activeHwnd = group.topWindow
         let window = os.windowFromHwnd(activeHwnd)
+        let readRestoreSource = this.prepareSnapRestore(Some snapDirection, window)
 
         if window.isMinimized || window.isMaximized then
             window.showWindow(ShowWindowCommands.SW_RESTORE)
+        let restoreSource = readRestoreSource()
 
         let targetWorkArea = targetScreen.WorkingArea
         let (newX, newY, newWidth, newHeight) = this.calculateSnapBoundsWithPercent(
@@ -3354,6 +3453,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         if group.hasWindowMargin(activeHwnd) then
             group.recordMarginApplied(activeHwnd, finalBounds2.width, finalBounds2.height)
         this.applyGroupSnapRealign(snapDirection)
+        this.finishSnapRestore(window, restoreSource)
 
     member private this.closeSnapPanel() =
         match snapPanel with
@@ -3927,9 +4027,11 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                     try
                                         newDec.group.invokeSync(fun () ->
                                             let newWindow = os.windowFromHwnd(newHwnd)
+                                            let readRestoreSource = newDec.prepareSnapRestore(direction, newWindow)
                                             newDec.group.beginUserPlacement()
                                             if newWindow.isMinimized || newWindow.isMaximized then
                                                 newWindow.showWindow(ShowWindowCommands.SW_RESTORE)
+                                            let restoreSource = readRestoreSource()
                                             let margin = newDec.group.capturePlacementMargin(newHwnd)
                                             let place (bounds, outerFrame) =
                                                 let written =
@@ -3946,7 +4048,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                             place initialBounds
                                             if finalBounds <> initialBounds then place finalBounds
                                             (direction |> Option.orElse position)
-                                            |> Option.iter newDec.applyGroupSnapRealign)
+                                            |> Option.iter newDec.applyGroupSnapRealign
+                                            newDec.finishSnapRestore(newWindow, restoreSource))
                                     with _ -> ()
                                 | None ->
                                     do! Async.Sleep 100
@@ -5895,8 +5998,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         member x.titleBarResizeAllowed =
             group.tryTopWindow |> Option.exists (fun hwnd ->
                 TitleBarPolicy.resizeAllowed group.lockWindowPosition (os.windowFromHwnd(hwnd)).isMaximized)
-        member x.titleBarDoubleClick() =
-            if not group.lockWindowPosition then this.stepSnap("snapmaximizedisplay", None)
+        member x.titleBarDoubleClick() = this.doubleClickTitleBar()
         member x.titleBarDrag(edge, point, hit) =
             group.tryTopWindow |> Option.bind (fun hwnd ->
                 let window = os.windowFromHwnd(hwnd)
@@ -5913,6 +6015,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 if not activated || not (eligible()) || not (CaptionDragInput.primaryButtonHeld()) then None
                 else
                     let dragSnap = TabEdgeSettings.titleBarDragSnap Services.settings.root
+                    let restoreSource = this.snapRestoreBounds window, this.snapRestoreScreen window
                     let original = window.bounds
                     let minimum = if hit = CaptionDragPolicy.hitCaption then original.size else TitleBarSizing.minimum hwnd original
                     let threshold = SystemInformation.DragSize
@@ -6008,8 +6111,11 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                                 let here = screen.Equals(this.getCurrentScreenForWindow(hwnd))
                                                 match direction with
                                                 | "snapmaximizedisplay" ->
-                                                    if here then this.moveTabGroupToSnapWithPercent(hwnd, direction, 100)
-                                                    else this.moveTabGroupToScreenSnapWithPercent(hwnd, screen, direction, 100)
+                                                    dragSnapRestoreSource <- Some restoreSource
+                                                    try
+                                                        if here then this.moveTabGroupToSnapWithPercent(hwnd, direction, 100)
+                                                        else this.moveTabGroupToScreenSnapWithPercent(hwnd, screen, direction, 100)
+                                                    finally dragSnapRestoreSource <- None
                                                 // The snap buttons' keep-size rule: keep the width (left/right) or height (bottom), or halve by the rule.
                                                 | _ when here -> this.moveTabGroupToSnap(hwnd, direction)
                                                 | _ -> this.moveTabGroupToScreenSnap(hwnd, screen, direction)

@@ -77,7 +77,12 @@ module private MarginGeometryNative =
 module FramePlacement =
     type MarginReader = int -> int * int * int * int
     [<NoEquality; NoComparison>]
-    type Prepared = { margin: MarginReader; bounds: Rect; identity: int * int }
+    type Prepared = {
+        margin: MarginReader
+        bounds: Rect
+        identity: int * int
+        snapRestore: TitleBarPolicy.SnapRestore<IntPtr * TitleBarPolicy.SnapBox> option
+    }
     let private pending = System.Collections.Concurrent.ConcurrentDictionary<IntPtr, Prepared>()
     let private identity hwnd = Win32Helper.GetWindowProcessId(hwnd), Win32Helper.GetWindowThreadId(hwnd)
     let private dpi (bounds: Rect) = max 96 (int (Math.Round(Dpi.scaleForRect bounds * 96.0)))
@@ -180,7 +185,18 @@ module FramePlacement =
         for pair in pending.ToArray() do
             if identity pair.Key <> pair.Value.identity then
                 (pending :> ICollection<KeyValuePair<IntPtr, Prepared>>).Remove(pair) |> ignore
-        pending.[hwnd] <- { margin=margin; bounds=bounds; identity=identity hwnd }
+        pending.[hwnd] <- { margin=margin; bounds=bounds; identity=identity hwnd; snapRestore=None }
+    // Transfer the restore record without replacing the planned join geometry.
+    let rememberDetachedSnap (window: Window) margin source =
+        source |> Option.iter (fun (before, screen) ->
+            match pending.TryGetValue(window.hwnd) with
+            | true, value when value.identity = identity window.hwnd ->
+                let actual = read window.hwnd margin window.bounds
+                let accepted = actual.x, actual.y, actual.width, actual.height
+                let saved = TitleBarPolicy.rememberSnap None before screen accepted
+                pending.[window.hwnd] <- { value with snapRestore=saved }
+            | _ -> ())
+
     let take hwnd =
         match pending.TryRemove(hwnd) with
         | true, value when identity hwnd = value.identity -> Some value
@@ -217,6 +233,8 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
     let configuredInsets = Dictionary<IntPtr, FramelessWindow.Insets>()
     let normalMoveInsets = Dictionary<IntPtr, int * WindowFrameMargin.Margin>()
     let mutable maximizedScreenMove = false
+    // One transient restore point per live group; never part of saved state.
+    let mutable snapMaximizeRestoreState : TitleBarPolicy.SnapRestore<IntPtr * TitleBarPolicy.SnapBox> option = None
     let hasConfiguredInsets = FramelessWindowSettings.hasInsets()
     let mutable marginPollIndex = 0
     // Each group remembers what it applied even when another group sampled first.
@@ -2360,6 +2378,10 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
 
     member this.placementBounds : Rect = placement.value.map(fst).def(Rect())
 
+    member this.snapMaximizeRestore
+        with get() = snapMaximizeRestoreState
+        and set value = snapMaximizeRestoreState <- value
+
     member private this.isTop(hwnd) = zorderCell.value.where(isMinimized >> not).tryHead = Some(hwnd)
 
     member private this.joinBounds(bounds: Rect) : JoinSelfMove.Bounds =
@@ -4105,6 +4127,9 @@ type WindowGroup(plugins:List2<IPlugin>) as this =
                     placement.set(Some(value.bounds, window.placement))
                     this.publishMarginBase()
                     this.traceMarginPlacement("detached-base", hwnd)
+                    value.snapRestore |> Option.iter (fun saved ->
+                        let actual = FramePlacement.read hwnd (this.snapshotPlacementMargin hwnd) window.bounds
+                        snapMaximizeRestoreState <- Some { saved with maximized=(actual.x,actual.y,actual.width,actual.height) })
                 | _ -> this.saveTopWindowPlacement()
             let registerEvent evt =
                 let handler = fun() ->

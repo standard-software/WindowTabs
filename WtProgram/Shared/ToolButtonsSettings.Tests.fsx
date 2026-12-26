@@ -339,3 +339,32 @@ for position in TabEdgeSettings.toolButtonPositions do
    check "top-only allowed edges retain legacy snap" true
        (TabEdgeSettings.useTopOnlySnap TabEdges.topOnly settings [TabEdges.Edge.Top] ofGroup fresh)
 printfn "PASS: empty side snap margins and legacy top-only selection"
+
+// Restore comparisons use the follower pipeline's common frame, not per-member HWND bounds.
+let restoreBase : WindowFrameMargin.Bounds = { x=120; y=90; width=640; height=480 }
+let maxBase : WindowFrameMargin.Bounds = { x=0; y=24; width=1200; height=776 }
+let box (r: WindowFrameMargin.Bounds) = r.x,r.y,r.width,r.height
+for amount in [0,0,0,0; 5,8,8,8; -10,-12,-12,-14] do
+ let native = WindowFrameMargin.inset amount maxBase
+ let common = WindowFrameMargin.outset amount native
+ let saved = TitleBarPolicy.rememberSnap None (box restoreBase) 1 (box maxBase)
+ check "different member margins share maximize geometry" true (TitleBarPolicy.sameSnapBox (box maxBase) (box common))
+ let target = WindowFrameMargin.inset amount restoreBase
+ check "restore round trip uses current member margin" restoreBase (WindowFrameMargin.outset amount target)
+ check "member switch preserves restore decision" (TitleBarPolicy.Restore saved.Value)
+     (TitleBarPolicy.doubleClickAction false true (box common) saved)
+printfn "PASS: maximize restore across different member margins"
+
+// Export invalidation alone does not require another strip placement.
+let topSet = Set.singleton TabEdges.Edge.Top
+let topBottomSet = Set.ofList [TabEdges.Edge.Top;TabEdges.Edge.Bottom]
+check "unchanged shown edges do not schedule placement" false
+    (TabEdgeSettings.shownEdgesNeedPlacement allEdges topSet topSet)
+check "new empty bottom edge schedules placement" true
+    (TabEdgeSettings.shownEdgesNeedPlacement allEdges topSet topBottomSet)
+check "removed empty bottom edge schedules placement" true
+    (TabEdgeSettings.shownEdgesNeedPlacement allEdges topBottomSet topSet)
+for previous,current in [Set.empty,topSet; topSet,Set.empty;topSet,topBottomSet] do
+ check "top-only mode retains existing placement notifications" false
+     (TabEdgeSettings.shownEdgesNeedPlacement TabEdges.topOnly previous current)
+printfn "PASS: placement notification filtering"

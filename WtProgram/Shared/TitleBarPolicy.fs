@@ -4,6 +4,54 @@ namespace Bemo
 module TitleBarPolicy =
     let backgroundAlpha = 128
 
+    type SnapBox = int * int * int * int
+    type SnapRestore<'screen> = {
+        before: SnapBox
+        screen: 'screen
+        maximized: SnapBox
+    }
+    type DoubleClickAction<'screen> =
+        | Ignore
+        | Maximize
+        | Restore of SnapRestore<'screen>
+
+    /// Compare physical edges, allowing only rounding in per-window margins.
+    let sameSnapBox (x, y, w, h) (a, b, c, d) =
+        let near left right = abs (left - right) <= 2L
+        near (int64 x) (int64 a) && near (int64 y) (int64 b) &&
+        near (int64 x + int64 w) (int64 a + int64 c) &&
+        near (int64 y + int64 h) (int64 b + int64 d)
+
+    let isSnapMaximize direction =
+        direction = "snapmaximizedisplay" || direction = "snapmaximizedesktop"
+
+    /// Repeated maximization retains the original restore point, including screen moves.
+    /// A no-op without a matching record must not invent a restore point.
+    let rememberSnap previous before screen accepted =
+        match previous with
+        | Some saved when sameSnapBox before saved.maximized -> Some { saved with maximized = accepted }
+        | _ when sameSnapBox before accepted -> None
+        | _ -> Some { before = before; screen = screen; maximized = accepted }
+
+    let doubleClickAction locked normal current saved =
+        if locked then Ignore
+        else
+            match saved with
+            | Some state when normal && sameSnapBox current state.maximized -> Restore state
+            | _ -> Maximize
+
+    /// Keep a failed restore retryable; accepted partial movement also consumes it.
+    let afterRestore saved actual =
+        if sameSnapBox saved.maximized actual then Some saved else None
+
+    /// Preserve spanning windows only while the source work area is unchanged.
+    let restoreSnapBox savedArea (ax, ay, aw, ah as area) (x, y, w, h) =
+        if savedArea = Some area then x, y, w, h
+        else
+            let width, height = min (max 1 aw) (max 1 w), min (max 1 ah) (max 1 h)
+            max ax (min x (ax + max 1 aw - width)),
+            max ay (min y (ay + max 1 ah - height)), width, height
+
     let outside requested inside = requested && not inside
 
     let changeToolPosition anyEnabled change placement =
