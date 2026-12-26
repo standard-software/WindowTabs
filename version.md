@@ -18,6 +18,7 @@
   - Drag it to move the group, drag its outer edge to resize
   - Dragging it to a screen edge snaps the group (a setting turns it off)
   - Double-click it to snap-maximize the group
+  - Right-click it for the group menu, shown beside the bar
   - Its own background and border colours for each theme
   - Show or hide it per group from the "Tab Group Behavior" menu, where
     the tool button position has moved too

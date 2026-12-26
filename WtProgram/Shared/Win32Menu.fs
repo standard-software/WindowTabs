@@ -51,6 +51,19 @@ module Win32Menu =
                 Point(clamp work.Left work.Right size.Width target.Left,
                       clamp work.Top work.Bottom size.Height target.Bottom)
 
+    /// Beside a bar and next to the pointer: below or above a horizontal bar,
+    /// right or left of a vertical one, sliding along it to stay on the display.
+    let barMenuPosition horizontal (work: Rectangle) (bar: Rectangle) (at: Point) (size: Size) =
+        let clamp start finish length value = max start (min value (finish - length))
+        let x = clamp work.Left work.Right size.Width at.X
+        let y = clamp work.Top work.Bottom size.Height at.Y
+        let candidates =
+            if horizontal then [ Point(x, bar.Bottom); Point(x, bar.Top - size.Height) ]
+            else [ Point(bar.Right, y); Point(bar.Left - size.Width, y) ]
+        candidates |> List.tryFind (fun p -> work.Contains(Rectangle(p, size)))
+        // Visibility takes priority when neither side has room.
+        |> Option.defaultValue (Point(x, y))
+
     // Resolve only the actual window under the point; a covered menu must not
     // contribute item hits. Keeping this selection pure allows overlap tests.
     let internal tryFindMenuForWindow (windowAtPoint: IntPtr) (visibleMenus: Map<IntPtr, IntPtr>) =
@@ -88,11 +101,11 @@ module Win32Menu =
     /// menu is anchored on; the caller decides it once and uses the same value
     /// for whatever it draws into the menu, so no picture is produced at one
     /// scale and displayed at another.
-    let showAnchoredWithLeftDismiss (consumeDismissPress: Pt -> bool) (anchor: Rect option) (hwnd:IntPtr) (pt:Pt) (scale:float) (items:List2<_>) (enableDarkMode:bool) =
+    let private showPlaced (position: Rectangle -> Rectangle -> Size -> Point) alignment (onDisplayOf: Rect -> Rect) (consumeDismissPress: Pt -> bool) (anchor: Rect option) (hwnd:IntPtr) (pt:Pt) (scale:float) (items:List2<_>) (enableDarkMode:bool) =
         if DialogState.isSwitching() then () else
         beforeShowEvent.Trigger()
         let placement = anchor |> Option.bind (fun target ->
-            let mutable rect = target.RECT
+            let mutable rect = (onDisplayOf target).RECT
             let monitor = WinUserApi.MonitorFromRect(&rect, MonitorFlags.MONITOR_DEFAULTTONEAREST)
             Mon.fromHMonitor monitor |> Option.map (fun mon -> target, mon.workRect))
         // Set dark mode or light mode for this menu
@@ -288,7 +301,7 @@ module Win32Menu =
                         let height = if wp.IsSize then wp.cy else (let r = windowRect hwndMenu in r.Bottom - r.Top)
                         match placement with
                         | Some(target, work) when hm = hMenu && width > 0 && height > 0 ->
-                            let at = menuAnchorPosition work.Rectangle target.Rectangle (Size(width, height))
+                            let at = position work.Rectangle target.Rectangle (Size(width, height))
                             wp.x <- at.X
                             wp.y <- at.Y
                             Marshal.StructureToPtr(wp, lParam, false)
@@ -588,7 +601,7 @@ module Win32Menu =
                         // Keep the initial anchor on the target monitor at its edges.
                         let x = max work.left (min target.left (work.right - 1))
                         let y = max work.top (min target.bottom (work.bottom - 1))
-                        let flags = TrackPopupMenuFlags.TPM_RETURNCMD ||| TrackPopupMenuFlags.TPM_VERTICAL ||| 0x10000 // TPM_WORKAREA
+                        let flags = TrackPopupMenuFlags.TPM_RETURNCMD ||| alignment ||| 0x10000 // TPM_WORKAREA
                         WinUserApi.TrackPopupMenuEx(hMenu, flags, x, y, hwnd, &parameters)
 #if DEBUG
                 MenuTrace.log (fun () -> sprintf "track-return owner=%X menu=%X result=%d foreground=%X" (hwnd.ToInt64()) (hMenu.ToInt64()) selected (WinUserApi.GetForegroundWindow().ToInt64()))
@@ -621,6 +634,16 @@ module Win32Menu =
             match handlers.Value.tryFind id with
             | Some(click) -> if not (DialogState.isSwitching()) then click()
             | None -> ()
+
+    let showAnchoredWithLeftDismiss consumeDismissPress anchor hwnd pt scale items enableDarkMode =
+        showPlaced menuAnchorPosition TrackPopupMenuFlags.TPM_VERTICAL id consumeDismissPress anchor hwnd pt scale items enableDarkMode
+
+    /// A menu for a press on a bar: never over the bar, near the pointer.
+    let showBesideBar horizontal (bar: Rect) hwnd (pt: Pt) scale items enableDarkMode =
+        showPlaced (fun work target size -> barMenuPosition horizontal work target (Point(pt.x, pt.y)) size)
+            (if horizontal then TrackPopupMenuFlags.TPM_VERTICAL else 0)
+            // A bar can span displays; the menu belongs on the pointer's.
+            (fun _ -> Rect(pt, Sz(1, 1))) (fun _ -> false) (Some bar) hwnd pt scale items enableDarkMode
 
     let showAnchored anchor hwnd pt scale items enableDarkMode =
         showAnchoredWithLeftDismiss (fun _ -> false) anchor hwnd pt scale items enableDarkMode

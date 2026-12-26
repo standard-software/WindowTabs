@@ -6418,6 +6418,15 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                              |> Option.defaultWith (fun () -> SnapPanelLayout.Cursor System.Windows.Forms.Cursor.Position)
                 this.invokeAsync(fun () -> this.showSnapPanel(anchor))
             | _ -> ()
+        member x.titleBarMenu(edge, bar, point) =
+            if DialogState.isSwitching() then () else
+            if not this.ts.visualOrder.isEmpty then
+                let scale = this.menuScale(Some bar, point)
+                let darkMode = Services.settings.root.getBool("EnableDarkMode").def(false)
+                cancelCloseTabsDialog()
+                group.bb.write("contextMenuVisible", true)
+                try Win32Menu.showBesideBar (TabEdges.runsHorizontally edge) bar group.hwnd point scale (this.contextMenu(group.topWindow, scale, true)) darkMode
+                finally group.bb.write("contextMenuVisible", false)
         member x.groupMenuClick(point) =
             if DialogState.isSwitching() then () else
             if not this.ts.visualOrder.isEmpty then

@@ -32,6 +32,8 @@ type TitleBarDragSession = {
 type ITabStripMonitor =
     abstract member titleBarDrag : TabEdges.Edge * Pt * int -> TitleBarDragSession option
     abstract member titleBarDoubleClick : unit -> unit
+    // A right click on the bar itself: its edge, its rectangle and the pointer, on the screen.
+    abstract member titleBarMenu : TabEdges.Edge * Rect * Pt -> unit
     abstract member titleBarResizeAllowed : bool
     abstract member beforeToolButtonClick : AddTabButton.Slot * MouseButton -> unit
     abstract member groupMenuClick : Pt -> unit
@@ -244,6 +246,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     // The edge whose free bar space took the last left press. Closing the last
     // tab twice in a row must not count as a double click on the bar.
     let mutable titleBarPressEdge : TabEdges.Edge option = None
+    let mutable titleBarMenuPress : TabEdges.Edge option = None
     let titleBarTimer = new Timer(Interval = 16)
     let mutable addTabPress : (TabEdges.Edge * AddTabButton.Slot * MouseButton) option = None
     let capturedCell = Cell.create(None : Option<Tab*TabPart>)
@@ -2294,6 +2297,11 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             1
         | None -> msg.def()
 
+    // The bar where it shows neither a tab, a tool button nor a scroll control.
+    member private this.onBareTitleBar edge pt (addHit: AddTabButton.Slot option) (tabHit: (Tab * TabPart) option) =
+        addHit.IsNone && tabHit.IsNone && this.titleBarOn edge &&
+        not (this.isAcross edge && (this.acrossButtonAt edge pt).IsSome)
+
     member private this.processMouse(mouse) = this.processMouseOn TabEdges.Edge.Top mouse
 
     // The mouse in the window of `edge`. Points arrive in that window's
@@ -2314,6 +2322,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             | _ -> if mouseEdgeCell.value <> edge then mouseEdgeCell.set(edge)
         match mouse with
         | MouseClick(_, MouseLeft, MouseDblClick) -> this.finishTitleBarDrag(true, "double-click")
+        // The right press is not captured: leaving the strip gives it up.
+        | MouseLeave -> titleBarMenuPress <- None
         | _ -> ()
         match mouse with
         | _ when titleBarDrag.IsSome ->
@@ -2447,6 +2457,13 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 let width, height = if TabEdges.runsHorizontally edge then size.width, size.height else size.height, size.width
                 let resize = TitleBarPolicy.resizeHit edge width height (Dpi.px (this.scaleOn edge) 4) (Dpi.px (this.scaleOn edge) 8) pt.x pt.y
                 if resize.IsNone then monitor.titleBarDoubleClick()
+            if btn = MouseRight && action <> MouseUp then
+                titleBarMenuPress <- if this.onBareTitleBar edge pt addHit tabHit then Some edge else None
+            elif btn = MouseRight then
+                let pressed = titleBarMenuPress
+                titleBarMenuPress <- None
+                if pressed = Some edge && not releasesPress && this.onBareTitleBar edge pt addHit tabHit then
+                    monitor.titleBarMenu(edge, window.bounds, window.ptToScreen pt)
             if action = MouseUp && tabHit.IsNone then capturedCell.set(None)
             tabHit.iter <| fun(hitTab, hitPart) ->
                 match action with
