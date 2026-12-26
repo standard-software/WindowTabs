@@ -28,7 +28,7 @@
 - Snapping: windows now glide to their new place like Windows' own snap
   (a check box on the Interaction settings page turns it off)
 - Restore Closed Tab Position: also puts back a group whose tabs were all
-  closed, in its order
+  closed, in its order, even after WindowTabs restarts
 - Group menu: "Tab Direction (all tabs)" moves all tabs to the top, left,
   right or bottom
 - Settings: the bar and its buttons are called tool buttons

@@ -458,6 +458,11 @@ type Program() as this =
     // closed before included. Kept apart from the records, which are used up
     // as their windows reopen.
     let closedGroupOrders = Cell.create(Map2() : Map2<IntPtr, IntPtr list>)
+    // The settings of each such group as of its last closed tab, in the order
+    // of seededGroupSettings: for the group that takes its place, and for the
+    // settings file when none has.
+    let closedGroupSettings =
+        Cell.create(Map2() : Map2<IntPtr, string option * string option * bool option * string list * bool option * string option>)
     // Tab position and snap margin of a saved group, by the same token. A
     // group whose windows all start late is put together by ordinary
     // auto-grouping, which knows nothing of what was saved, so without this
@@ -731,7 +736,8 @@ type Program() as this =
                     closedTabCache.map(List.map clear)
                     windowLastGroup.map(fun m -> Map2(m.items.map(fun (key, info) -> key, clear info)))
                     pendingClosedTabRestores.map(fun m -> Map2(m.items.map(fun (key, info) -> key, clear info)))
-                    seededGroupSettings.map(fun m -> Map2(m.items.map(fun (key, (p, m, l, c, b, t)) -> key, (p, m, l, c, tabBar b, toolbar t))))
+                    for settings in [seededGroupSettings; closedGroupSettings] do
+                        settings.map(fun m -> Map2(m.items.map(fun (key, (p, m, l, c, b, t)) -> key, (p, m, l, c, tabBar b, toolbar t))))
                     savedTabGroups.map(fun groups -> groups.map(fun (t, p, m, l, h, c, b, buttons) -> t, p, m, l, h, c, tabBar b, toolbar buttons))
                 previousTabBarVisibility <- shown
                 previousToolbarPosition <- position))
@@ -760,8 +766,9 @@ type Program() as this =
             windowLastGroup.map(fun m -> Map2(m.items.map(fun (key, info) -> key, update info)))
             pendingClosedTabRestores.map(fun m -> Map2(m.items.map(fun (key, info) -> key, update info)))
             pendingDetachedCenteredEdges.map(fun m -> Map2(m.items.map(fun (key, edges) -> key, apply edges)))
-            seededGroupSettings.map(fun m -> Map2(m.items.map(fun (key, (position, margin, locked, names, tabBar, toolbar)) ->
-                key, (TabEdgeSettings.applySavedGroupPosition changes position, margin, locked, names |> TabEdges.centeredFromNames |> apply |> TabEdges.centeredNames, tabBar, toolbar))))
+            for settings in [seededGroupSettings; closedGroupSettings] do
+                settings.map(fun m -> Map2(m.items.map(fun (key, (position, margin, locked, names, tabBar, toolbar)) ->
+                    key, (TabEdgeSettings.applySavedGroupPosition changes position, margin, locked, names |> TabEdges.centeredFromNames |> apply |> TabEdges.centeredNames, tabBar, toolbar))))
             savedTabGroups.map(fun groups -> groups.map(fun (tabs, position, margin, locked, home, edges, tabBar, toolbar) ->
                 tabs |> List.map (TabEdgeSettings.applySavedTabPlacement changes),
                 TabEdgeSettings.applySavedGroupPosition changes (Some position) |> Option.get,
@@ -1217,6 +1224,7 @@ type Program() as this =
                 if this.hasLiveIdentityTwin(hwnd, exePath, windowTitle) then
                     RestoreTrace.log (fun () -> "closed claim: skipped-duplicate")
                 else
+                sourceGroup |> Option.iter (fun g -> this.rememberClosedGroup(groupKey, g))
                 // A tab reopened since the others were closed stands in their
                 // records under its old handle. It is the same tab: put its
                 // handle of now there, or it would be taken for another one.
@@ -1225,7 +1233,7 @@ type Program() as this =
                     | true, old when old <> current && old <> IntPtr.Zero ->
                         let renew = List.map (fun h -> if h = old then current else h)
                         closedTabCache.map(List.map (fun e ->
-                            if e.isRestoreSeed || not (List.contains old e.orderSnapshot) then e
+                            if not (List.contains old e.orderSnapshot) then e
                             else { e with orderSnapshot = renew e.orderSnapshot }))
                         closedGroupOrders.value.tryFind(groupKey) |> Option.iter (fun known ->
                             if List.contains old known then closedGroupOrders.map(fun m -> m.add groupKey (renew known)))
@@ -1343,6 +1351,15 @@ type Program() as this =
     member private this.forgetGoneGroups() =
         for key, mapped in closedGroupMap.value.items.list do
             if not (this.isLiveGroup mapped) then closedGroupMap.map(fun m -> m.remove key)
+        let used =
+            [ for info in closedTabCache.value do yield info.groupRef
+              for _, info in windowLastGroup.value.items.list do yield info.groupRef
+              for _, info in pendingClosedTabRestores.value.items.list do yield info.groupRef ]
+            |> List.choose (function RunGroup key -> Some key | SavedToken _ -> None) |> Set.ofList
+        for key, _ in closedGroupSettings.value.items.list do
+            if not (used.Contains key) && (closedGroupMap.value.tryFind key).IsNone then
+                closedGroupSettings.map(fun m -> m.remove key)
+                closedGroupOrders.map(fun m -> m.remove key)
 
     // The number a group's tabs are recorded under, given when first asked for.
     // Exactly one for a live group (see bindClosedGroup).
@@ -1363,7 +1380,6 @@ type Program() as this =
     // from now on. A group that already has a number of its own keeps it, and
     // the vanished group's records are moved over to that.
     member private this.bindClosedGroup(key: IntPtr, group: IGroup) =
-        this.forgetGoneGroups()
         let own =
             closedGroupMap.value.items.list
             |> List.tryPick (fun (k: IntPtr, mapped: IGroup) -> if obj.ReferenceEquals(mapped, group) then Some k else None)
@@ -1373,17 +1389,46 @@ type Program() as this =
             closedTabCache.map(List.map move)
             pendingClosedTabRestores.map(fun m -> Map2(m.items.map(fun (h, info) -> h, move info)))
             windowLastGroup.map(fun m -> Map2(m.items.map(fun (h, info) -> h, move info)))
+            match closedGroupOrders.value.tryFind(key) with
+            | Some moved ->
+                let ours = closedGroupOrders.value.tryFind(own) |> Option.defaultValue []
+                closedGroupOrders.map(fun m -> m.add own (TabOrder.withClosedTabs moved ours))
+            | None -> ()
         | _ -> closedGroupMap.map(fun m -> m.add key group)
+        // Only now: the window's own record is used up already, and until the
+        // group is mapped nothing else would hold on to its settings.
+        this.forgetGoneGroups()
+
+    // What the group a tab is leaving must still be known by once it is gone.
+    // Tabs closed before WindowTabs restarted, and windows that have not
+    // started since, hold the saved name of their group, tabs closed since its
+    // number. Bring them all under the number, or they would part.
+    member private this.rememberClosedGroup(key: IntPtr, group: IGroup) =
+        let settings = Some group.perGroupTabPositionValue, Some group.snapTabMarginMode, Some group.lockWindowPosition,
+                       TabEdges.centeredNames group.centeredTabEdges, group.tabBarVisibility, group.toolbarPosition
+        closedGroupSettings.map(fun m -> m.add key settings)
+        let isOurs (info: ClosedTabInfo) =
+            match info.groupRef with
+            | SavedToken(token) ->
+                seededGroupMap.value.tryFind(token) |> Option.exists (fun g -> obj.ReferenceEquals(g, group))
+            | _ -> false
+        match closedTabCache.value |> List.tryFind isOurs with
+        | None -> ()
+        | Some first ->
+            if (closedGroupOrders.value.tryFind(key)).IsNone then
+                closedGroupOrders.map(fun m -> m.add key first.orderSnapshot)
+            closedTabCache.map(List.map (fun info -> if isOurs info then { info with groupRef = RunGroup key } else info))
 
     // Whether the group this window lands in is to stand for its vanished one.
-    // A saved group always; a group closed by hand only for an application
-    // that has its closed tabs put back.
+    // One waiting for its windows to start always; one closed by hand only for
+    // an application that has its closed tabs put back.
     member private this.canBindClosedGroup(hwnd: IntPtr, info: ClosedTabInfo) =
         match info.groupRef with
         | SavedToken(token) ->
-            info.isRestoreSeed && token <> IntPtr.Zero && (this.findGroupForClosedInfo info).IsNone
+            token <> IntPtr.Zero && (info.isRestoreSeed || this.restoresClosedTabPosition hwnd) &&
+            (this.findGroupForClosedInfo info).IsNone
         | RunGroup(key) ->
-            not info.isRestoreSeed && key <> IntPtr.Zero && this.restoresClosedTabPosition hwnd &&
+            key <> IntPtr.Zero && (info.isRestoreSeed || this.restoresClosedTabPosition hwnd) &&
             (this.findGroupForClosedInfo info).IsNone
 
     // Resolve the group a ClosedTabInfo refers to: by the number given to it
@@ -1400,7 +1445,10 @@ type Program() as this =
     // Hand a live group the settings of the saved group whose token has just
     // been bound to it.
     member private this.applySeededGroupSettings(token: IntPtr, g: IGroup) =
-        match seededGroupSettings.value.tryFind(token) with
+        this.applyGroupSettings(seededGroupSettings.value.tryFind(token), g)
+
+    member private this.applyGroupSettings(settings, g: IGroup) =
+        match settings with
         | Some(pos, margin, locked, centered, tabBar, toolbar) ->
             g.centeredTabEdges <- TabEdges.centeredFromNames centered
             g.tabBarVisibility <- tabBar
@@ -1604,6 +1652,12 @@ type Program() as this =
         (match windowFirstSeen.value.tryFind(hwnd) with
          | Some(seenAt) -> monotonic.ElapsedMilliseconds - seenAt >= seedFallbackGraceMs
          | None -> false)
+
+    // From a record, whose window is gone: a host stands for many applications
+    // and says nothing about which one it was.
+    member private this.appRestoresClosedTabs(exePath: string) =
+        not (String.IsNullOrEmpty exePath) && not (StoreAppPolicy.isHost exePath) &&
+        (this :> IProgram).getRestoreClosedTabPosition exePath
 
     member private this.restoresClosedTabPosition(hwnd: IntPtr) =
         try
@@ -1925,9 +1979,7 @@ type Program() as this =
                                 | RunGroup(key) when not isSavedGroup && this.canBindClosedGroup(hwnd, info) ->
                                     this.bindClosedGroup(key, g)
                                     if g.windows.count = 1 then
-                                        g.centeredTabEdges <- info.centeredTabEdges
-                                        g.tabBarVisibility <- info.tabBarVisibility
-                                        g.toolbarPosition <- info.toolbarPosition
+                                        this.applyGroupSettings(closedGroupSettings.value.tryFind(key), g)
                                     isSavedGroup <- true
                                 | SavedToken(token) when not isSavedGroup && this.canBindClosedGroup(hwnd, info) ->
                                     seededGroupMap.map(fun m -> m.add token g)
@@ -2458,6 +2510,10 @@ type Program() as this =
                                 let stripOrder = gi.visualOrderThreadSafe
                                 if stripOrder.isEmpty then gi.visualOrder.list else stripOrder.list
                         let ownIndex = order |> List.tryFindIndex ((=) hwnd) |> Option.defaultValue -1
+                        // If it is destroyed later, its group may be gone by then.
+                        this.rememberClosedGroup(groupKey, gi)
+                        let known = closedGroupOrders.value.tryFind(groupKey) |> Option.defaultValue []
+                        closedGroupOrders.map(fun m -> m.add groupKey (TabOrder.withClosedTabs known order))
                         let exePath, title =
                             match windowInfoCache.value.tryFind(hwnd) with
                             | Some(snapshot) -> snapshot
@@ -2840,10 +2896,10 @@ type Program() as this =
             // findGroupForClosedInfo refuses the dead group, and a bare lookup
             // would still find the key and refuse to bind a live one.
             (match info.groupRef with
-             // A group closed by hand, reopened window by window. The settings
-             // of a group made for this window were given to it above.
+             // A group closed by hand, reopened window by window.
              | RunGroup(key) when not isSavedGroup && this.canBindClosedGroup(hwnd, info) ->
                 this.bindClosedGroup(key, group)
+                if isNewGroup then this.applyGroupSettings(closedGroupSettings.value.tryFind(key), group)
                 isSavedGroup <- true
              | SavedToken(token) when not isSavedGroup && this.canBindClosedGroup(hwnd, info) ->
                 seededGroupMap.map(fun m -> m.add token group)
@@ -3804,8 +3860,18 @@ type Program() as this =
             // whatever happens to be running, which right after a restart is
             // nothing. A WindowTabs restart, or a second reboot, would then
             // have lost the groups for good.
+            //
+            // A group whose tabs were all closed by hand is kept as well, for
+            // the applications that have their closed tabs put back: it must
+            // not matter to them whether the last tab was closed or only some
+            // of them were.
             let pending =
                 closedTabCache.value
+                |> List.filter (fun e ->
+                    let kept = e.isRestoreSeed || this.appRestoresClosedTabs e.exePath || (this.findGroupForClosedInfo e).IsSome
+                    if not kept then
+                        this.traceRestoreRetention(e.closedHwnd, groupRefHandle e.groupRef, e.tabIndex, "closed-without-live-group")
+                    kept)
                 |> List.map (fun e ->
                     e, { SavedSession.tab = this.savedTabOfSeed e
                          SavedSession.rank = e.tabIndex
@@ -3870,29 +3936,42 @@ type Program() as this =
                           lockPosition = Some(gi.lockWindowPosition)
                           desktop = gi.desktopHome |> Option.map VirtualDesktopGroups.formatDesktop }
                     group, stateIn gi)
-            // A group where nothing has opened yet keeps a group of its own,
-            // held together by the sentinel token it was seeded under. Tabs
-            // the user closed are not kept this way: once its last tab is
-            // closed a group is not written out, and only until WindowTabs
-            // ends can its windows still gather again (see bindClosedGroup).
-            pendingSeeds |> List.iter (fun p ->
-                if not p.isRestoreSeed && not (claimedSeeds.Contains p.tab.hwnd) then
-                    let info = infoOf.[p.tab.hwnd]
-                    this.traceRestoreRetention(p.tab.hwnd, groupRefHandle info.groupRef, p.rank, "closed-without-live-group"))
+            // A group with no live window keeps a group of its own, held
+            // together by the name or the number its entries share.
             let waitingGroups =
                 pendingSeeds
-                |> List.filter (fun p -> claimedSeeds.Contains(p.tab.hwnd).not && p.isRestoreSeed)
-                // By the reference itself, not the handle inside it: grouping
-                // on the bare number would put a token and a strip handle that
-                // happened to share it into one group. The filter above admits
-                // only saved entries today, so this changes nothing - it keeps
-                // the guarantee in the type rather than in the filter above it.
+                |> List.filter (fun p -> claimedSeeds.Contains(p.tab.hwnd).not)
+                // By the reference itself, not the number inside it: grouping
+                // on the bare number would put a token and a group's number
+                // that happened to share it into one group.
                 |> List.groupBy (fun p -> infoOf.[p.tab.hwnd].groupRef)
                 |> List.choose (fun (gref, entries) ->
-                    // Only a saved group is written this way, and only a saved
-                    // group has settings held against its token.
                     match gref with
-                    | RunGroup(_) -> None
+                    | RunGroup(key) ->
+                        let pos, margin, locked, centered, tabBar, toolbar =
+                            closedGroupSettings.value.tryFind(key) |> Option.defaultValue (None, None, None, [], None, None)
+                        // Each was recorded at its own moment; the group's
+                        // last order places them all.
+                        let order = closedGroupOrders.value.tryFind(key) |> Option.defaultValue []
+                        let placed =
+                            entries |> List.map (fun p ->
+                                match order |> List.tryFindIndex ((=) p.tab.hwnd) with
+                                | Some at -> { p with rank = at }
+                                | None -> p)
+                        let group : SavedSession.GroupToSave =
+                            { stripOrder = []
+                              mirrorOrder = []
+                              seeds = placed
+                              centeredTabEdges = centered
+                              tabBarVisibility = tabBar
+                              toolbarPosition = toolbar
+                              tabPosition = pos
+                              snapMargin = margin
+                              lockPosition = locked
+                              desktop =
+                                entries |> List.tryPick (fun p -> infoOf.[p.tab.hwnd].savedDesktop)
+                                |> Option.map VirtualDesktopGroups.formatDesktop }
+                        Some(group)
                     | SavedToken(token) ->
                         // The group's own settings go with it. Read from the
                         // live group above, they have no live group to be read
@@ -4076,9 +4155,16 @@ type Program() as this =
                     let mutable id = Guid.Empty
                     if VirtualDesktopHelper.TryReadCurrentDesktopId(&id) then Some(id) else None
                 let desktops = { VirtualDesktopGroups.current = registryCurrent; VirtualDesktopGroups.listed = listed }
+                // Reopened while WindowTabs was not running, a closed tab of an
+                // application that has them put back returns to its place too.
+                let returnsToPlace (t: SavedSession.PlannedTab) =
+                    not t.saved.closedByUser ||
+                    ((t.saved.exePath |> Option.exists this.appRestoresClosedTabs) &&
+                     // Not while hidden in the tray: it could not stay a tab.
+                     (t.live |> Option.forall (fun hwnd -> os.windowFromHwnd(hwnd).isVisible)))
                 let savedIn =
                     planned
-                    |> List.mapi (fun gi g -> g.tabs |> List.filter (fun t -> not t.saved.closedByUser) |> List.choose (fun t -> t.live |> Option.map (fun h -> h, (gi, homes.[gi]))))
+                    |> List.mapi (fun gi g -> g.tabs |> List.filter returnsToPlace |> List.choose (fun t -> t.live |> Option.map (fun h -> h, (gi, homes.[gi]))))
                     |> List.concat
                     |> List.groupBy fst
                     |> List.map (fun (h, xs) -> h, List.map snd xs)
@@ -4112,10 +4198,10 @@ type Program() as this =
                 let restoreAllowed = try TabEdgeSettings.allowedOf Services.settings.root with _ -> TabEdges.topOnly
 
                 for (gi, g) in List.indexed planned do
-                    // Already-open closed records use normal grouping after startup,
+                    // Other already-open closed records use normal grouping after startup,
                     // just like records claimed when their windows arrive later.
                     for t in g.tabs do
-                        if t.live.IsSome && ClosedTabClaim.restoreMode (not t.saved.closedByUser)
+                        if t.live.IsSome && not (returnsToPlace t) && ClosedTabClaim.restoreMode (not t.saved.closedByUser)
                             (hiddenAliveClosedTabs.value.Contains t.saved.hwnd) (t.saved.hwnd = t.live.Value) = ClosedTabClaim.ColorsAndName then
                             let hwnd = t.live.Value
                             let e = t.applied
@@ -4129,11 +4215,11 @@ type Program() as this =
 #endif
                     let matched =
                         g.tabs
-                        |> List.filter (fun t -> not t.saved.closedByUser && t.live.IsSome && goesInto gi t.live.Value)
+                        |> List.filter (fun t -> returnsToPlace t && t.live.IsSome && goesInto gi t.live.Value)
                         |> TabEdges.residentsFirst restoreAllowed (fun t -> TabEdges.edgeOfSaved t.applied.edge)
 #if DEBUG
                     for ti,t in List.indexed g.tabs do
-                        if not t.saved.closedByUser && t.live.IsSome && not (matched |> List.exists (fun x -> x.rank = t.rank)) then
+                        if returnsToPlace t && t.live.IsSome && not (matched |> List.exists (fun x -> x.rank = t.rank)) then
                             lock completionGate (fun () -> rejected.[(gi,ti)] <- "desktop-target-or-stale-read")
 #endif
                     matched |> List.iteri (fun i t ->

@@ -942,6 +942,35 @@ for raw in ["null"; "true"; "12"; "{}"; "[]"; "\"unknown\""] do
     is "session invalid toolbar inherits" None (read json).Head.toolbarPosition
 is "session old toolbar inherits" None (read (JArray.Parse("""[{"windows":[{"hwnd":1}]}]"""))).Head.toolbarPosition
 
+printfn ""
+printfn "15. A group whose tabs were all closed by hand is written and read back"
+printfn "    like any other waiting group, in its order, restart after restart."
+let closedWhole =
+    let entry i title : PendingTab =
+        { tab = { tab (0xA00 + i) browser title with seedSince = Some(daysAgo 1.0); closedByUser = true }
+          rank = i; isRestoreSeed = false }
+    let g : GroupToSave =
+        { stripOrder = []; mirrorOrder = []
+          seeds = seedsToSave now seedMaxAgeDays closedTabMaxAgeDays closedTabSaveLimit
+                      [entry 2 "title-c"; entry 0 "title-a"; entry 1 "title-b"]
+          centeredTabEdges = []; tabBarVisibility = Some false; toolbarPosition = None
+          tabPosition = Some "TopRight"; snapMargin = None; lockPosition = Some true; desktop = None }
+    write (fun _ -> None) [g] |> asText
+let closedBack = loadText closedWhole
+is "the group is written" 1 closedBack.Length
+is "in its order" ["title-a"; "title-b"; "title-c"] (titlesOf closedBack.[0].windows)
+is "with its settings" (Some "TopRight", Some true, Some false)
+    (closedBack.[0].tabPosition, closedBack.[0].lockPosition, closedBack.[0].tabBarVisibility)
+let closedPlan = (planOf closedBack []).Head
+is "all of it waits" [Waiting; Waiting; Waiting] (closedPlan.tabs |> List.map (fun t -> t.outcome))
+is "still as closed tabs" [false; false; false] (closedPlan.tabs |> List.map (fun t -> (pendingOfPlanned t).isRestoreSeed))
+is "a second restart finds the same group" (titlesOf closedBack.[0].windows)
+    (titlesOf (loadText (asText (waitingWriteBack closedBack))).[0].windows)
+let closedReopened =
+    planOf closedBack [ for i, title in List.indexed ["title-c"; "title-a"; "title-b"] -> liveWindow (0xB00 + i) browser title (at (i*200) 0) ]
+is "reopened meanwhile, each is matched to its place" [Some(hwnd 0xB01); Some(hwnd 0xB02); Some(hwnd 0xB00)]
+    (closedReopened.Head.tabs |> List.map (fun t -> t.live))
+
 if failures = 0 then printfn "%d checks, all passed." checks
 else printfn "%d checks, %d FAILED." checks failures
 exit (if failures = 0 then 0 else 1)
