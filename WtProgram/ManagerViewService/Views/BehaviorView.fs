@@ -159,8 +159,28 @@ type InteractionView() =
             row.ColumnStyles.[1].SizeType <- SizeType.AutoSize
             snapMarginDelay.Margin <- Padding(10, 0, 0, 0)
 
+        // Kept in the settings root, not in a settings key; read at each snap.
+        let snapAnimationChoice =
+            let combo = EdgeRows.choice (["SnapAnimationImage"; "SnapAnimationWindow"; "SnapAnimationNone"] |> List.map Localization.getString)
+            let fit() = EdgeRows.fitChoiceWidth combo
+            fit()
+            combo.FontChanged.Add(fun _ -> fit())
+            combo.DropDown.Add(fun _ -> fit())
+            let refresh() =
+                let value = TabEdgeSettings.snapAnimation Services.settings.root
+                combo.SelectedIndex <- TabEdgeSettings.snapAnimationChoices |> List.findIndex ((=) value)
+            refresh()
+            refreshers.Add(refresh)
+            combo.SelectedIndexChanged.Add(fun _ ->
+                if not refreshing && combo.SelectedIndex >= 0 then
+                    let root = Services.settings.root
+                    TabEdgeSettings.writeSnapAnimation root TabEdgeSettings.snapAnimationChoices.[combo.SelectedIndex]
+                    Services.settings.root <- root)
+            combo :> Control
+
         let lockPositionCheckbox = settingsCheckbox "lockWindowPosition"
         let fields = List2([
+            ("SnapAnimation", snapAnimationChoice)
             ("SnapDetectionMode", snapMarginControls)
             ("ChangeTabPositionOnSnap", snapChangeTabPositionChoice)
             ("SnapTabMarginMode", snapMarginEnabled)

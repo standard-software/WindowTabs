@@ -5201,6 +5201,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 text = Localization.getString("WindowBehaviorMenu")
                 image = None
                 items = List2([
+                    toolbarMenu
                     CmiRegular({
                         text = Localization.getString("ShowTabBarMenu")
                         image = None
@@ -5209,7 +5210,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                             this.ts.setTitleBarOverride(Some(not this.ts.anyTitleBarEnabled))
                             this.updateTsPlacement()
                     })
-                    toolbarMenu
+                    CmiSeparator
                     CmiRegular({
                         text = Localization.getString("LockWindowPositionMenu")
                         image = None

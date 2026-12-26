@@ -29,6 +29,8 @@
 - Group menu: "Tab Direction (all tabs)" moves all tabs to the top, left,
   right or bottom
 - Settings: the bar and its buttons are called tool buttons
+- Settings: the "Buttons" page under Tabs is now two pages, "Tab buttons"
+  and "Tool buttons and tab bar"
 - Tabs: the default maximum width is now 150
 - Taskbar order: apps set to "Show windows from this app on all desktops"
   are now put in position order too

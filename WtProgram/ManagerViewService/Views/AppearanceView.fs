@@ -834,10 +834,10 @@ type AppearanceView() as this =
     // topEdgePanel.
     let edgePanels = Collections.Generic.Dictionary<TabEdges.Edge, EdgeSettingsPanel>()
 
-    let commonPanel =
+    let tabButtonsPanel, toolButtonsPanel =
         let scale = SettingsDpi.current()
         SettingsDpi.setCurrent 1.0
-        try TabGroupCommonPanel()
+        try TabButtonsPanel(), ToolButtonsAndTabBarPanel()
         finally SettingsDpi.setCurrent scale
 
     let mutable refreshingEdges = false
@@ -863,10 +863,12 @@ type AppearanceView() as this =
                 topEdgePanel.Dock <- DockStyle.Top
                 page.Controls.Add(topEdgePanel)
             tabs.TabPages.Add(page)
-        let commonPage = newPage (Localization.getString "TabGroupCommon")
-        commonPage.Controls.Add(commonPanel.control)
-        commonPanel.control.Font <- null
-        tabs.TabPages.Add(commonPage)
+        for caption, control in [ "TabButtonsPage", tabButtonsPanel.control
+                                  "ToolButtonsAndTabBarPage", toolButtonsPanel.control ] do
+            let page = newPage (Localization.getString caption)
+            page.Controls.Add(control)
+            control.Font <- null
+            tabs.TabPages.Add(page)
         // The dialog opens on the top edge's page.
         tabs.SelectedIndex <- 0
         tabs
@@ -923,7 +925,8 @@ type AppearanceView() as this =
     let refreshEdgePage () =
         // Refresh the selected edge; the top page (index 0) has no panel here.
         let index = edgeTabs.SelectedIndex
-        if index = TabEdges.priority.Length then commonPanel.refresh()
+        if index = TabEdges.priority.Length then tabButtonsPanel.refresh()
+        if index = TabEdges.priority.Length + 1 then toolButtonsPanel.refresh()
         if index > 0 && index < TabEdges.priority.Length then
             edgePanels.[TabEdges.priority.[index]].refresh()
         resizeEdgeTabs ()
@@ -2442,7 +2445,8 @@ type AppearanceView() as this =
         panel.SuspendLayout()
         colorPage.SuspendLayout()
         try
-            commonPanel.refresh()
+            tabButtonsPanel.refresh()
+            toolButtonsPanel.refresh()
             for refresh in placementRefreshers do refresh()
             customThemes <- loadCustomThemes()
             savedCustomColors <- loadSavedCustomColors()

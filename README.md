@@ -165,7 +165,7 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 
 ![All tool buttons shown](README_Image/ToolButtons.png)
 
-- The tool buttons can all be shown at once, as above: group menu, settings, snap left/right/up/down, the four corner moves and snap maximize, plus close-all at the end. Choose which to show in Settings > Tabs > Buttons.
+- The tool buttons can all be shown at once, as above: group menu, settings, snap left/right/up/down, the four corner moves and snap maximize, plus close-all at the end. Choose which to show in Settings > Tabs > Tool buttons and tab bar.
 
 ![Right-click menu of the close-all-tabs button](README_Image/ShotCloseAllMenu.png)
 
@@ -355,9 +355,10 @@ Detach this tab
   Link to another tab group
 ---
 Tab Group Behavior (settings for this tab group only)
-  Show tab bar
   Tool button position
     Hidden / Show on the first edge with tabs / Show on top tabs / Show on left tabs / Show on right tabs / Show on bottom tabs
+  Show tab bar
+  ---
   Prevent moving windows and resizing them from the top
   Leave room for tabs when snapping
 ---
