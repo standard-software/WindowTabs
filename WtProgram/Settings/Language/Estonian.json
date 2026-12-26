@@ -354,6 +354,11 @@
   "LockWindowPositionMenu": "Keela akende liigutamine ja suuruse muutmine ülaservast",
 
   "TabDirectionMenu": "Vahekaartide suund",
+  "TabDirectionAllMenu": "Vahekaartide suund (kõik vahekaardid)",
+  "PlaceAllTabsTop": "Paiguta ülemistele vahekaartidele",
+  "PlaceAllTabsLeft": "Paiguta vasakpoolsetele vahekaartidele",
+  "PlaceAllTabsRight": "Paiguta parempoolsetele vahekaartidele",
+  "PlaceAllTabsBottom": "Paiguta alumistele vahekaartidele",
   "MoveTabEdgeThis": "Muuda selle vahekaardi suunda",
   "MoveTabEdgeSelectedFormat": "Muuda {0} valitud vahekaardi suunda",
   "MoveTabEdgeSelectedPlusTargetFormat": "Muuda {0} valitud vahekaardi + sihtvahekaardi suunda",

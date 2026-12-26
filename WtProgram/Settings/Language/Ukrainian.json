@@ -354,6 +354,11 @@
   "LockWindowPositionMenu": "Заборонити переміщення вікон і зміну розміру за верхній край",
 
   "TabDirectionMenu": "Напрямок вкладок",
+  "TabDirectionAllMenu": "Напрямок вкладок (усі вкладки)",
+  "PlaceAllTabsTop": "Розмістити на верхніх вкладках",
+  "PlaceAllTabsLeft": "Розмістити на лівих вкладках",
+  "PlaceAllTabsRight": "Розмістити на правих вкладках",
+  "PlaceAllTabsBottom": "Розмістити на нижніх вкладках",
   "MoveTabEdgeThis": "Змінити напрямок цієї вкладки",
   "MoveTabEdgeSelectedFormat": "Змінити напрямок {0} вибраних вкладок",
   "MoveTabEdgeSelectedPlusTargetFormat": "Змінити напрямок {0} вибраних вкладок + цільової вкладки",

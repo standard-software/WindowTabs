@@ -358,6 +358,11 @@
   "LockWindowPositionMenu": "Impedisci lo spostamento delle finestre e il ridimensionamento dal bordo superiore",
 
   "TabDirectionMenu": "Direzione delle schede",
+  "TabDirectionAllMenu": "Direzione delle schede (tutte le schede)",
+  "PlaceAllTabsTop": "Posiziona sulle schede superiori",
+  "PlaceAllTabsLeft": "Posiziona sulle schede a sinistra",
+  "PlaceAllTabsRight": "Posiziona sulle schede a destra",
+  "PlaceAllTabsBottom": "Posiziona sulle schede inferiori",
   "MoveTabEdgeThis": "Cambia il bordo di questa scheda",
   "MoveTabEdgeSelectedFormat": "Cambia il bordo delle {0} schede selezionate",
   "MoveTabEdgeSelectedPlusTargetFormat": "Cambia il bordo delle {0} schede selezionate + scheda di destinazione",

@@ -354,6 +354,11 @@
   "LockWindowPositionMenu": "Împiedică mutarea ferestrelor și redimensionarea de sus",
 
   "TabDirectionMenu": "Direcția filelor",
+  "TabDirectionAllMenu": "Direcția filelor (toate filele)",
+  "PlaceAllTabsTop": "Plasează la filele de sus",
+  "PlaceAllTabsLeft": "Plasează la filele din stânga",
+  "PlaceAllTabsRight": "Plasează la filele din dreapta",
+  "PlaceAllTabsBottom": "Plasează la filele de jos",
   "MoveTabEdgeThis": "Schimbă direcția acestei file",
   "MoveTabEdgeSelectedFormat": "Schimbă direcția a {0} file selectate",
   "MoveTabEdgeSelectedPlusTargetFormat": "Schimbă direcția a {0} file selectate + fila țintă",

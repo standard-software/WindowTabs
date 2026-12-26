@@ -354,6 +354,11 @@
   "LockWindowPositionMenu": "Hindre flytting av vinduer og endring av størrelse fra overkanten",
 
   "TabDirectionMenu": "Faneretning",
+  "TabDirectionAllMenu": "Faneretning (alle faner)",
+  "PlaceAllTabsTop": "Plasser på øvre faner",
+  "PlaceAllTabsLeft": "Plasser på venstre faner",
+  "PlaceAllTabsRight": "Plasser på høyre faner",
+  "PlaceAllTabsBottom": "Plasser på nedre faner",
   "MoveTabEdgeThis": "Endre retning for denne fanen",
   "MoveTabEdgeSelectedFormat": "Endre retning for {0} valgte faner",
   "MoveTabEdgeSelectedPlusTargetFormat": "Endre retning for {0} valgte faner + målfanen",

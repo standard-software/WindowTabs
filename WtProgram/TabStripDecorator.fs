@@ -3987,24 +3987,30 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         let allTabsEdgeName = Localization.getString(string allTabsEdge + "TabsInMenu")
         let showEdgeActions = this.ts.visualOrder.list |> List.exists (fun tab -> this.ts.edgeOf tab <> allTabsEdge)
 
+        let buildTargets text edgeText targets enabled =
+            CmiPopUp({
+                text = text
+                image = None
+                flags = if enabled then List2() else List2([MenuFlags.MF_GRAYED])
+                items = List2(TabEdges.priority |> List.map (fun edge ->
+                    let current = targets |> List.forall (fun h -> this.ts.edgeOf(Tab h) = edge)
+                    CmiRegular({
+                        text = Localization.getString(edgeText edge)
+                        image = None
+                        flags = if current || not (TabEdges.isAllowed this.ts.allowedEdges edge) then List2([MenuFlags.MF_GRAYED]) else List2()
+                        click = fun () ->
+                            let moving = targets |> List.filter (fun h -> this.ts.edgeOf(Tab h) <> edge)
+                            this.ts.moveTabsToEdgeFromMenu(moving |> List.map Tab, edge)
+                            this.updateTsPlacement()
+                    })))
+            })
+        let allDirectionTargets = this.ts.visualOrder.list |> List.map (fun (Tab h) -> h)
+        let groupTabDirectionMenu =
+            buildTargets (Localization.getString("TabDirectionAllMenu"))
+                (fun edge -> "PlaceAllTabs" + string edge) allDirectionTargets true
+
         let tabDirectionSubMenu =
-            let buildTargets text targets enabled =
-                CmiPopUp({
-                    text = text
-                    image = None
-                    flags = if enabled then List2() else List2([MenuFlags.MF_GRAYED])
-                    items = List2(TabEdges.priority |> List.map (fun edge ->
-                        let current = targets |> List.forall (fun h -> this.ts.edgeOf(Tab h) = edge)
-                        CmiRegular({
-                            text = Localization.getString(string edge + "Tabs")
-                            image = None
-                            flags = if current || not (TabEdges.isAllowed this.ts.allowedEdges edge) then List2([MenuFlags.MF_GRAYED]) else List2()
-                            click = fun () ->
-                                let moving = targets |> List.filter (fun h -> this.ts.edgeOf(Tab h) <> edge)
-                                this.ts.moveTabsToEdgeFromMenu(moving |> List.map Tab, edge)
-                                this.updateTsPlacement()
-                        })))
-                })
+            let buildTargets text targets enabled = buildTargets text (fun edge -> string edge + "Tabs") targets enabled
             let targets = this.actionTargets(hwnd)
             let targetText =
                 if targets.Length > 1 then
@@ -4017,7 +4023,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                 items = List2([
                     buildTargets targetText targets true
                     buildTargets (String.Format(Localization.getString("MoveTabEdgeCurrentFormat"), allTabsEdgeName)) allTabsTargets true
-                    buildTargets (Localization.getString("MoveTabEdgeAll")) (this.ts.visualOrder.list |> List.map (fun (Tab h) -> h)) showEdgeActions
+                    buildTargets (Localization.getString("MoveTabEdgeAll")) allDirectionTargets showEdgeActions
                 ])
             })
 
@@ -4862,7 +4868,9 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                      image = None; flags = List2([MenuFlags.MF_GRAYED]); click = fun() -> () })
             List2([header; CmiSeparator] @
                   (if positionMoveMenuItems.IsEmpty then [] else snapPanelMenuItem :: positionMoveMenuItems @ [CmiSeparator]) @
-                  [moveTabGroupToGroupMenu; linkTabsFromGroupMenu; CmiSeparator; groupBehaviorMenu; CmiSeparator; managerItem])
+                  [moveTabGroupToGroupMenu; linkTabsFromGroupMenu; CmiSeparator; groupBehaviorMenu] @
+                  (if TabEdges.isSingleEdge this.ts.allowedEdges then [] else [groupTabDirectionMenu]) @
+                  [CmiSeparator; managerItem])
         else
             List2(
                 [
@@ -5826,7 +5834,24 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                 System.Windows.Forms.Cursor.Position <- System.Drawing.Point(now.X + last.x - first.x, now.Y + last.y - first.y)
                             | _ -> ())
 
-    member private this.titleBarSnapAt(point: Pt, tenths: int) =
+    // Top and bottom: half the dragged bar's tab height (doubled to keep a shown
+    // snap). From the settings: the top strip's window has no size without top
+    // tabs, and side bars with horizontal text are as wide as a tab.
+    member private this.titleBarSnapBands(edge, mon: Mon, tenths: int) =
+        let scale = Dpi.scaleForMonitorHandle mon.hMonitor
+        let height =
+            match edge, edgeValues.TryFind edge with
+            | TabEdges.Edge.Top, _ | _, None -> (group.tabAppearanceAt scale).tabHeight
+            | _, Some values -> (this.edgeAppearance edge values scale).tabHeight
+        mon.displayRect.width * tenths / 20, max 1 (height * tenths / 2)
+
+    member private this.titleBarSnapArmed(point: Pt, edge, armed) =
+        armed || (Mon.fromPoint point |> Option.exists (fun mon ->
+            let box (r: Rect) = r.x, r.y, r.width, r.height
+            TitleBarPolicy.snapArmed edge armed (this.titleBarSnapBands(edge, mon, 2))
+                (box mon.workRect) (box mon.displayRect) (point.x, point.y)))
+
+    member private this.titleBarSnapAt(point: Pt, tenths: int, edge, blockedEdge) =
         Mon.fromPoint point
         |> Option.bind (fun mon ->
             let box (r: Rect) = r.x, r.y, r.width, r.height
@@ -5835,12 +5860,10 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                                         |> List.map (fun other -> box other.displayRect)
             let result =
                 let d = mon.displayRect
-                let bx, cornerY = d.width * tenths / 20, d.height * tenths / 10
-                // Top and bottom: half the tab bar's thickness (doubled to keep a shown snap).
-                let bar = os.windowFromHwnd(this.ts.hwnd).bounds
-                let by = max 1 (min bar.width bar.height * tenths / 2)
+                let bx, by = this.titleBarSnapBands(edge, mon, tenths)
+                let cornerY = d.height * tenths / 10
                 TitleBarPolicy.snapDirection (bx, by) (bx * 2, cornerY)
-                    (box mon.workRect) (box mon.displayRect) neighbors (point.x, point.y)
+                    (box mon.workRect) (box mon.displayRect) neighbors blockedEdge (point.x, point.y)
             DragTrace.log (fun () ->
                 let d = mon.displayRect
                 sprintf "[TitleBarSnap] scale=%.2f fromLeft=%d fromRight=%d fromTop=%d fromBottom=%d result=%A"
@@ -5851,7 +5874,9 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         member x.titleBarResizeAllowed =
             group.tryTopWindow |> Option.exists (fun hwnd ->
                 TitleBarPolicy.resizeAllowed group.lockWindowPosition (os.windowFromHwnd(hwnd)).isMaximized)
-        member x.titleBarDrag(point, hit) =
+        member x.titleBarDoubleClick() =
+            if not group.lockWindowPosition then this.stepSnap("snapmaximizedisplay", None)
+        member x.titleBarDrag(edge, point, hit) =
             group.tryTopWindow |> Option.bind (fun hwnd ->
                 let window = os.windowFromHwnd(hwnd)
                 let eligible() =
@@ -5870,6 +5895,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     let original = window.bounds
                     let minimum = if hit = CaptionDragPolicy.hitCaption then original.size else TitleBarSizing.minimum hwnd original
                     let threshold = SystemInformation.DragSize
+                    let mutable snapArmed = this.titleBarSnapArmed(point, edge, false)
                     let mutable moved = false
                     let mutable ended = false
                     let mutable lastPoint = point
@@ -5885,16 +5911,18 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                         previous |> Option.iter (fun value ->
                             try value.Hide() finally value.Dispose())
                     let updatePreview cursor =
+                        snapArmed <- this.titleBarSnapArmed(cursor, edge, snapArmed)
+                        let blockedEdge = if snapArmed then None else Some edge
                         if not dragSnap then
                             heldSnap <- None
                             hidePreview()
                         elif hit = CaptionDragPolicy.hitCaption && moved && not ended then
-                            let entered = this.titleBarSnapAt(cursor, 1)
+                            let entered = this.titleBarSnapAt(cursor, 1, edge, blockedEdge)
                             let snap =
                                 match entered, heldSnap with
                                 | Some value, _ -> Some value
                                 | None, Some(heldScreen, heldDirection) ->
-                                    this.titleBarSnapAt(cursor, 2)
+                                    this.titleBarSnapAt(cursor, 2, edge, blockedEdge)
                                     |> Option.filter (fun (screen, direction) -> direction = heldDirection && screen.Equals(heldScreen))
                                 | None, None -> None
                             heldSnap <- snap

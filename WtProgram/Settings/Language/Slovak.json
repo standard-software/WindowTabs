@@ -354,6 +354,11 @@
   "LockWindowPositionMenu": "Zabrániť presúvaniu okien a zmene veľkosti horným okrajom",
 
   "TabDirectionMenu": "Smer kariet",
+  "TabDirectionAllMenu": "Smer kariet (všetky karty)",
+  "PlaceAllTabsTop": "Umiestniť pri horných kartách",
+  "PlaceAllTabsLeft": "Umiestniť pri ľavých kartách",
+  "PlaceAllTabsRight": "Umiestniť pri pravých kartách",
+  "PlaceAllTabsBottom": "Umiestniť pri dolných kartách",
   "MoveTabEdgeThis": "Zmeniť smer tejto karty",
   "MoveTabEdgeSelectedFormat": "Zmeniť smer {0} vybratých kariet",
   "MoveTabEdgeSelectedPlusTargetFormat": "Zmeniť smer {0} vybratých kariet + cieľovej karty",

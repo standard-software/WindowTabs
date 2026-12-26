@@ -177,6 +177,7 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 
 - Show a group menu button [≡] before the first tab.
 - Click: open a menu for the whole group, such as moving the tab group, joining it with another group, and its behavior settings.
+- "Tab Direction (all tabs)" below the behavior menu moves all tabs to the top, left, right or bottom. It is hidden when only one edge is enabled.
 
 - Settings button: open the settings.
 - Left and right snap buttons: snap the tab group to the left or right of the display. After a press, the mouse cursor follows the button (can be turned off in the settings). A right-click opens the position move menu.

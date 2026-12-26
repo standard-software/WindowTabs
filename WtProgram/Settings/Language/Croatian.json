@@ -354,6 +354,11 @@
   "LockWindowPositionMenu": "Spriječi pomicanje prozora i promjenu veličine s gornjeg ruba",
 
   "TabDirectionMenu": "Smjer kartica",
+  "TabDirectionAllMenu": "Smjer kartica (sve kartice)",
+  "PlaceAllTabsTop": "Postavi na gornje kartice",
+  "PlaceAllTabsLeft": "Postavi na lijeve kartice",
+  "PlaceAllTabsRight": "Postavi na desne kartice",
+  "PlaceAllTabsBottom": "Postavi na donje kartice",
   "MoveTabEdgeThis": "Promijeni smjer ove kartice",
   "MoveTabEdgeSelectedFormat": "Promijeni smjer {0} odabranih kartica",
   "MoveTabEdgeSelectedPlusTargetFormat": "Promijeni smjer {0} odabranih kartica + ciljne kartice",

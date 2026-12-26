@@ -358,6 +358,11 @@
   "LockWindowPositionMenu": "禁止移动窗口和从顶边调整大小",
 
   "TabDirectionMenu": "标签页方向",
+  "TabDirectionAllMenu": "标签页方向 (所有标签页)",
+  "PlaceAllTabsTop": "放置在顶部标签页",
+  "PlaceAllTabsLeft": "放置在左侧标签页",
+  "PlaceAllTabsRight": "放置在右侧标签页",
+  "PlaceAllTabsBottom": "放置在底部标签页",
   "MoveTabEdgeThis": "更改此标签页的所在边缘",
   "MoveTabEdgeSelectedFormat": "更改所选{0}个标签页的所在边缘",
   "MoveTabEdgeSelectedPlusTargetFormat": "更改所选{0}个标签页+目标标签页的所在边缘",

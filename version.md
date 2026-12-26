@@ -17,12 +17,15 @@
   shown by default
   - Drag it to move the group, drag its outer edge to resize
   - Dragging it to a screen edge snaps the group (a setting turns it off)
+  - Double-click it to snap-maximize the group
   - Its own background and border colours for each theme
   - Show or hide it per group from the "Tab Group Behavior" menu, where
     the tool button position has moved too
 - Tab groups: the tool button position chosen for a group is now kept
   after a restart and in workspaces; workspaces also keep "Prevent moving
   windows and resizing them from the top"
+- Group menu: "Tab Direction (all tabs)" moves all tabs to the top, left,
+  right or bottom
 - Settings: the bar and its buttons are called tool buttons
 - Tabs: the default maximum width is now 150
 - Taskbar order: apps set to "Show windows from this app on all desktops"

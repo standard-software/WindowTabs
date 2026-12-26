@@ -30,7 +30,8 @@ type TitleBarDragSession = {
 }
 
 type ITabStripMonitor =
-    abstract member titleBarDrag : Pt * int -> TitleBarDragSession option
+    abstract member titleBarDrag : TabEdges.Edge * Pt * int -> TitleBarDragSession option
+    abstract member titleBarDoubleClick : unit -> unit
     abstract member titleBarResizeAllowed : bool
     abstract member beforeToolButtonClick : AddTabButton.Slot * MouseButton -> unit
     abstract member groupMenuClick : Pt -> unit
@@ -240,6 +241,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     let addTabHoverCell = Cell.create(None : (TabEdges.Edge * AddTabButton.Slot) option)
     let mutable titleBarDrag : (Window * TitleBarDragSession) option = None
     let mutable titleBarUpdating = false
+    // The edge whose free bar space took the last left press. Closing the last
+    // tab twice in a row must not count as a double click on the bar.
+    let mutable titleBarPressEdge : TabEdges.Edge option = None
     let titleBarTimer = new Timer(Interval = 16)
     let mutable addTabPress : (TabEdges.Edge * AddTabButton.Slot * MouseButton) option = None
     let capturedCell = Cell.create(None : Option<Tab*TabPart>)
@@ -1595,8 +1599,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 this.buttonRectangle edge 0 (this.buttonWanted edge size)
                 |> this.offsetTabRect edge
                 |> AddTabButton.clampRectangle width height
-        if horizontal then rect.Top, rect.Bottom - 1
-        else rect.Left, rect.Right - 1
+        let fallback = if horizontal then rect.Top, rect.Bottom - 1 else rect.Left, rect.Right - 1
+        TitleBarPolicy.frameRows (this.isAcross edge) width fallback
 
     member this.groupMenuAvailable =
         try
@@ -2228,12 +2232,12 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 with _ -> this.finishTitleBarDrag(false, "error")
             finally titleBarUpdating <- false
 
-    member private this.beginTitleBarDrag(window: Window, point, hit) =
+    member private this.beginTitleBarDrag(edge, window: Window, point, hit) =
         this.finishTitleBarDrag(false, "replaced")
         dismissPreview()
         dismissTooltip()
         capturedCell.set(None)
-        monitor.titleBarDrag(point, hit) |> Option.iter (fun session ->
+        monitor.titleBarDrag(edge, point, hit) |> Option.iter (fun session ->
             titleBarDrag <- Some(window, session)
             DragTrace.log (fun () -> if hit = CaptionDragPolicy.hitCaption then "[TitleBar] start move" else "[TitleBar] start resize")
             window.setCapture()
@@ -2283,6 +2287,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             match mouse with
             | MouseLeave -> ()
             | _ -> if mouseEdgeCell.value <> edge then mouseEdgeCell.set(edge)
+        match mouse with
+        | MouseClick(_, MouseLeft, MouseDblClick) -> this.finishTitleBarDrag(true, "double-click")
+        | _ -> ()
         match mouse with
         | _ when titleBarDrag.IsSome ->
             match mouse with
@@ -2403,9 +2410,18 @@ type TabStrip(monitor:ITabStripMonitor) as this =
 #endif
                 clicked |> Option.iter (fun (e, slot, button) -> this.addTabClicked(e, slot, button, pt))
             let tabHit = if releasesPress then None else this.hitWithAddButton edge pt addHit
+            let previousPressEdge = titleBarPressEdge
+            if action = MouseDown || action = MouseDblClick then titleBarPressEdge <- None
             if action = MouseDown && btn = MouseLeft && addHit.IsNone && tabHit.IsNone && this.titleBarOn edge then
+                titleBarPressEdge <- Some edge
                 let hit = this.titleBarResizeAt edge pt |> Option.defaultValue CaptionDragPolicy.hitCaption
-                this.beginTitleBarDrag(window, window.ptToScreen pt, hit)
+                this.beginTitleBarDrag(edge, window, window.ptToScreen pt, hit)
+            if action = MouseDblClick && btn = MouseLeft && previousPressEdge = Some edge && addHit.IsNone && tabHit.IsNone && this.titleBarOn edge &&
+               not (this.isAcross edge && (this.acrossButtonAt edge pt).IsSome) then
+                let size = this.logicalSizeOf edge
+                let width, height = if TabEdges.runsHorizontally edge then size.width, size.height else size.height, size.width
+                let resize = TitleBarPolicy.resizeHit edge width height (Dpi.px (this.scaleOn edge) 4) (Dpi.px (this.scaleOn edge) 8) pt.x pt.y
+                if resize.IsNone then monitor.titleBarDoubleClick()
             if action = MouseUp && tabHit.IsNone then capturedCell.set(None)
             tabHit.iter <| fun(hitTab, hitPart) ->
                 match action with

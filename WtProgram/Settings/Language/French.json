@@ -358,6 +358,11 @@
   "LockWindowPositionMenu": "Empêcher le déplacement des fenêtres et le redimensionnement par le haut",
 
   "TabDirectionMenu": "Direction des onglets",
+  "TabDirectionAllMenu": "Direction des onglets (tous les onglets)",
+  "PlaceAllTabsTop": "Placer sur les onglets du haut",
+  "PlaceAllTabsLeft": "Placer sur les onglets de gauche",
+  "PlaceAllTabsRight": "Placer sur les onglets de droite",
+  "PlaceAllTabsBottom": "Placer sur les onglets du bas",
   "MoveTabEdgeThis": "Changer le bord de cet onglet",
   "MoveTabEdgeSelectedFormat": "Changer le bord des {0} onglets sélectionnés",
   "MoveTabEdgeSelectedPlusTargetFormat": "Changer le bord des {0} onglets sélectionnés + onglet cible",

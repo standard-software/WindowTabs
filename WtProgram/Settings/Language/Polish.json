@@ -358,6 +358,11 @@
   "LockWindowPositionMenu": "Blokuj przesuwanie okien i zmianę rozmiaru od górnej krawędzi",
 
   "TabDirectionMenu": "Kierunek kart",
+  "TabDirectionAllMenu": "Kierunek kart (wszystkie karty)",
+  "PlaceAllTabsTop": "Umieść na górnych kartach",
+  "PlaceAllTabsLeft": "Umieść na lewych kartach",
+  "PlaceAllTabsRight": "Umieść na prawych kartach",
+  "PlaceAllTabsBottom": "Umieść na dolnych kartach",
   "MoveTabEdgeThis": "Zmień krawędź tej karty",
   "MoveTabEdgeSelectedFormat": "Zmień krawędź {0} zaznaczonych kart",
   "MoveTabEdgeSelectedPlusTargetFormat": "Zmień krawędź {0} zaznaczonych kart + karty docelowej",

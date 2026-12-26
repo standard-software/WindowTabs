@@ -354,6 +354,11 @@
   "LockWindowPositionMenu": "Prepreči premikanje oken in spreminjanje velikosti z zgornjega roba",
 
   "TabDirectionMenu": "Smer zavihkov",
+  "TabDirectionAllMenu": "Smer zavihkov (vsi zavihki)",
+  "PlaceAllTabsTop": "Postavi na zgornje zavihke",
+  "PlaceAllTabsLeft": "Postavi na leve zavihke",
+  "PlaceAllTabsRight": "Postavi na desne zavihke",
+  "PlaceAllTabsBottom": "Postavi na spodnje zavihke",
   "MoveTabEdgeThis": "Spremeni smer tega zavihka",
   "MoveTabEdgeSelectedFormat": "Spremeni smer {0} izbranih zavihkov",
   "MoveTabEdgeSelectedPlusTargetFormat": "Spremeni smer {0} izbranih zavihkov + ciljnega zavihka",

@@ -366,6 +366,11 @@
   "LockWindowPositionMenu": "ウィンドウの移動と上端リサイズを禁止",
 
   "TabDirectionMenu": "タブの方向",
+  "TabDirectionAllMenu": "タブの方向(すべてのタブ)",
+  "PlaceAllTabsTop": "上タブに配置",
+  "PlaceAllTabsLeft": "左タブに配置",
+  "PlaceAllTabsRight": "右タブに配置",
+  "PlaceAllTabsBottom": "下タブに配置",
   "MoveTabEdgeThis": "このタブの方向を変更",
   "MoveTabEdgeSelectedFormat": "選択した{0}タブの方向を変更",
   "MoveTabEdgeSelectedPlusTargetFormat": "選択した{0}タブ+対象タブの方向を変更",

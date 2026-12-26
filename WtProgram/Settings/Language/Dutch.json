@@ -354,6 +354,11 @@
   "LockWindowPositionMenu": "Verplaatsen van vensters en formaat wijzigen via bovenrand blokkeren",
 
   "TabDirectionMenu": "Tabbladrichting",
+  "TabDirectionAllMenu": "Tabbladrichting (alle tabbladen)",
+  "PlaceAllTabsTop": "Plaatsen bij bovenste tabbladen",
+  "PlaceAllTabsLeft": "Plaatsen bij linkertabbladen",
+  "PlaceAllTabsRight": "Plaatsen bij rechtertabbladen",
+  "PlaceAllTabsBottom": "Plaatsen bij onderste tabbladen",
   "MoveTabEdgeThis": "Richting van dit tabblad wijzigen",
   "MoveTabEdgeSelectedFormat": "Richting van {0} geselecteerde tabbladen wijzigen",
   "MoveTabEdgeSelectedPlusTargetFormat": "Richting van {0} geselecteerde tabbladen + doeltabblad wijzigen",

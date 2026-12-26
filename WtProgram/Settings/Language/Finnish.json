@@ -354,6 +354,11 @@
   "LockWindowPositionMenu": "Estä ikkunoiden siirtäminen ja koon muuttaminen yläreunasta",
 
   "TabDirectionMenu": "Välilehtien suunta",
+  "TabDirectionAllMenu": "Välilehtien suunta (kaikki välilehdet)",
+  "PlaceAllTabsTop": "Sijoita ylävälilehtiin",
+  "PlaceAllTabsLeft": "Sijoita vasempiin välilehtiin",
+  "PlaceAllTabsRight": "Sijoita oikeisiin välilehtiin",
+  "PlaceAllTabsBottom": "Sijoita alavälilehtiin",
   "MoveTabEdgeThis": "Muuta tämän välilehden suuntaa",
   "MoveTabEdgeSelectedFormat": "Muuta {0} valitun välilehden suuntaa",
   "MoveTabEdgeSelectedPlusTargetFormat": "Muuta {0} valitun välilehden + kohdevälilehden suuntaa",

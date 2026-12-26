@@ -358,6 +358,11 @@
   "LockWindowPositionMenu": "禁止移動視窗和從頂邊調整大小",
 
   "TabDirectionMenu": "分頁方向",
+  "TabDirectionAllMenu": "分頁方向 (所有分頁)",
+  "PlaceAllTabsTop": "放置在上方分頁",
+  "PlaceAllTabsLeft": "放置在左側分頁",
+  "PlaceAllTabsRight": "放置在右側分頁",
+  "PlaceAllTabsBottom": "放置在下方分頁",
   "MoveTabEdgeThis": "變更此分頁的所在邊緣",
   "MoveTabEdgeSelectedFormat": "變更所選{0}個分頁的所在邊緣",
   "MoveTabEdgeSelectedPlusTargetFormat": "變更所選{0}個分頁+目標分頁的所在邊緣",

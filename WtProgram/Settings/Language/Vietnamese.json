@@ -358,6 +358,11 @@
   "LockWindowPositionMenu": "Ngăn di chuyển cửa sổ và thay đổi kích thước từ cạnh trên",
 
   "TabDirectionMenu": "Hướng thẻ",
+  "TabDirectionAllMenu": "Hướng thẻ (tất cả thẻ)",
+  "PlaceAllTabsTop": "Đặt ở thẻ trên",
+  "PlaceAllTabsLeft": "Đặt ở thẻ trái",
+  "PlaceAllTabsRight": "Đặt ở thẻ phải",
+  "PlaceAllTabsBottom": "Đặt ở thẻ dưới",
   "MoveTabEdgeThis": "Đổi cạnh của thẻ này",
   "MoveTabEdgeSelectedFormat": "Đổi cạnh của {0} thẻ đã chọn",
   "MoveTabEdgeSelectedPlusTargetFormat": "Đổi cạnh của {0} thẻ đã chọn + thẻ đích",

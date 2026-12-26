@@ -358,6 +358,11 @@
   "LockWindowPositionMenu": "Impedir mover ventanas y redimensionarlas desde el borde superior",
 
   "TabDirectionMenu": "Dirección de las pestañas",
+  "TabDirectionAllMenu": "Dirección de las pestañas (todas las pestañas)",
+  "PlaceAllTabsTop": "Colocar en las pestañas superiores",
+  "PlaceAllTabsLeft": "Colocar en las pestañas izquierdas",
+  "PlaceAllTabsRight": "Colocar en las pestañas derechas",
+  "PlaceAllTabsBottom": "Colocar en las pestañas inferiores",
   "MoveTabEdgeThis": "Cambiar el borde de esta pestaña",
   "MoveTabEdgeSelectedFormat": "Cambiar el borde de las {0} pestañas seleccionadas",
   "MoveTabEdgeSelectedPlusTargetFormat": "Cambiar el borde de las {0} pestañas seleccionadas + pestaña de destino",

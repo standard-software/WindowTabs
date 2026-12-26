@@ -358,6 +358,11 @@
   "LockWindowPositionMenu": "Cegah pemindahan jendela dan pengubahan ukuran dari sisi atas",
 
   "TabDirectionMenu": "Arah tab",
+  "TabDirectionAllMenu": "Arah tab (semua tab)",
+  "PlaceAllTabsTop": "Tempatkan di tab atas",
+  "PlaceAllTabsLeft": "Tempatkan di tab kiri",
+  "PlaceAllTabsRight": "Tempatkan di tab kanan",
+  "PlaceAllTabsBottom": "Tempatkan di tab bawah",
   "MoveTabEdgeThis": "Ubah tepi tab ini",
   "MoveTabEdgeSelectedFormat": "Ubah tepi {0} tab terpilih",
   "MoveTabEdgeSelectedPlusTargetFormat": "Ubah tepi {0} tab terpilih + tab target",

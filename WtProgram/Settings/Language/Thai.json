@@ -354,6 +354,11 @@
   "LockWindowPositionMenu": "ป้องกันการย้ายหน้าต่างและปรับขนาดจากด้านบน",
 
   "TabDirectionMenu": "ทิศทางแท็บ",
+  "TabDirectionAllMenu": "ทิศทางแท็บ (แท็บทั้งหมด)",
+  "PlaceAllTabsTop": "วางบนแท็บด้านบน",
+  "PlaceAllTabsLeft": "วางบนแท็บด้านซ้าย",
+  "PlaceAllTabsRight": "วางบนแท็บด้านขวา",
+  "PlaceAllTabsBottom": "วางบนแท็บด้านล่าง",
   "MoveTabEdgeThis": "เปลี่ยนทิศทางของแท็บนี้",
   "MoveTabEdgeSelectedFormat": "เปลี่ยนทิศทางของ {0} แท็บที่เลือก",
   "MoveTabEdgeSelectedPlusTargetFormat": "เปลี่ยนทิศทางของ {0} แท็บที่เลือก + แท็บเป้าหมาย",

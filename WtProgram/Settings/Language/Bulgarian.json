@@ -354,6 +354,11 @@
   "LockWindowPositionMenu": "Забрана за преместване на прозорци и преоразмеряване отгоре",
 
   "TabDirectionMenu": "Посока на разделите",
+  "TabDirectionAllMenu": "Посока на разделите (всички раздели)",
+  "PlaceAllTabsTop": "Поставяне на горните раздели",
+  "PlaceAllTabsLeft": "Поставяне на левите раздели",
+  "PlaceAllTabsRight": "Поставяне на десните раздели",
+  "PlaceAllTabsBottom": "Поставяне на долните раздели",
   "MoveTabEdgeThis": "Промяна на посоката на този раздел",
   "MoveTabEdgeSelectedFormat": "Промяна на посоката на {0} избрани раздела",
   "MoveTabEdgeSelectedPlusTargetFormat": "Промяна на посоката на {0} избрани раздела + целевия раздел",

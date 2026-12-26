@@ -358,6 +358,11 @@
   "LockWindowPositionMenu": "Impedir mover janelas e redimensioná-las pela borda superior",
 
   "TabDirectionMenu": "Direção das guias",
+  "TabDirectionAllMenu": "Direção das guias (todas as guias)",
+  "PlaceAllTabsTop": "Colocar nas guias superiores",
+  "PlaceAllTabsLeft": "Colocar nas guias à esquerda",
+  "PlaceAllTabsRight": "Colocar nas guias à direita",
+  "PlaceAllTabsBottom": "Colocar nas guias inferiores",
   "MoveTabEdgeThis": "Alterar a borda desta guia",
   "MoveTabEdgeSelectedFormat": "Alterar a borda de {0} guias selecionadas",
   "MoveTabEdgeSelectedPlusTargetFormat": "Alterar a borda de {0} guias selecionadas + guia de destino",

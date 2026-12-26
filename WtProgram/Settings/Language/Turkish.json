@@ -358,6 +358,11 @@
   "LockWindowPositionMenu": "Pencerelerin taşınmasını ve üst kenardan boyutlandırılmasını engelle",
 
   "TabDirectionMenu": "Sekme yönü",
+  "TabDirectionAllMenu": "Sekme yönü (tüm sekmeler)",
+  "PlaceAllTabsTop": "Üst sekmelere yerleştir",
+  "PlaceAllTabsLeft": "Sol sekmelere yerleştir",
+  "PlaceAllTabsRight": "Sağ sekmelere yerleştir",
+  "PlaceAllTabsBottom": "Alt sekmelere yerleştir",
   "MoveTabEdgeThis": "Bu sekmenin kenarını değiştir",
   "MoveTabEdgeSelectedFormat": "Seçili {0} sekmenin kenarını değiştir",
   "MoveTabEdgeSelectedPlusTargetFormat": "Seçili {0} sekmenin + hedef sekmenin kenarını değiştir",

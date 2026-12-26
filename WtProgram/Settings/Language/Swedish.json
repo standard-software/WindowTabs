@@ -354,6 +354,11 @@
   "LockWindowPositionMenu": "Förhindra flytt av fönster och storleksändring från överkanten",
 
   "TabDirectionMenu": "Flikriktning",
+  "TabDirectionAllMenu": "Flikriktning (alla flikar)",
+  "PlaceAllTabsTop": "Placera på övre flikar",
+  "PlaceAllTabsLeft": "Placera på vänstra flikar",
+  "PlaceAllTabsRight": "Placera på högra flikar",
+  "PlaceAllTabsBottom": "Placera på nedre flikar",
   "MoveTabEdgeThis": "Ändra riktning för den här fliken",
   "MoveTabEdgeSelectedFormat": "Ändra riktning för {0} valda flikar",
   "MoveTabEdgeSelectedPlusTargetFormat": "Ändra riktning för {0} valda flikar + målfliken",

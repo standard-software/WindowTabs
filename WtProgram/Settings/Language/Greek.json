@@ -354,6 +354,11 @@
   "LockWindowPositionMenu": "Αποτροπή μετακίνησης παραθύρων και αλλαγής μεγέθους από επάνω",
 
   "TabDirectionMenu": "Κατεύθυνση καρτελών",
+  "TabDirectionAllMenu": "Κατεύθυνση καρτελών (όλες οι καρτέλες)",
+  "PlaceAllTabsTop": "Τοποθέτηση στις επάνω καρτέλες",
+  "PlaceAllTabsLeft": "Τοποθέτηση στις αριστερές καρτέλες",
+  "PlaceAllTabsRight": "Τοποθέτηση στις δεξιές καρτέλες",
+  "PlaceAllTabsBottom": "Τοποθέτηση στις κάτω καρτέλες",
   "MoveTabEdgeThis": "Αλλαγή κατεύθυνσης αυτής της καρτέλας",
   "MoveTabEdgeSelectedFormat": "Αλλαγή κατεύθυνσης {0} επιλεγμένων καρτελών",
   "MoveTabEdgeSelectedPlusTargetFormat": "Αλλαγή κατεύθυνσης {0} επιλεγμένων καρτελών + καρτέλας προορισμού",

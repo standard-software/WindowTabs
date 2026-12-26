@@ -358,6 +358,11 @@
   "LockWindowPositionMenu": "Verschieben von Fenstern und Größenänderung an der Oberkante verhindern",
 
   "TabDirectionMenu": "Tab-Richtung",
+  "TabDirectionAllMenu": "Tab-Richtung (alle Tabs)",
+  "PlaceAllTabsTop": "Bei oberen Tabs platzieren",
+  "PlaceAllTabsLeft": "Bei linken Tabs platzieren",
+  "PlaceAllTabsRight": "Bei rechten Tabs platzieren",
+  "PlaceAllTabsBottom": "Bei unteren Tabs platzieren",
   "MoveTabEdgeThis": "Rand dieses Tabs ändern",
   "MoveTabEdgeSelectedFormat": "Rand von {0} ausgewählten Tabs ändern",
   "MoveTabEdgeSelectedPlusTargetFormat": "Rand von {0} ausgewählten Tabs + Ziel-Tab ändern",

@@ -354,6 +354,11 @@
   "LockWindowPositionMenu": "Neleisti perkelti langų ir keisti jų dydžio nuo viršaus",
 
   "TabDirectionMenu": "Skirtukų kryptis",
+  "TabDirectionAllMenu": "Skirtukų kryptis (visi skirtukai)",
+  "PlaceAllTabsTop": "Išdėstyti viršutiniuose skirtukuose",
+  "PlaceAllTabsLeft": "Išdėstyti kairiuosiuose skirtukuose",
+  "PlaceAllTabsRight": "Išdėstyti dešiniuosiuose skirtukuose",
+  "PlaceAllTabsBottom": "Išdėstyti apatiniuose skirtukuose",
   "MoveTabEdgeThis": "Keisti šio skirtuko kryptį",
   "MoveTabEdgeSelectedFormat": "Keisti pasirinktų skirtukų ({0}) kryptį",
   "MoveTabEdgeSelectedPlusTargetFormat": "Keisti pasirinktų skirtukų ({0}) + tikslinio skirtuko kryptį",

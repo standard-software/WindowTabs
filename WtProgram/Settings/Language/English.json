@@ -366,6 +366,11 @@
   "LockWindowPositionMenu": "Prevent moving windows and resizing them from the top",
 
   "TabDirectionMenu": "Tab Direction",
+  "TabDirectionAllMenu": "Tab Direction (all tabs)",
+  "PlaceAllTabsTop": "Place at the top",
+  "PlaceAllTabsLeft": "Place at the left",
+  "PlaceAllTabsRight": "Place at the right",
+  "PlaceAllTabsBottom": "Place at the bottom",
   "MoveTabEdgeThis": "Change the direction of this tab",
   "MoveTabEdgeSelectedFormat": "Change the direction of {0} selected tabs",
   "MoveTabEdgeSelectedPlusTargetFormat": "Change the direction of {0} selected tabs + target tab",

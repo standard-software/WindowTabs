@@ -354,6 +354,11 @@
   "LockWindowPositionMenu": "Neļaut pārvietot logus un mainīt to izmēru no augšmalas",
 
   "TabDirectionMenu": "Ciļņu virziens",
+  "TabDirectionAllMenu": "Ciļņu virziens (visas cilnes)",
+  "PlaceAllTabsTop": "Novietot augšējās cilnēs",
+  "PlaceAllTabsLeft": "Novietot kreisajās cilnēs",
+  "PlaceAllTabsRight": "Novietot labajās cilnēs",
+  "PlaceAllTabsBottom": "Novietot apakšējās cilnēs",
   "MoveTabEdgeThis": "Mainīt šīs cilnes virzienu",
   "MoveTabEdgeSelectedFormat": "Mainīt {0} atlasīto ciļņu virzienu",
   "MoveTabEdgeSelectedPlusTargetFormat": "Mainīt {0} atlasīto ciļņu + mērķa cilnes virzienu",

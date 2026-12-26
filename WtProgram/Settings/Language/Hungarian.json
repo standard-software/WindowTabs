@@ -354,6 +354,11 @@
   "LockWindowPositionMenu": "Ablakok mozgatásának és felülről való átméretezésének tiltása",
 
   "TabDirectionMenu": "Lapok iránya",
+  "TabDirectionAllMenu": "Lapok iránya (összes lap)",
+  "PlaceAllTabsTop": "Elhelyezés a felső lapokon",
+  "PlaceAllTabsLeft": "Elhelyezés a bal oldali lapokon",
+  "PlaceAllTabsRight": "Elhelyezés a jobb oldali lapokon",
+  "PlaceAllTabsBottom": "Elhelyezés az alsó lapokon",
   "MoveTabEdgeThis": "E lap irányának módosítása",
   "MoveTabEdgeSelectedFormat": "{0} kijelölt lap irányának módosítása",
   "MoveTabEdgeSelectedPlusTargetFormat": "{0} kijelölt lap + céllap irányának módosítása",
