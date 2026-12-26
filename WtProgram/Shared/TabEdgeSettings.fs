@@ -366,10 +366,31 @@ module TabEdgeSettings =
     let effectiveToolButtons settings overridePosition =
         { settings with position = defaultArg overridePosition settings.position }
 
-    /// Resolve against occupied bands on every layout, including tab moves and removals.
+    /// Only "first" follows occupied bands; explicit positions also use empty edges.
     let toolButtonEdge settings occupied =
         if settings.position = "first" then priority |> List.tryFind (fun edge -> Set.contains edge occupied)
-        else parseEdgeName settings.position |> Option.filter (fun edge -> Set.contains edge occupied)
+        else parseEdgeName settings.position
+
+    /// Presentation and snap margins include the selected, allowed tool edge.
+    /// Occupancy itself remains unchanged for ordering, selection and receivers.
+    let edgeShown allowed settings occupied edge =
+        isAllowed allowed edge &&
+        (Set.contains edge occupied || toolButtonEdge settings occupied = Some edge)
+
+    let shownEdges allowed settings occupied =
+        priority |> List.filter (edgeShown allowed settings occupied)
+
+    /// Exports can notify without a value change; top-only placement already has listeners.
+    let shownEdgesNeedPlacement allowed previous current =
+        not (isTopOnly allowed) && previous <> current
+
+    /// Keep the legacy top-only snap path unless an explicit side needs room.
+    let useTopOnlySnap allowed settings occupied ofGroup freshGroup =
+        let legacy =
+            if freshGroup then firstAllowed allowed = Edge.Top
+            else TabEdges.useTopOnlySnap allowed occupied ofGroup
+        let explicitEdge = toolButtonEdge settings Set.empty |> Option.filter (isAllowed allowed)
+        legacy && (explicitEdge.IsNone || explicitEdge = Some Edge.Top)
 
     /// Only a disabled-to-enabled transition resets the dependent preference.
     let transitionToolButtons previous requested =

@@ -861,6 +861,16 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
             if group.windows.items.count = 0 then cancelCloseTabsDialog()
             if not (TabEdges.isTopOnly this.ts.allowedEdges) then this.invokeAsync (fun () -> this.updateTsPlacement())
 
+        // This export crosses the strip's CellScope. Tool-position changes can
+        // add or remove an empty corner even when the tab bar is disabled.
+        // A shown side also changes thickness when its first tab comes or its last goes.
+        let mutable previousShownEdges = this.ts.shownEdgesOutput.value
+        this.ts.shownEdgesOutput.changed.Add <| fun () ->
+            let current = this.ts.shownEdgesOutput.value
+            let update = TabEdgeSettings.shownEdgesNeedPlacement this.ts.allowedEdges previousShownEdges current
+            previousShownEdges <- current
+            if update then this.invokeAsync (fun () -> this.updateTsPlacement())
+
         // Update placement when tab appearance changes (for height and indent values)
         Services.settings.notifyValue "tabAppearance" <| fun(_) ->
             this.invokeAsync <| fun() ->
@@ -1008,8 +1018,8 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
     member private this.updateTopEdgeGuard() =
         try
-            // A group whose tabs are all on other edges has no top strip to
-            // show, and the band still guards the top border (7-3).
+            // An empty top edge may still show tools; otherwise the band
+            // guards the top border without a visible strip (7-3).
             let view =
                 if this.ts.topShows then TopEdgeGuardPolicy.TopStrip(this.ts.showInside,
                     this.ts.visible || (group.bounds.value.IsSome && os.foreground.hwnd <> group.topWindow))
@@ -1090,7 +1100,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     /// written across, from the rounded line - TabEdgeSettings.edgeShape).
     /// The heights, widths, overlap and distances all go through the edge's
     /// own scale (8, 10).
-    static member edgeSpecOf(edge: TabEdges.Edge, values: TabEdgeSettings.EdgeValues, current: TabAppearanceInfo, defaults: TabAppearanceInfo, scale: float) =
+    static member edgeSpecOf(edge: TabEdges.Edge, values: TabEdgeSettings.EdgeValues, current: TabAppearanceInfo, defaults: TabAppearanceInfo, scale: float, ?hasTabs: bool) =
         let appearance = TabStrip.edgeAppearance(TabEdgeSettings.withShape edge defaults.tabShape values, current, defaults, scale)
         let layout = TabEdgeSettings.layoutOf values (TabEdges.newEdgeLayout edge)
         let outside, inside = TabEdgeSettings.scaledDistances scale layout
@@ -1100,13 +1110,16 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
         let rows = TabEdgeLayout.rowsWithMargins px appearance.tabHeight appearance.tabOverlap margins
         let iconOnly = TabEdgeLayout.iconOnlyRow px rows
         // Rows fill the strip, including the extra pixel beside the configured width.
-        let thickness = if across then appearance.tabMaxWidth + 1 else appearance.tabHeight
+        // Without tabs there are only tool buttons, as wide as a tab is high.
+        let rowsWidth = appearance.tabMaxWidth + 1
+        let wide = across && defaultArg hasTabs true
+        let thickness = if wide then rowsWidth elif across then min rowsWidth appearance.tabHeight else appearance.tabHeight
         let spec : TabEdgeLayout.EdgeSpec =
             { edge = edge
               direction = layout.direction
               across = across
               thickness = thickness
-              minThickness = (if across then iconOnly else thickness)
+              minThickness = (if wide then iconOnly else thickness)
               outsideDistance = outside
               insideDistance = inside
               heightOffset = appearance.tabHeightOffset }
@@ -1114,14 +1127,16 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 
     /// The same destination-scale input builds every edge's snap metrics.
     static member snapReserveAt(edges: TabEdges.Edge list, values: Map<TabEdges.Edge, TabEdgeSettings.EdgeValues>,
-                                current: TabAppearanceInfo, defaults: TabAppearanceInfo, scale: float, enabled: bool, topDirection: string) =
+                                current: TabAppearanceInfo, defaults: TabAppearanceInfo, scale: float, enabled: bool, topDirection: string, ?occupied: Set<TabEdges.Edge>) =
         let top = if List.contains TabEdges.Edge.Top edges && TabBehaviorPolicy.reserveTopMargin enabled topDirection then Some((Dpi.scaleAppearance scale current).tabHeight) else None
         let specs = edges |> List.filter ((<>) TabEdges.Edge.Top) |> List.map (fun edge ->
-            fst (TabStripDecorator.edgeSpecOf(edge, defaultArg (values.TryFind edge) TabEdgeSettings.noValues, current, defaults, scale)))
+            fst (TabStripDecorator.edgeSpecOf(edge, defaultArg (values.TryFind edge) TabEdgeSettings.noValues, current, defaults, scale,
+                                               hasTabs = (occupied |> Option.forall (Set.contains edge)))))
         TabEdgeLayout.snapReserve enabled top specs
 
     member private this.edgeSpec (edge: TabEdges.Edge) (values: TabEdgeSettings.EdgeValues) (scale: float) =
-        TabStripDecorator.edgeSpecOf(edge, values, group.tabAppearanceRaw, Services.program.defaultTabAppearanceInfo, scale)
+        TabStripDecorator.edgeSpecOf(edge, values, group.tabAppearanceRaw, Services.program.defaultTabAppearanceInfo, scale,
+                                     hasTabs = this.ts.hasTabsOn edge)
 
     member private this.frameInsets : int * int * int * int =
         try
@@ -1219,7 +1234,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     this.ts.setEdgePlacement(edge, Rect(Pt(x, y), Sz(w, h)), appearance, scale,
                                              { inside = placed.inside; across = spec.across })
                     if edge = TabEdges.Edge.Bottom then
-                        if not (this.ts.bandOf edge).isEmpty then bottomCorner <- [ placed.rect ]
+                        if this.ts.edgeShown edge then bottomCorner <- [ placed.rect ]
                         else bottomCorner <- []
                 | None -> ()
         | _ -> ()
@@ -2301,7 +2316,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
     // (TabEdgeLayout.snapReserve); always-inside edges get no room. With the
     // top edge the only one this is getTabHeightForSnap's room above and
     // nothing else.
-    member private this.snapReserveFor (edges: TabEdges.Edge list) (workArea: System.Drawing.Rectangle) (freshGroup: bool) =
+    member private this.snapReserveFor (edges: TabEdges.Edge list, occupied: Set<TabEdges.Edge>) (workArea: System.Drawing.Rectangle) (freshGroup: bool) =
         try
             if not (this.snapMarginEnabled(freshGroup)) then TabEdgeLayout.noReserve
             else
@@ -2310,24 +2325,30 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
                     with _ -> this.ts.scale
                 TabStripDecorator.snapReserveAt(edges, edgeValues, group.tabAppearanceRaw,
                                                 Services.program.defaultTabAppearanceInfo, scale, true,
-                                                Services.settings.getValue("tabVerticalDirection") :?> string)
+                                                Services.settings.getValue("tabVerticalDirection") :?> string, occupied = occupied)
         with _ -> TabEdgeLayout.noReserve
 
-    // The edges whose room a snap leaves: the group's own for a snap of the
-    // group; for detached tabs, only their carried edges after fallback.
-    // Callers without a detached snapshot use the first allowed edge.
-    member private this.snapEdges (ofGroup: bool, detachedEdges: TabEdges.Edge list option) =
+    member private this.snapToolSettings(freshGroup: bool) =
+        let settings = TabEdgeSettings.toolButtons Services.settings.root
+        if freshGroup then settings
+        else TabEdgeSettings.effectiveToolButtons settings this.ts.toolButtonsOverride
+
+    // Detached tabs carry their edges and toolbar override; fresh groups use
+    // the global toolbar. Explicit empty tool edges need the same snap room.
+    member private this.snapEdges (ofGroup: bool, detachedEdges: TabEdges.Edge list option, freshGroup: bool) =
         let allowed = this.ts.allowedEdges
         let tabEdges =
             if TabEdges.isTopOnly allowed then [ TabEdges.Edge.Top ]
             elif ofGroup then this.ts.edgesInUse
             else defaultArg detachedEdges [ TabEdges.firstAllowed allowed ]
                  |> List.map (TabEdges.fallback allowed)
-        tabEdges |> List.distinct
+        let occupied = Set.ofList tabEdges
+        TabEdgeSettings.shownEdges allowed (this.snapToolSettings freshGroup) occupied, occupied
 
     member private this.useTopOnlySnap(ofGroup: bool, ?freshGroup: bool) =
-        if defaultArg freshGroup false then TabEdges.firstAllowed this.ts.allowedEdges = TabEdges.Edge.Top
-        else TabEdges.useTopOnlySnap this.ts.allowedEdges this.ts.edgesInUse ofGroup
+        let fresh = defaultArg freshGroup false
+        TabEdgeSettings.useTopOnlySnap this.ts.allowedEdges (this.snapToolSettings fresh)
+            this.ts.edgesInUse ofGroup fresh
 
     member private this.adjustWorkAreaForTabHeight(workArea: System.Drawing.Rectangle, ?ofGroup: bool, ?detachedEdges: TabEdges.Edge list, ?scale: float, ?freshGroup: bool) =
         let (x, y, width, height) =
@@ -2340,7 +2361,7 @@ type TabStripDecorator(group:WindowGroup, notifyDetached: IntPtr * TabEdges.Edge
 #endif
                 result
             else
-                let reserve = this.snapReserveFor (this.snapEdges (defaultArg ofGroup false, detachedEdges)) workArea (defaultArg freshGroup false)
+                let reserve = this.snapReserveFor (this.snapEdges (defaultArg ofGroup false, detachedEdges, defaultArg freshGroup false)) workArea (defaultArg freshGroup false)
                 let result = TabEdgeLayout.reserveArea reserve (workArea.X, workArea.Y, workArea.Width, workArea.Height)
 #if DEBUG
                 WindowFrameMargin.trace (sprintf "geometry-compensation name=snap-reserve-edges group=%X amount=%A before=%A after=%A"

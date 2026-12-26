@@ -404,7 +404,9 @@ type Desktop(notify:IDesktopNotification) as this =
         // Use the same destination edges for margins, alignment and insertion.
         let area =
             let root = match previewRoot with Some root -> root | None -> Services.settings.root
-            let inUse = edges |> Map.toList |> List.map snd |> List.distinct
+            let occupied = edges |> Map.toList |> List.map snd |> Set.ofList
+            let tools = TabEdgeSettings.effectiveToolButtons (TabEdgeSettings.toolButtons root) dragInfo.sourceToolbarPosition
+            let inUse = TabEdgeSettings.shownEdges (TabEdgeSettings.allowedOf root) tools occupied
             if inUse = [TabEdges.Edge.Top] then
                 let tabHeight =
                     if TabBehaviorPolicy.reserveTopMargin (SnapTabMarginMode.enabled dragInfo.sourceSnapTabMarginMode) (Services.settings.getValue("tabVerticalDirection") :?> string) then
@@ -419,7 +421,7 @@ type Desktop(notify:IDesktopNotification) as this =
                         let values = inUse |> List.map (fun edge -> edge, TabEdgeSettings.valuesOf root edge) |> Map.ofList
                         TabStripDecorator.snapReserveAt(inUse, values, Services.program.tabAppearanceInfo,
                                                         Services.program.defaultTabAppearanceInfo, scale, (SnapTabMarginMode.enabled dragInfo.sourceSnapTabMarginMode),
-                                                        Services.settings.getValue("tabVerticalDirection") :?> string)
+                                                        Services.settings.getValue("tabVerticalDirection") :?> string, occupied = occupied)
                     with _ ->
                         if previewRoot.IsSome then reraise() else TabEdgeLayout.noReserve
                 TabEdgeLayout.reserveArea reserve workArea

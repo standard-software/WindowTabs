@@ -249,7 +249,12 @@ module AddTabButton =
     let layoutWithTools wanted stripLength hasTabs showAdd atStart atEnd toolSlots (leading, trailing) =
         let total = max 0 stripLength
         let count = (List.filter id [atStart; atEnd] |> List.length) + List.length toolSlots
-        let size = if not hasTabs || count = 0 then 0 else length wanted (total / count)
+        // Half of the strip is kept for the tabs. Without tabs, the buttons may fill it.
+        let size =
+            if count = 0 then 0
+            elif hasTabs then length wanted (total / count)
+            elif wanted > 0 && total / count >= wanted then wanted
+            else 0
         let close =
             [ if atStart && size > 0 then yield true, 0, size
               if atEnd && size > 0 then yield false, total - size, size ]
@@ -400,6 +405,14 @@ module AddTabButton =
                     if not hasEnd then Some(AtStart, min at area)
                     elif float (at + button) <= floor endStart then Some(AtStart, at)
                     else None)
+
+    /// Empty bands supply tool anchors only, never add buttons or synthetic tabs.
+    let emptyToolPositions (layout: Layout) centered atEnd button (leading, trailing) =
+        let origin = if centered then float layout.tabLength / 2.0 elif atEnd then float layout.tabLength else 0.0
+        let positions =
+            positions (layout.tabLength + layout.after) button (not atEnd || centered) (atEnd && not centered)
+                (origin + float trailing) (origin - float leading)
+        positions, leading, origin
 
     /// Without a trailing close button, put the grip before the last plus.
     /// The outermost button then reaches the configured strip end, while the

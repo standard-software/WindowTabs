@@ -304,3 +304,38 @@ let leftToNone = leftOff.DeepClone() :?> JObject
 leftToNone.["ToolButtonsPosition"] <- JValue("none")
 check "edge turned off with a new position clears saved toolbar" None (savedPosition (TabEdgeSettings.withSavedGroupDefaults leftDefault leftToNone))
 printfn "PASS: turning an edge off keeps saved toolbar choices"
+
+// Empty explicit edges are presentation only; occupied bands still drive first and receivers.
+let allEdges = TabEdges.allowedOf TabEdges.priority |> Option.get
+for mask in 0..15 do
+ let occupied = TabEdges.priority |> List.mapi (fun i e -> i,e) |> List.choose (fun (i,e) -> if mask &&& (1 <<< i) <> 0 then Some e else None) |> Set.ofList
+ for position in TabEdgeSettings.toolButtonPositions do
+  let settings = { defaults with position=position }
+  let expected = if position="first" then TabEdges.priority |> List.tryFind occupied.Contains else TabEdgeSettings.parseEdgeName position
+  check "explicit selection does not require tabs" expected (TabEdgeSettings.toolButtonEdge settings occupied)
+  for edge in TabEdges.priority do
+   check "shown edge is occupied or explicitly selected" (occupied.Contains edge || expected=Some edge)
+       (TabEdgeSettings.edgeShown allEdges settings occupied edge)
+   let allowed = TabEdges.allowedOf (TabEdges.priority |> List.filter ((<>) edge)) |> Option.get
+   check "disallowed edge is never shown" false (TabEdgeSettings.edgeShown allowed settings occupied edge)
+  check "shown edges retain priority" (TabEdges.priority |> List.filter (fun e -> occupied.Contains e || expected=Some e))
+      (TabEdgeSettings.shownEdges allEdges settings occupied)
+  check "receivers still use actual occupancy"
+      (TabEdges.priority |> List.filter (occupied.Contains >> not))
+      (TabEdges.receiverEdges allEdges (Set.toList occupied))
+ for edge in TabEdges.priority do
+  let settings = TabEdgeSettings.effectiveToolButtons { defaults with position="none" } (Some (TabEdgeSettings.edgeName edge))
+  check "group override also shows an empty edge" true (TabEdgeSettings.edgeShown allEdges settings Set.empty edge)
+printfn "PASS: empty explicit edges, allowed edges, overrides, snap edge sets and receivers"
+
+for position in TabEdgeSettings.toolButtonPositions do
+ let settings = { defaults with position=position }
+ let extraSide = TabEdgeSettings.parseEdgeName position |> Option.exists ((<>) TabEdges.Edge.Top)
+ for ofGroup in [false;true] do
+  for fresh in [false;true] do
+   check "explicit empty side bypasses top-only snap"
+       ((ofGroup || fresh) && not extraSide)
+       (TabEdgeSettings.useTopOnlySnap allEdges settings [TabEdges.Edge.Top] ofGroup fresh)
+   check "top-only allowed edges retain legacy snap" true
+       (TabEdgeSettings.useTopOnlySnap TabEdges.topOnly settings [TabEdges.Edge.Top] ofGroup fresh)
+printfn "PASS: empty side snap margins and legacy top-only selection"

@@ -362,6 +362,13 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         | Some(edge, _) -> Some edge
         | None -> if hoverCell.value.IsSome then Some mouseEdgeCell.value else None
 
+    let occupiedEdgesCached = Cell.cache <| fun () ->
+        visualOrderCell.value.list
+        |> List.map (fun tab -> tabEdgeCell.value.tryFind(tab) |> Option.defaultValue TabEdges.Edge.Top)
+        |> Set.ofList
+
+    let shownEdgesExport = Cell.export <| fun() -> Set.ofList this.shownEdges, this.occupiedEdges
+
     let insideHideEdgesExport = Cell.export <| fun() ->
         if TabEdges.isTopOnly allowedEdgesCell.value then
             Set.empty
@@ -369,7 +376,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             TabEdges.priority
             |> List.filter (fun edge ->
                 this.isInsideOn edge &&
-                (TabEdges.isAllowed allowedEdgesCell.value edge && not (this.bandOf edge).isEmpty))
+                this.edgeShown edge)
             |> Set.ofList
 
     let addEvent(evt,handler) =
@@ -468,6 +475,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         isMouseOverExport.init()
         hoveredEdgeExport.init()
         insideHideEdgesExport.init()
+        shownEdgesExport.init()
 
         // Sync pinned tabs snapshot for thread-safe cross-thread reads
         Cell.listen <| fun() ->
@@ -629,8 +637,24 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         elif edge = TabEdges.Edge.Top then visualOrderCell.value
         else List2()
 
+    member private this.occupiedEdges =
+        // Register dependencies on cache hits too; Cell caches do not forward them.
+        visualOrderCell.value |> ignore
+        tabEdgeCell.value |> ignore
+        occupiedEdgesCached()
+
+    member this.hasTabsOn edge = Set.contains edge this.occupiedEdges
+
     member this.edgesInUse =
-        TabEdges.priority |> List.filter (fun e -> not (this.bandOf e).isEmpty)
+        let occupied = this.occupiedEdges
+        TabEdges.priority |> List.filter (fun edge -> Set.contains edge occupied)
+
+    member this.edgeShown edge =
+        TabEdgeSettings.edgeShown this.allowedEdges this.effectiveToolButtons this.occupiedEdges edge
+
+    member this.shownEdges =
+        TabEdgeSettings.shownEdges this.allowedEdges this.effectiveToolButtons this.occupiedEdges
+    member this.shownEdgesOutput = shownEdgesExport :> ICellOutput<_>
 
     // ----- the close-all button (AddTabButton.CloseAll) -----
     //
@@ -660,8 +684,8 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         TabEdgeSettings.effectiveToolButtons toolButtonsCell.value toolButtonOverrideCell.value
 
     member private this.toolButtonEdge =
-        let occupied = TabEdges.priority |> List.filter (fun edge -> not (this.bandOf edge).isEmpty) |> Set.ofList
-        TabEdgeSettings.toolButtonEdge this.effectiveToolButtons occupied
+        TabEdgeSettings.toolButtonEdge this.effectiveToolButtons this.occupiedEdges
+        |> Option.filter (TabEdges.isAllowed this.allowedEdges)
 
     member this.setTitleBarEnabled(enabled) =
         this.batch (fun () ->
@@ -674,10 +698,10 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member this.setTitleBarOverride(value: bool option) = titleBarOverrideCell.set(value)
 
     member this.titleBarRequested edge =
-        let occupied = TabEdges.priority |> List.filter (fun e -> not (this.bandOf e).isEmpty) |> Set.ofList
+        let occupied = this.occupiedEdges
         let settings = this.effectiveToolButtons
         let position = if settings.position = "none" then "first" else settings.position
-        this.anyTitleBarEnabled &&
+        this.anyTitleBarEnabled && TabEdges.isAllowed this.allowedEdges edge &&
         TabEdgeSettings.toolButtonEdge { settings with position = position } occupied = Some edge
 
     member this.anyTitleBarEnabled = defaultArg titleBarOverrideCell.value titleBarEnabledCell.value
@@ -725,7 +749,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         finally Cell.endUpdate()
 
     member this.hasCloseAllOn (edge: TabEdges.Edge) : bool =
-        not (this.bandOf edge).isEmpty &&
+        this.edgeShown edge &&
         (this.resolvedCloseAll |> Set.exists (fun (selected, _) -> selected = edge))
 
     // How long a button of an edge's strip wants to be: as long as the
@@ -770,7 +794,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member private this.buttonLayout (edge: TabEdges.Edge) =
         let closeAll = this.resolvedCloseAll
         let size = this.logicalSizeOf edge
-        let hasTabs = not (this.bandOf edge).isEmpty
+        let hasTabs = this.hasTabsOn edge
         let layout =
             AddTabButton.layoutWithTools (this.buttonWanted edge size) size.width hasTabs
                 (this.addButtonsEnabledOn edge) (Set.contains (edge, true) closeAll)
@@ -1104,13 +1128,11 @@ type TabStrip(monitor:ITabStripMonitor) as this =
     member this.isAcross (edge: TabEdges.Edge) =
         not (TabEdges.runsHorizontally edge) && (this.edgeDraw edge).across
 
-    /// Whether any strip with tabs is inside the window: the top strip's
+    /// Whether any displayed strip is inside the window: the top strip's
     /// direction alone while the top edge is the only one. The strips inside
     /// are the ones "hide inside tabs" shrinks (5-3).
     member this.anyInside =
-        this.showInside
-        || (edgeWindows.Count > 0
-            && edgeWindows.Keys |> Seq.exists (fun edge -> (this.edgeDraw edge).inside && not (this.bandOf edge).isEmpty))
+        TabEdges.priority |> List.exists (fun edge -> this.edgeShown edge && this.isInsideOn edge)
 
     // The way an edge's tabs point: away from the window outside it, into
     // it inside (a top strip's TabUp and TabDown). Left and right strips are
@@ -1160,7 +1182,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 match edgePlacementCell.value.TryFind(edge) with
                 | Some((_, a, s)) -> a, s
                 | None -> this.appearance, this.scale
-        let onEdge (tabs: List2<Tab>) = if others then tabs.where(fun t -> this.edgeOf t = edge) else tabs
+        let onEdge (tabs: List2<Tab>) = if isTop && not others then tabs else tabs.where(fun t -> this.edgeOf t = edge)
         // One font instance for the whole sprite tree (pixel-sized, see Dpi).
         let textFont = Dpi.scaledFont SystemFonts.MenuFont scale
         {
@@ -1182,11 +1204,11 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             captured = capturedCell.value
             visualOrder = this.bandOf edge
             zorder = onEdge zorderCell.value
-            activeTabOverride = if others then Some zorderCell.value.tryHead else None
+            activeTabOverride = if others || not isTop then Some zorderCell.value.tryHead else None
             size = this.tabAreaSizeOf edge
             slide =
                 match this.slide with
-                | Some(tab, _) when others && this.edgeOf tab <> edge -> None
+                | Some(tab, _) when this.edgeOf tab <> edge -> None
                 | slide -> slide
             centered = this.isEdgeCentered edge
             forcedSlideAlignment = None
@@ -1204,7 +1226,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             appearance = appearance
             buttonModes = buttonModesCell.value
             dragGroup =
-                if others then dragGroupCell.value |> List.filter (fun t -> this.edgeOf t = edge)
+                if others || not isTop then dragGroupCell.value |> List.filter (fun t -> this.edgeOf t = edge)
                 else dragGroupCell.value
             scale = scale
         }
@@ -1487,6 +1509,9 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         let area = (this.logicalSizeOf edge).width - buttons.addLength - buttons.closeReservation
         let leading, trailing = this.buttonOffsetsFor edge None closeAll |> AddTabButton.placementOffsets buttons
         match this.acrossOf edge with
+        | _ when not (this.hasTabsOn edge) ->
+            AddTabButton.emptyToolPositions buttons (this.isEdgeCentered edge)
+                (this.defaultAlignOn edge = TopRight) button (leading, trailing)
         | Some(layout) ->
             let band = (this.bandOf edge).list
             let isStart t = this.getTabAlign(t) = TopLeft
@@ -1910,7 +1935,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
                 edgeWindows.Keys
                 |> Seq.choose (fun edge ->
                     match this.placementOf edge with
-                    | Some((bounds, _, _)) when not (this.bandOf edge).isEmpty ->
+                    | Some((bounds, _, _)) when this.edgeShown edge ->
                         let crop, at = this.edgePresentation(edge, bounds)
                         Some(edge, at, crop.size)
                     | _ -> None)
@@ -2719,20 +2744,16 @@ type TabStrip(monitor:ITabStripMonitor) as this =
         ()
 #endif
 
-    // The top strip draws its tabs as it always has. A group whose tabs are
-    // all on other edges keeps the strip - its handle is the group's - and
-    // shows nothing there, or the thin strip to drop on while a tab is
-    // dragged.
-    member private this.topBandEmpty = this.hasOtherEdges && (this.bandOf TabEdges.Edge.Top).isEmpty
-
-    member this.topShows = not this.topBandEmpty
+    // The group's handle also hosts an explicitly selected empty top band.
+    // Empty bands still use the existing receiver while a tab is dragged.
+    member this.topShows = this.edgeShown TabEdges.Edge.Top
 
     member private this.update() =
         if not destroyed && this.visible && (not this.effectiveDimmedTabs.items.list.IsEmpty || TabEdges.priority |> List.exists this.titleBarOn) then
             TabGlass.refresh()
         let glassGeneration = TabGlass.generation()
         if destroyed then ()
-        elif this.visible && not this.topBandEmpty then
+        elif this.visible && this.topShows && not (List.contains TabEdges.Edge.Top this.receiverEdges) then
             // Read the complete sprite input on every listener pass, even on a
             // cache hit, so Cell retains all dependencies after move-only work.
             let rendered =
@@ -2951,7 +2972,7 @@ type TabStrip(monitor:ITabStripMonitor) as this =
             let window = _os.windowFromHwnd(kv.Value.hwnd)
             match this.placementOf edge with
             | Some((bounds, appearance, _)) when this.visible && not bounds.size.isEmptyArea ->
-                if not (this.bandOf edge).isEmpty then
+                if this.edgeShown edge && not (List.contains edge receivers) then
                     PerfTrace.time "stripRender" (fun () ->
                         // The bar is painted after the comparison below, so its
                         // colours have to be part of what is compared.

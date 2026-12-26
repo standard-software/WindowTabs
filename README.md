@@ -184,6 +184,7 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 - Up and down snap buttons, corner move buttons and a snap maximize button work the same way (hidden by default).
 
 - These are tool buttons, shown together on one edge of the group.
+- Selecting top, left, right or bottom as the display position shows them on that edge even when it has no tabs.
 
 ### More tab commands
 

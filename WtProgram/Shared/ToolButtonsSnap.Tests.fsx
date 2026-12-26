@@ -152,3 +152,26 @@ for slot in [AddTabButton.Settings; AddTabButton.GroupMenu; AddTabButton.CloseAl
 for slot in [AddTabButton.SnapLeft; AddTabButton.SnapRight; AddTabButton.SnapUp; AddTabButton.SnapDown; AddTabButton.SnapTopLeft; AddTabButton.SnapTopRight; AddTabButton.SnapBottomLeft; AddTabButton.SnapBottomRight; AddTabButton.SnapMaximize; AddTabButton.AtStart; AddTabButton.AtEnd] do
     check "existing repeat buttons still accept double click" true (AddTabButton.acceptsDoubleClick (Some slot))
 printfn "PASS: snap panel double-click and independent-click sequences"
+
+// Empty strips reserve real tools independently of the add-tab preference.
+for width in [0; 1; 16; 71; 72; 80; 95; 96; 143; 150; 191; 192; 400] do
+ for showAdd in [false; true] do
+  for closeStart, closeEnd in [false,false; true,false; false,true] do
+   let tools = [AddTabButton.GroupMenu; AddTabButton.Settings; AddTabButton.SnapLeft]
+   let empty = AddTabButton.layoutWithTools 24 width false showAdd closeStart closeEnd tools (0,0)
+   let occupied = AddTabButton.layoutWithTools 24 width true false closeStart closeEnd tools (0,0)
+   check "empty edge never reserves plus" 0 empty.addLength
+   let count = tools.Length + (if closeStart || closeEnd then 1 else 0)
+   if width >= 48*count then check "empty tools retain occupied order and sizes" occupied empty
+   let shown = (empty.closeEnds @ empty.menuEnds) |> List.map (fun (_,_,size) -> size)
+   check "empty tools stay until they no longer fit" (if width >= 24*count then List.replicate count 24 else []) shown
+   for bar in [false; true] do
+    let layout = if bar then AddTabButton.withTitleGap 24 empty else empty
+    for centered, atEnd in [false,false; false,true; true,false; true,true] do
+     let anchors, leading, origin = AddTabButton.emptyToolPositions layout centered atEnd 24 (0,0)
+     let expected = if centered then float layout.tabLength / 2.0 elif atEnd then float layout.tabLength else 0.0
+     check "empty anchor follows the edge default" expected origin
+     let ends = AddTabButton.followingCloseEnds layout leading anchors origin @ AddTabButton.followingMenuEnds layout leading anchors origin
+     check "every empty tool remains within the strip" true (ends |> List.forall (fun (_,at,size) -> at>=0 && at+size<=width))
+     check "empty anchors do not create plus slots" [] (AddTabButton.slots false false)
+printfn "PASS: empty edge tools, no plus reservation, default alignment and narrow strips"
