@@ -25,6 +25,8 @@
   windows and resizing them from the top"
 - Settings: the bar and its buttons are called tool buttons
 - Tabs: the default maximum width is now 150
+- Taskbar order: apps set to "Show windows from this app on all desktops"
+  are now put in position order too
 
 ## version ss_2026.12.24
 

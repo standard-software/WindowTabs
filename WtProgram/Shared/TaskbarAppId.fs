@@ -849,7 +849,7 @@ module TaskbarAppId =
         let restorable = position && not owned && windowPinned && positionReadPin hwnd = Some true
         orderPins.TryFind hwnd |> Option.iter (fun entry -> observeOrderPin hwnd entry |> ignore)
         if orderPins.ContainsKey hwnd then TaskbarOrderPolicy.OrderPending
-        else TaskbarOrderPolicy.orderRebuildState position owned windowPinned (canRebuild owned desktop) restorable
+        else TaskbarOrderPolicy.orderRebuildState position owned windowPinned (canRebuildForOrder position owned desktop) restorable
 
     let private orderWindowReady hwnd =
         IsWindow(hwnd) && hasButton hwnd && onCurrentDesktop hwnd &&
@@ -910,7 +910,7 @@ module TaskbarAppId =
                     let flags hwnd =
                         sprintf "window=%b button=%b desktop=%b rebuild=%b exstyle=%b child=%b"
                             (IsWindow(hwnd)) (hasButton hwnd) (onCurrentDesktop hwnd)
-                            (canRebuild (held.TryFind hwnd |> Option.exists (fun h -> h.entry.pin)) (desktopOf hwnd))
+                            (canRebuildForOrder position (held.TryFind hwnd |> Option.exists (fun h -> h.entry.pin)) (desktopOf hwnd))
                             (GetWindowLong(hwnd, -20) &&& (0x80 ||| 0x08000000) = 0)
                             (GetWindowLong(hwnd, -16) &&& 0x40000000 = 0)
                     let now = positionPeers ()
@@ -945,7 +945,7 @@ module TaskbarAppId =
                         TaskbarOrderTrace.write orderTraceGroup "member-pending"
                             (sprintf "relation=%A window=%b button=%b desktop=%b rebuild=%b exstyle=%b child=%b frontId=%s memberId=%s"
                                 relation (IsWindow(hwnd)) (hasButton hwnd) (onCurrentDesktop hwnd)
-                                (canRebuild (held.TryFind hwnd |> Option.exists (fun h -> h.entry.pin)) (desktopOf hwnd))
+                                (canRebuildForOrder position (held.TryFind hwnd |> Option.exists (fun h -> h.entry.pin)) (desktopOf hwnd))
                                 (GetWindowLong(hwnd, -20) &&& (0x80 ||| 0x08000000) = 0)
                                 (GetWindowLong(hwnd, -16) &&& 0x40000000 = 0)
                                 (match identity with Some(Some _) -> "explicit" | Some None -> "none" | None -> "unreadable")

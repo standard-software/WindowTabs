@@ -551,6 +551,12 @@ module TaskbarAppIdPolicy =
     let canRebuild pin desktop =
         not pin && (desktop |> Option.exists (fun d -> d <> windowPinnedDesktop && d <> appPinnedDesktop))
 
+    /// "Show windows from this app on all desktops" belongs to the application, so
+    /// it survives registering the button again (measured on Windows 11). A pin of
+    /// the window itself does not, and has to be put back by the caller.
+    let canRebuildForOrder position pin desktop =
+        canRebuild pin desktop || (position && not pin && desktop = Some appPinnedDesktop)
+
     /// A verified ordinary return no longer owns a promotion; recheck before rebuilding.
     let canRebuildReturned pin verified observed current =
         canRebuild (pin && not verified) current && (not pin || observed = current)

@@ -621,6 +621,12 @@ for desktop in [None; Some Guid.Empty; Some d1; Some windowPinnedDesktop; Some a
     check "owned promotion is never rebuilt" (not (canRebuild true desktop))
 check "ordinary desktop can rebuild" (canRebuild false (Some d1))
 check "no virtual desktops can rebuild" (canRebuild false (Some Guid.Empty))
+check "order moves a window of an app shown on all desktops" (canRebuildForOrder true false (Some appPinnedDesktop))
+check "order by active tab keeps skipping an app shown on all desktops" (not (canRebuildForOrder false false (Some appPinnedDesktop)))
+check "order never moves an owned promotion" (not (canRebuildForOrder true true (Some appPinnedDesktop)))
+check "a window's own pin still needs restoring" (not (canRebuildForOrder true false (Some windowPinnedDesktop)))
+check "order waits for an unknown desktop" (not (canRebuildForOrder true false None))
+check "order moves an ordinary window" (canRebuildForOrder true false (Some d1) && canRebuildForOrder false false (Some d1))
 
 check "promotion waits before verification" (pinSettling true None)
 check "unconfirmed loss waits before rewrite and verification" (pinSettling false (Some d1))

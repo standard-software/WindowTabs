@@ -64,7 +64,7 @@ for position in [false; true] do
 check "user pin restored" OrderRestorePin (orderRebuildState true false true false true)
 check "unsupported pin preserved" OrderPreserve (orderRebuildState true false true false false)
 check "owned pin untouched" OrderPending (orderRebuildState true true true false false)
-check "app pin untouched" OrderPending (orderRebuildState true false false false false)
+check "app pin orders" OrderPending (orderRebuildState true false false false false)
 check "active pin behavior unchanged" OrderPending (orderRebuildState false false true false false)
 let restore successAt safe throws =
     let mutable calls = 0
