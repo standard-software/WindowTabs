@@ -3,6 +3,7 @@
 #load "Regroup.fs"
 #load "SavedTabState.fs"
 #load "AppPath.fs"
+#load "StoreAppPolicy.fs"
 #load "RestorePosition.fs"
 #load "SavedSession.fs"
 #load "VirtualDesktopIntegrity.fs"

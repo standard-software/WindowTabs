@@ -431,6 +431,7 @@ type Program() as this =
     // One claim per live window, including startup matches. Membership and
     // title changes do not release it; destruction does. Never persisted.
     let claimedWindows = Cell.create(Set.empty<IntPtr>)
+    let pendingStoreClosedTabRetries = Cell.create(Set.empty<IntPtr>)
     // Live snapshot of (exePath, windowTitle) per grouped hwnd, so the info
     // is still available when the closed tab is recorded after its window
     // has already been destroyed
@@ -992,8 +993,11 @@ type Program() as this =
         if isDroppedAndAwaitingGrouping.value.contains(window.hwnd) then Some(None) else None
 
     member private this.suppressExplicitRestore(hwnd: IntPtr, windowTitle: string) =
+        let request =
+            ExplicitLaunch.active DateTime.Now (explicitWindows.value.tryFind(hwnd))
+            |> Option.map (fun r -> { r with exePath = this.closedTabAppPath(os.windowFromHwnd(hwnd)) })
         let suppressed, remaining =
-            ExplicitLaunch.suppress DateTime.Now (explicitWindows.value.tryFind(hwnd))
+            ExplicitLaunch.suppressWith AppPath.sameApp DateTime.Now request
                 (normalizeClosedTabTitle windowTitle)
                 (fun (e: ClosedTabInfo) -> e.exePath, e.windowTitle, e.closedAt)
                 closedTabCache.value
@@ -1193,6 +1197,32 @@ type Program() as this =
                                                     exePath windowTitle)
             | None -> ()
 
+    member private this.closedTabAppPath(window: Window) =
+        let current = try window.appPath with _ -> ""
+        match windowInfoCache.value.tryFind(window.hwnd) with
+        | Some(previous, _) -> StoreAppPolicy.rememberApp previous current
+        | None -> current
+
+    member private this.closedTabCandidateVisible(window: Window) =
+        try
+            let cloak = window.cloakedValue
+            let away = cloak = Some 2 &&
+                       VirtualDesktopGroups.presence window.onCurrentVirtualDesktopOrNone cloak = VirtualDesktopGroups.Away
+            SavedSession.closedCandidateVisible window.isVisible cloak away
+        with _ -> false
+
+    // Startup planning only looks: a window it lists may be on another desktop
+    // and must keep its whole admission grace for when it is really shown.
+    member private this.closedTabTitleReady(window: Window, app: string, startClock: bool) =
+        if not (StoreAppPolicy.isHost app) || window.className <> "ApplicationFrameWindow" then true else
+        let admission =
+            if startClock && this.closedTabCandidateVisible(window) then StoreAppIdentity.beginAdmissionState window.hwnd (this.isInGroup(window.hwnd))
+            else None
+        let age =
+            admission |> Option.bind fst |> Option.orElseWith (fun () ->
+                windowFirstSeen.value.tryFind(window.hwnd) |> Option.map (fun started -> monotonic.ElapsedMilliseconds - started))
+        StoreAppPolicy.restoreTitleReady app age
+
     member private this.hasLiveIdentityTwin(hwnd: IntPtr, exePath: string, title: string) =
         let live =
             this.desktop.groups.list |> List.collect (fun g -> g.windows.list) |> List.distinct
@@ -1200,7 +1230,7 @@ type Program() as this =
                 let w = os.windowFromHwnd(h)
                 if h = hwnd || not w.isWindow then None
                 else
-                    try Some(h, (w.pid.processPath, normalizeClosedTabTitle w.text))
+                    try Some(h, (this.closedTabAppPath(w), normalizeClosedTabTitle w.text))
                     with _ -> None)
         not (ClosedTabClaim.canRecord hwnd (exePath, normalizeClosedTabTitle title) live)
 
@@ -1231,7 +1261,7 @@ type Program() as this =
                 for current in hwnd :: order do
                     match restoredFromMap.TryGetValue(current) with
                     | true, old when old <> current && old <> IntPtr.Zero ->
-                        let renew = List.map (fun h -> if h = old then current else h)
+                        let renew handles = handles |> List.map (fun h -> if h = old then current else h) |> List.distinct
                         closedTabCache.map(List.map (fun e ->
                             if not (List.contains old e.orderSnapshot) then e
                             else { e with orderSnapshot = renew e.orderSnapshot }))
@@ -1412,12 +1442,22 @@ type Program() as this =
             | SavedToken(token) ->
                 seededGroupMap.value.tryFind(token) |> Option.exists (fun g -> obj.ReferenceEquals(g, group))
             | _ -> false
-        match closedTabCache.value |> List.tryFind isOurs with
-        | None -> ()
-        | Some first ->
-            if (closedGroupOrders.value.tryFind(key)).IsNone then
-                closedGroupOrders.map(fun m -> m.add key first.orderSnapshot)
-            closedTabCache.map(List.map (fun info -> if isOurs info then { info with groupRef = RunGroup key } else info))
+        let moved = closedTabCache.value |> List.filter isOurs
+        if not moved.IsEmpty then
+            let currentHandles =
+                group.windows.list |> List.choose (fun h ->
+                    match restoredFromMap.TryGetValue h with
+                    | true, old when old <> IntPtr.Zero -> Some(old, h)
+                    | _ -> None) |> Map.ofList
+            let existing = closedGroupOrders.value.tryFind(key) |> Option.defaultValue []
+            let order = TabOrder.mergeClosedOrders (fun h -> currentHandles.TryFind h) existing
+                            (moved |> List.map (fun info -> info.orderSnapshot) |> List.distinct)
+            closedGroupOrders.map(fun m -> m.add key order)
+            closedTabCache.map(List.map (fun info ->
+                if isOurs info || info.groupRef = RunGroup key then
+                    { info with groupRef = RunGroup key; orderSnapshot = order
+                                tabIndex = order |> List.tryFindIndex ((=) info.closedHwnd) |> Option.defaultValue info.tabIndex }
+                else info))
 
     // Whether the group this window lands in is to stand for its vanished one.
     // One waiting for its windows to start always; one closed by hand only for
@@ -1538,14 +1578,15 @@ type Program() as this =
 
     member private this.closedClaimDecision(hwnd, exePath, windowTitle) =
         this.refreshAmbiguousEntries()
-        if claimedWindows.value.Contains hwnd then ClosedTabClaim.AlreadyClaimed else
+        if claimedWindows.value.Contains hwnd then ClosedTabClaim.AlreadyClaimed
+        elif not (this.closedTabTitleReady(os.windowFromHwnd(hwnd), exePath, true)) then ClosedTabClaim.NoMatch else
         let identity = exePath, normalizeClosedTabTitle windowTitle
         let matches =
             if exePath = "" || windowTitle = "" then [] else
             let entries = closedTabCache.value |> List.mapi (fun index e ->
                 (e.exePath,e.windowTitle), e.isAmbiguous,
                 ({ index=index; center=RestorePosition.center e.savedRect; desktop=e.savedDesktop } : RestorePosition.Candidate))
-            let matching = entries |> List.filter (fun (other,_,_) -> ClosedTabClaim.sameIdentity identity other)
+            let matching = entries |> StoreAppPolicy.preferredRestoreMatches exePath (snd identity) (fun (other,_,_) -> other)
             if not matching.IsEmpty then
                 let matching = matching |> List.sortBy (fun (_,_,c) ->
                     let e = closedTabCache.value.[c.index]
@@ -1555,8 +1596,10 @@ type Program() as this =
                         try
                             if w.isWindow && not (claimedWindows.value.Contains w.hwnd) &&
                                this.isAppWindowStyle(w) &&
+                               // A hidden twin must not win the record over the arrival.
+                               (w.hwnd = hwnd || this.closedTabCandidateVisible(w)) &&
                                Services.filter.getIsTabbingEnabledForWindow(w.hwnd) &&
-                               ClosedTabClaim.sameIdentity identity (w.pid.processPath, normalizeClosedTabTitle w.text) then Some w.hwnd
+                               ClosedTabClaim.sameIdentity identity (this.closedTabAppPath(w), normalizeClosedTabTitle w.text) then Some w.hwnd
                             else None
                         with _ -> None))
                     |> List.distinct |> List.sortBy (fun h -> h.ToInt64())
@@ -1676,7 +1719,7 @@ type Program() as this =
         let eligible =
             if not info.isAmbiguous then true else
             let window = os.windowFromHwnd(hwnd)
-            let decision = this.closedClaimDecision(hwnd, (try window.pid.processPath with _ -> ""), (try window.text with _ -> ""))
+            let decision = this.closedClaimDecision(hwnd, (try this.closedTabAppPath(window) with _ -> ""), (try window.text with _ -> ""))
             match decision with
             | ClosedTabClaim.Claim index -> obj.ReferenceEquals(closedTabCache.value.[index], info)
             | _ -> false
@@ -1762,7 +1805,7 @@ type Program() as this =
     // Seeds and opted-in apps restore layout; other closed tabs restore appearance.
     member this.tryClosedTabRestore(window:Window) =
         if this.suppressExplicitRestore(window.hwnd, window.text) then None else
-        let exePath = try window.pid.processPath with _ -> ""
+        let exePath = try this.closedTabAppPath(window) with _ -> ""
         let windowTitle = try window.text with _ -> ""
         let bounds =
             try
@@ -1880,19 +1923,28 @@ type Program() as this =
                         let window = os.windowFromHwnd(hwnd)
                         if window.isWindow then
                             let newTitle = try window.text with _ -> oldTitle
-                            if newTitle <> oldTitle then
-                                windowInfoCache.map(fun m -> m.add hwnd (exePath, newTitle))
+                            let currentApp =
+                                if StoreAppPolicy.isHost exePath || (StoreAppPolicy.tryId exePath).IsSome then
+                                    try this.closedTabAppPath(window) with _ -> exePath
+                                else exePath
+                            let retry = pendingStoreClosedTabRetries.value.Contains hwnd && this.closedTabTitleReady(window, currentApp, true)
+                            if newTitle <> oldTitle || currentApp <> exePath || retry then
+                                if retry then pendingStoreClosedTabRetries.map(Set.remove hwnd)
+                                windowInfoCache.map(fun m -> m.add hwnd (currentApp, newTitle))
                                 if newTitle <> "" then
-                                    this.tryLateClosedTabRestore(hwnd, exePath, newTitle)
+                                    this.tryLateClosedTabRestore(hwnd, currentApp, newTitle)
                             elif hasSeeds && exePath <> "" then
                                 this.tryLateClosedTabRestore(hwnd, exePath, newTitle)
                     | None ->
                         let window = os.windowFromHwnd(hwnd)
                         if window.isWindow then
-                            let exePath = try window.pid.processPath with _ -> ""
+                            let exePath = try this.closedTabAppPath(window) with _ -> ""
                             let title = try window.text with _ -> ""
                             if exePath <> "" then
                                 windowInfoCache.map(fun m -> m.add hwnd (exePath, title))
+                                if StoreAppPolicy.isHost exePath then pendingStoreClosedTabRetries.map(Set.add hwnd)
+                                elif title <> "" && (StoreAppPolicy.tryId exePath).IsSome then
+                                    this.tryLateClosedTabRestore(hwnd, exePath, title)
         with _ -> ()
 
     member private this.tryLateClosedTabRestore(hwnd: IntPtr, exePath: string, windowTitle: string) =
@@ -2671,8 +2723,10 @@ type Program() as this =
         StoreAppIdentity.markHostTab hwnd
         // Snapshot exe path + title now; recordClosedTab needs them after the
         // window has been destroyed and can no longer be queried
-        windowInfoCache.map(fun m ->
-            m.add hwnd ((try window.pid.processPath with _ -> ""), (try window.text with _ -> "")))
+        let app = this.closedTabAppPath(window)
+        windowInfoCache.map(fun m -> m.add hwnd (app, (try window.text with _ -> "")))
+        if StoreAppPolicy.isHost app || (StoreAppPolicy.tryId app).IsSome then
+            pendingStoreClosedTabRetries.map(Set.add hwnd)
         // Keep the return information until the chosen group has accepted it.
         let returning = windowLastGroup.value.tryFind(hwnd)
         let group,isNewGroup,automatic =
@@ -2758,7 +2812,7 @@ type Program() as this =
                 else None)
         let savedAlign =
             if (ExplicitLaunch.active DateTime.Now (explicitWindows.value.tryFind(hwnd))).IsSome then None
-            else this.savedAlignFor(try window.pid.processPath with _ -> "")
+            else this.savedAlignFor(try this.closedTabAppPath(window) with _ -> "")
         let retainedAddTabSelection =
             explicitWindows.value.tryFind(hwnd) |> Option.map (fun request ->
                 match request.destination with
@@ -3009,6 +3063,7 @@ type Program() as this =
                 windowLastGroup.map(fun m -> m.remove hwnd)
                 lateMissLogged.Remove(hwnd) |> ignore
                 windowInfoCache.map(fun m -> m.remove hwnd)
+                pendingStoreClosedTabRetries.map(Set.remove hwnd)
                 windowFirstSeen.map(fun m -> m.remove hwnd)
                 claimedWindows.map(ClosedTabClaim.forget hwnd)
                 pendingLinkedRestores.map(Set.remove hwnd)
@@ -3804,7 +3859,7 @@ type Program() as this =
         // that reuses the value) - the exe path + normalized title are what
         // the restore falls back to, and what it uses to distrust a reused
         // handle.
-        let exePath = (try window.pid.processPath with _ -> "")
+        let exePath = (try this.closedTabAppPath(window) with _ -> "")
         let title = (try window.text with _ -> "")
         // The rectangle tells apart two windows of the same application with
         // the same title (two terminals both called "Claude1"): exe + title
@@ -4065,7 +4120,9 @@ type Program() as this =
                         let position = this.restorePosition w.hwnd
                         let result : SavedSession.LiveWindow = {
                             handle = w.hwnd
-                            exePath = (try w.pid.processPath with _ -> "")
+                            canRestoreClosedTab = this.closedTabCandidateVisible(w)
+                            canMatchByTitle = this.closedTabTitleReady(w, this.closedTabAppPath(w), false)
+                            exePath = (try this.closedTabAppPath(w) with _ -> "")
                             title = (try normalizeClosedTabTitle w.text with _ -> "")
                             center = position.center
                             positionTrusted = position.center.IsSome
@@ -4124,7 +4181,7 @@ type Program() as this =
                                     try
                                         let w = os.windowFromHwnd(t.saved.hwnd)
                                         let exists = w.isWindow
-                                        exists, (exists && (t.saved.exePath |> Option.exists (fun exe -> exe <> "" && AppPath.sameApp exe w.pid.processPath)))
+                                        exists, (exists && (t.saved.exePath |> Option.exists (fun exe -> exe <> "" && StoreAppPolicy.restoreHandleMatches exe (this.closedTabAppPath(w)))))
                                     with _ -> false, false
                                 let eligible = live |> List.exists (fun w -> w.handle = t.saved.hwnd)
                                 let exe = t.saved.exePath |> Option.map IO.Path.GetFileName |> Option.defaultValue ""
@@ -4159,9 +4216,7 @@ type Program() as this =
                 // application that has them put back returns to its place too.
                 let returnsToPlace (t: SavedSession.PlannedTab) =
                     not t.saved.closedByUser ||
-                    ((t.saved.exePath |> Option.exists this.appRestoresClosedTabs) &&
-                     // Not while hidden in the tray: it could not stay a tab.
-                     (t.live |> Option.forall (fun hwnd -> os.windowFromHwnd(hwnd).isVisible)))
+                    (t.saved.exePath |> Option.exists this.appRestoresClosedTabs)
                 let savedIn =
                     planned
                     |> List.mapi (fun gi g -> g.tabs |> List.filter returnsToPlace |> List.choose (fun t -> t.live |> Option.map (fun h -> h, (gi, homes.[gi]))))
@@ -4223,6 +4278,12 @@ type Program() as this =
                             lock completionGate (fun () -> rejected.[(gi,ti)] <- "desktop-target-or-stale-read")
 #endif
                     matched |> List.iteri (fun i t ->
+                        if (t.saved.exePath |> Option.bind StoreAppPolicy.tryId).IsSome then
+                            let window = os.windowFromHwnd(t.live.Value)
+                            let current = try this.closedTabAppPath(window) with _ -> ""
+                            let app = StoreAppPolicy.rememberApp t.saved.exePath.Value current
+                            let title = try window.text with _ -> ""
+                            windowInfoCache.map(fun m -> m.add window.hwnd (app, title))
                         RestoreTrace.log (fun () -> sprintf "  matched[%d] hwnd=%X saved=%X"
                                                             i (t.live.Value.ToInt64()) (t.saved.hwnd.ToInt64())))
                     // Create the group with the matched windows, in saved order.

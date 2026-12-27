@@ -203,6 +203,11 @@ module TabOrder =
                 before @ [handle] @ after, Some handle
         earlier |> List.fold step (current, None) |> fst
 
+    // Normalize reopened handles before merging every saved group's order.
+    let mergeClosedOrders currentHandleOf existing snapshots =
+        let normalize order = order |> List.map (fun h -> currentHandleOf h |> Option.defaultValue h) |> List.distinct
+        snapshots |> List.fold (fun order saved -> withClosedTabs (normalize saved) order) (normalize existing)
+
     // Restore one arrival without replaying a stale snapshot over its peers.
     // Use the saved order to choose its predecessor in its own visual band;
     // splice only this handle into the current order. Conflicting peer order

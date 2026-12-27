@@ -1,7 +1,7 @@
 ﻿// dotnet fsi WtProgram/Shared/ExplicitLaunch.Tests.fsx
+#load "AppPath.fs"
 #load "ExplicitLaunch.fs"
 #load "TabOrder.fs"
-#load "AppPath.fs"
 #load "RestorePosition.fs"
 #load "ClosedTabClaim.fs"
 open System
@@ -174,6 +174,15 @@ check "ordinary renamed window still cannot claim" (ClosedTabClaim.NoMatch, None
     (claim 120.0 None emptyState true Set.empty renamedEntry.title [renamedEntry])
 check "ordinary pristine window can claim" (ClosedTabClaim.Claim 0)
     (fst (claim 120.0 None emptyState false Set.empty renamedEntry.title [renamedEntry]))
+
+
+let hostRequest = { request 100.0 "group-1" with exePath="ApplicationFrameHost.exe" }
+let appRequest = {hostRequest with exePath="aumid:app-1"}
+let appEntries = [("aumid:app-1","title-1",at 90.0);("aumid:app-2","title-1",at 90.0);("aumid:APP-1","title-1",at 90.0)]
+let appSuppressed, appRemaining = ExplicitLaunch.suppressWith AppPath.sameApp (at 101.0) (Some appRequest) "title-1" id appEntries
+check "app identity suppresses its own closed record" true appSuppressed
+check "app identity preserves other and case-distinct records" (List.tail appEntries) appRemaining
+check "comparison copy leaves launch tracking path unchanged" "ApplicationFrameHost.exe" hostRequest.exePath
 
 printfn "ExplicitLaunch: %d checks, %d failures" checks failures
 if failures <> 0 then exit 1

@@ -173,6 +173,8 @@ module SavedSession =
     // A window that is on screen when the restore runs.
     type LiveWindow = {
         handle: IntPtr
+        canRestoreClosedTab: bool
+        canMatchByTitle: bool
         exePath: string
         // Normalized the same way the saved title was.
         title: string
@@ -183,6 +185,10 @@ module SavedSession =
         scale: float
         desktop: Guid option
     }
+
+    // Only a confirmed desktop cloak is compatible with a reopened tab.
+    let closedCandidateVisible visible cloak away =
+        visible && (cloak = Some 0 || (cloak = Some 2 && away))
 
     let centerOfRect (rect: (int * int * int * int) option) =
         rect |> Option.map (fun (x, y, w, h) -> (float x + float w / 2.0, float y + float h / 2.0))
@@ -303,7 +309,7 @@ module SavedSession =
             match liveByHandle.TryGetValue(t.hwnd) with
             | true, w ->
                 (match t.exePath with
-                 | Some(exe) when exe <> "" -> AppPath.sameApp exe w.exePath
+                 | Some(exe) when exe <> "" -> StoreAppPolicy.restoreHandleMatches exe w.exePath
                  | _ -> true)
             | _ -> false
 
@@ -410,12 +416,21 @@ module SavedSession =
             |> List.groupBy fst
             |> List.map (fun (key, xs) -> (key, xs |> List.map snd))
 
-        byIdentity |> List.iter (fun (key, entries) ->
+        // Allocate every exact identity before offering legacy host records.
+        [0; 1] |> List.iter (fun matchRank ->
+          byIdentity |> List.iter (fun (key, allEntries) ->
+            let entries = allEntries |> List.filter (fun (gi,ti,_) -> not (resolved.ContainsKey((gi,ti))))
+            let _,_,representative = allEntries.Head
+            let matches (w: LiveWindow) =
+                if matchRank = 0 then identityKey w.exePath w.title = key
+                else
+                    representative.windowTitle = Some w.title &&
+                    (representative.exePath |> Option.bind (fun saved -> StoreAppPolicy.restoreMatchRank saved w.exePath)) = Some matchRank
             let candidates =
                 live
                 |> List.filter (fun w ->
-                    w.exePath <> "" && w.title <> "" &&
-                    identityKey w.exePath w.title = key &&
+                    w.exePath <> "" && w.title <> "" && w.canMatchByTitle &&
+                    matches w &&
                     not (reserved.Contains(w.handle)) &&
                     not (taken.Contains(w.handle)))
                 |> List.sortBy (fun w -> w.handle.ToInt64())
@@ -423,7 +438,9 @@ module SavedSession =
             let records =
                 if sharedOnly.Contains key then entries |> List.groupBy (fun (_,_,t) -> t.hwnd) |> List.map snd
                 else entries |> List.map List.singleton
-            let pairs = RestorePosition.assign
+            let pairs = RestorePosition.assignWhere
+                            (fun si wi -> candidates.[wi].canRestoreClosedTab ||
+                                          (records.[si] |> List.forall (fun (_,_,t) -> not t.closedByUser)))
                             (records |> List.map (fun copies -> let _,_,t = copies.Head in RestorePosition.center t.rect))
                             (candidates |> List.map (fun w -> w.center))
             for pair in pairs do
@@ -441,7 +458,7 @@ module SavedSession =
                         trace w.handle gi ti decision
             let remainingGroups = entries |> List.filter (fun (gi,ti,_) -> not (resolved.ContainsKey((gi,ti))))
                                           |> List.map (fun (gi,_,_) -> gi) |> List.distinct
-            if remainingGroups.Length <= 1 then crossGroup.Remove key |> ignore)
+            if matchRank = 1 && remainingGroups.Length <= 1 then crossGroup.Remove key |> ignore))
 
         // ---- what may be put on them ----
 

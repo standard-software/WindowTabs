@@ -70,12 +70,15 @@ module ExplicitLaunch =
 
     // Use exactly the same normalized title as ordinary restore. Never delete
     // entries created after this operation, even if the title changes later.
-    let suppress now request title identity entries =
+    let suppressWith sameApp now request title identity entries =
         match active now request with
         | None -> false, entries
         | Some(r) ->
             true, (entries |> List.filter (fun entry ->
                 let path, savedTitle, closedAt = identity entry
                 not (title <> "" && closedAt <= r.startedAt &&
-                     String.Equals(path, r.exePath, StringComparison.OrdinalIgnoreCase) &&
+                     sameApp path r.exePath &&
                      savedTitle = title)))
+
+    let suppress now request title identity entries =
+        suppressWith (fun a b -> String.Equals(a, b, StringComparison.OrdinalIgnoreCase)) now request title identity entries

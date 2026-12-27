@@ -30,7 +30,7 @@ module RestorePosition =
 
     // Physical centre distance. Unknown geometry follows every known pair.
     // Ties use saved list order, then live list order. Indices are list offsets.
-    let assign (saved: (float * float) option list) (live: (float * float) option list) =
+    let assignWhere eligible (saved: (float * float) option list) (live: (float * float) option list) =
         let distance a b =
             if validPoint a && validPoint b then
                 let ax,ay = a.Value
@@ -40,7 +40,7 @@ module RestorePosition =
         let pairs =
             [ for si,a in List.indexed saved do
                 for wi,b in List.indexed live do
-                    yield si,wi,distance a b ]
+                    if eligible si wi then yield si,wi,distance a b ]
             |> List.sortBy (fun (si,wi,d) -> Option.defaultValue infinity d,si,wi)
         let usedSaved = Collections.Generic.HashSet<int>()
         let usedLive = Collections.Generic.HashSet<int>()
@@ -50,6 +50,8 @@ module RestorePosition =
                 usedSaved.Add si |> ignore
                 usedLive.Add wi |> ignore
                 yield {savedIndex=si;liveIndex=wi;distance=d;candidates=candidates} ]
+
+    let assign saved live = assignWhere (fun _ _ -> true) saved live
 
     let choose (live: Observation) (candidates: Candidate list) =
         match assign (candidates |> List.map (fun c -> c.center)) [live.center] with

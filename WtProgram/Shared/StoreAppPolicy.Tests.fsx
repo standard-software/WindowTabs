@@ -342,4 +342,44 @@ check "new generation gets a new full grace despite the old admission"
      defer host (StoreAppPolicy.admissionAge 25000L replacementCandidate) false = Some 250)
 let otherProcess = StoreAppPolicy.rememberNextIdentity 20000L { lifetime with pid = 102u } None (Some admittedShown)
 check "different process cannot inherit candidate time" otherProcess.admissionStartedAt.IsNone
+
+// Restore compatibility never merges two resolved app identities.
+check "same app title match" (StoreAppPolicy.restoreMatchRank appA appA = Some 0)
+check "legacy host title fallback" (StoreAppPolicy.restoreMatchRank host appA = Some 1)
+check "unresolved title waits" (StoreAppPolicy.restoreMatchRank appA host = None)
+check "different apps never title match" (StoreAppPolicy.restoreMatchRank appA appB = None)
+check "ordinary title match unchanged" (StoreAppPolicy.restoreMatchRank other other = Some 0)
+check "legacy host handle matches" (StoreAppPolicy.restoreHandleMatches host appA)
+check "unresolved handle matches" (StoreAppPolicy.restoreHandleMatches appA host)
+check "different apps never handle match" (not (StoreAppPolicy.restoreHandleMatches appA appB))
+check "ordinary handle cannot match a host" (not (StoreAppPolicy.restoreHandleMatches other host))
+let choose app = StoreAppPolicy.preferredRestoreMatches app "title-1" id
+check "exact record wins over earlier legacy record"
+    (choose appA [(host,"title-1"); (appA,"title-1"); (appB,"title-1")] = [(appA,"title-1")])
+check "legacy record remains usable" (choose appA [(host,"title-1")] = [(host,"title-1")])
+check "title must agree" (choose appA [(host,"title-2"); (appA,"title-2")] = [])
+check "unresolved arrival cannot take resolved record" (choose host [(appA,"title-1")] = [])
+let resolvedApp = StoreAppPolicy.rememberApp host appA
+check "identity resolves without title change" (choose resolvedApp [(appA,"title-1")] = [(appA,"title-1")])
+check "resolved cache survives child removal" (StoreAppPolicy.rememberApp resolvedApp host = appA)
+check "resolved cache survives missing path" (StoreAppPolicy.rememberApp resolvedApp "" = appA)
+check "unresolved cache stays host" (StoreAppPolicy.rememberApp host host = host)
+check "ordinary cache unchanged" (StoreAppPolicy.rememberApp other other = other)
+check "identity keys preserve distinct apps"
+    (not (ClosedTabClaim.sameIdentity (appA,"title-1") (appB,"title-1")))
+check "legacy compatibility is not an ambiguity alias"
+    (ClosedTabClaim.heldIndices [((host,"title-1"),1,true); ((appA,"title-1"),2,false)] = Set.empty)
+check "different apps do not hold each other"
+    (ClosedTabClaim.heldIndices [((appA,"title-1"),1,true); ((appB,"title-1"),2,false)] = Set.empty)
+check "same app across groups stays held"
+    (ClosedTabClaim.heldIndices [((appA,"title-1"),1,true); ((appA,"title-1"),2,false)] = Set.singleton 0)
+
+
+check "unresolved title waits before admission" (not (StoreAppPolicy.restoreTitleReady host None))
+check "unresolved title waits during grace" (not (StoreAppPolicy.restoreTitleReady host (Some 2999L)))
+check "unresolved title resumes at grace end" (StoreAppPolicy.restoreTitleReady host (Some 3000L))
+check "unresolved title remains available after grace" (StoreAppPolicy.restoreTitleReady host (Some 8000L))
+check "resolved title does not wait" (StoreAppPolicy.restoreTitleReady appA (Some 0L))
+check "ordinary title does not wait" (StoreAppPolicy.restoreTitleReady other None)
+
 printfn "StoreAppPolicy: %d passed" passed

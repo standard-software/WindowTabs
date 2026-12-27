@@ -15,6 +15,7 @@
 #load "TabOrder.fs"
 #load "SavedTabState.fs"
 #load "AppPath.fs"
+#load "StoreAppPolicy.fs"
 #load "RestorePosition.fs"
 #load "SavedSession.fs"
 #load "ClosedTabClaim.fs"
@@ -56,7 +57,7 @@ let tab (h: int) (exe: string) (title: string) =
     { ofHwnd (hwnd h) with exePath = Some(exe); windowTitle = Some(title) }
 
 let liveWindow (h: int) (exe: string) (title: string) (rect: (int * int * int * int) option) =
-    let w : LiveWindow = { handle = hwnd h; exePath = exe; title = title; center = centerOfRect rect; positionTrusted=true; scale=1.0; desktop=None }
+    let w : LiveWindow = { handle = hwnd h; canRestoreClosedTab=true; canMatchByTitle=true; exePath = exe; title = title; center = centerOfRect rect; positionTrusted=true; scale=1.0; desktop=None }
     w
 
 // The program's own save, driven from a description of a screen rather than
@@ -970,6 +971,98 @@ let closedReopened =
     planOf closedBack [ for i, title in List.indexed ["title-c"; "title-a"; "title-b"] -> liveWindow (0xB00 + i) browser title (at (i*200) 0) ]
 is "reopened meanwhile, each is matched to its place" [Some(hwnd 0xB01); Some(hwnd 0xB02); Some(hwnd 0xB00)]
     (closedReopened.Head.tabs |> List.map (fun t -> t.live))
+
+
+let storeA = "aumid:app-1"
+let storeB = "aumid:app-2"
+let legacyHost = "ApplicationFrameHost.exe"
+let storeGroups tabs = saveScreen [group tabs None None] |> asText |> loadText
+let storeClosed h app = { tab h app "title-1" with closedByUser = true; seedSince = Some now }
+let storeSaved = storeGroups [storeClosed 1 storeA; storeClosed 2 storeB]
+is "store keys survive JSON" [Some storeA; Some storeB] (storeSaved.Head.windows |> List.map (fun t -> t.exePath))
+isTrue "store identity keys differ" (identityKey storeA "title-1" <> identityKey storeB "title-1")
+let storeWaiting = planOf storeSaved []
+is "closed store records wait" [Waiting;Waiting] (storeWaiting.Head.tabs |> List.map (fun t -> t.outcome))
+is "store pending records remain closed" [false;false] (storeWaiting.Head.tabs |> List.map (pendingOfPlanned >> fun p -> p.isRestoreSeed))
+let storeAgain = waitingWriteBack storeSaved |> asText |> loadText
+is "store keys survive waiting save" [Some storeA;Some storeB] (storeAgain.Head.windows |> List.map (fun t -> t.exePath))
+let storeReturned = planOf storeAgain [liveWindow 12 storeB "title-1" None; liveWindow 11 storeA "title-1" None]
+is "same title store apps return in saved order" [Some(hwnd 11);Some(hwnd 12)] (storeReturned.Head.tabs |> List.map (fun t -> t.live))
+let legacySaved = storeGroups [tab 1 legacyHost "title-1"]
+is "legacy host is read unchanged" (Some legacyHost) legacySaved.Head.windows.Head.exePath
+is "legacy live handle returns despite changed title" (Some(hwnd 1))
+    (planOf legacySaved [liveWindow 1 storeA "title-2" None]).Head.tabs.Head.live
+is "legacy title fallback returns" (Some(hwnd 11))
+    (planOf legacySaved [liveWindow 11 storeA "title-1" None]).Head.tabs.Head.live
+let liveStoreSaved = storeGroups [tab 1 storeA "title-1"]
+is "saved store trusts unresolved live handle" (Some(hwnd 1))
+    (planOf liveStoreSaved [liveWindow 1 legacyHost "title-2" None]).Head.tabs.Head.live
+is "different store on reused handle is rejected" None
+    (planOf liveStoreSaved [liveWindow 1 storeB "title-1" None]).Head.tabs.Head.live
+let unresolvedStore = planOf storeSaved [liveWindow 1 legacyHost "title-1" None]
+is "closed store ignores unresolved reused handle" [None;None] (unresolvedStore.Head.tabs |> List.map (fun t -> t.live))
+let waitingStoreIdentity = unresolvedStore.Head.tabs.Head |> pendingOfPlanned
+is "unresolved wait preserves AUMID" (Some storeA) waitingStoreIdentity.tab.exePath
+is "resolved late arrival can claim waiting record" [(storeA,"title-1")]
+    (StoreAppPolicy.preferredRestoreMatches storeA "title-1" id
+        [(waitingStoreIdentity.tab.exePath.Value,waitingStoreIdentity.tab.windowTitle.Value)])
+let prioritySaved = storeGroups [storeClosed 1 legacyHost; storeClosed 2 storeA]
+let priorityPlan = planOf prioritySaved [liveWindow 11 storeA "title-1" None]
+is "exact store gets priority over earlier legacy record" [None;Some(hwnd 11)]
+    (priorityPlan.Head.tabs |> List.map (fun t -> t.live))
+let priorityBoth = planOf prioritySaved [liveWindow 11 storeA "title-1" None;liveWindow 12 storeB "title-1" None]
+is "legacy takes only remaining arrival" [Some(hwnd 12);Some(hwnd 11)]
+    (priorityBoth.Head.tabs |> List.map (fun t -> t.live))
+let separatedStore = saveScreen [group [storeClosed 1 storeA] None None;group [storeClosed 2 storeB] None None] |> asText |> loadText
+is "different store apps in different groups stay independent" [Some(hwnd 11);Some(hwnd 12)]
+    (planOf separatedStore [liveWindow 12 storeB "title-1" None;liveWindow 11 storeA "title-1" None]
+     |> List.map (fun g -> g.tabs.Head.live))
+
+let legacyTwins =
+    saveScreen [group [{ tab 1 legacyHost "title-1" with renamedTabName = Some "state-1" }] None None
+                group [{ tab 2 legacyHost "title-1" with renamedTabName = Some "state-2" }] None None]
+    |> asText |> loadText
+let mixedLegacyPlan = planOf legacyTwins [liveWindow 11 legacyHost "title-1" None;liveWindow 12 storeA "title-1" None]
+is "legacy exact and fallback retain their paired state" [Some "state-1";Some "state-2"]
+    (mixedLegacyPlan |> List.map (fun g -> g.tabs.Head.applied.renamedTabName))
+
+
+for app in [editor;storeA] do
+    let saved = storeGroups [storeClosed 1 app]
+    let visible = liveWindow 11 app "title-1" None
+    let hidden = { visible with canRestoreClosedTab=false }
+    let hiddenPlan = planOf saved [hidden]
+    is "hidden closed match waits" Waiting hiddenPlan.Head.tabs.Head.outcome
+    is "hidden closed match keeps its key" (Some app) (pendingOfPlanned hiddenPlan.Head.tabs.Head).tab.exePath
+    is "hidden closed match stays closed" false (pendingOfPlanned hiddenPlan.Head.tabs.Head).isRestoreSeed
+    is "visible closed match returns" (Some(hwnd 11)) (planOf saved [visible]).Head.tabs.Head.live
+    is "hidden reused handle cannot take a closed record" None
+        (planOf saved [{hidden with handle=hwnd 1}]).Head.tabs.Head.live
+    let visiblePeer = {visible with handle=hwnd 12}
+    is "hidden twin cannot steal visible match" (Some(hwnd 12))
+        (planOf saved [hidden;visiblePeer]).Head.tabs.Head.live
+    let alive = storeGroups [tab 1 app "title-1"]
+    is "nonclosed hidden handle still returns" (Some(hwnd 1))
+        (planOf alive [{hidden with handle=hwnd 1}]).Head.tabs.Head.live
+    is "nonclosed hidden title still returns" (Some(hwnd 11)) (planOf alive [hidden]).Head.tabs.Head.live
+    let mixed = storeGroups [storeClosed 1 app;tab 2 app "title-1"]
+    is "mixed records use visible and hidden candidates separately" [Some(hwnd 12);Some(hwnd 11)]
+        ((planOf mixed [hidden;visiblePeer]).Head.tabs |> List.map (fun t -> t.live))
+for visible,cloak,away,expected in
+    [true,Some 0,false,true; false,Some 0,false,false
+     true,Some 1,false,false; true,Some 2,false,false
+     true,Some 2,true,true; true,Some 3,true,false
+     true,Some 4,true,false; false,Some 2,true,false;true,None,false,false] do
+    is "closed candidate visibility policy" expected (closedCandidateVisible visible cloak away)
+let hostWaiting = { liveWindow 11 legacyHost "title-1" None with canMatchByTitle=false }
+is "unresolved host cannot consume legacy title during grace" [None;None]
+    ((planOf prioritySaved [hostWaiting]).Head.tabs |> List.map (fun t -> t.live))
+is "expired host grace permits legacy title" [Some(hwnd 11);None]
+    ((planOf prioritySaved [{hostWaiting with canMatchByTitle=true}]).Head.tabs |> List.map (fun t -> t.live))
+is "resolved key takes exact record after waiting" [None;Some(hwnd 11)]
+    ((planOf prioritySaved [{hostWaiting with exePath=storeA;canMatchByTitle=true}]).Head.tabs |> List.map (fun t -> t.live))
+is "host title grace does not block a live handle" (Some(hwnd 1))
+    (planOf legacySaved [{hostWaiting with handle=hwnd 1}]).Head.tabs.Head.live
 
 if failures = 0 then printfn "%d checks, all passed." checks
 else printfn "%d checks, %d FAILED." checks failures

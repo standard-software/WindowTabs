@@ -423,6 +423,24 @@ let sequences size steps =
 for size in [2; 3; 4; 5] do
     for steps in [3; 6; 15; 40] do sequences size steps
 
+
+let mergeHandles = Map.ofList [IntPtr 1,IntPtr 11;IntPtr 3,IntPtr 13]
+let mergeOrder (existing: int list) (snapshots: int list list) =
+    TabOrder.mergeClosedOrders (fun h -> mergeHandles.TryFind h)
+        (existing |> List.map IntPtr) (snapshots |> List.map (List.map IntPtr))
+    |> List.map int
+is "saved order joins existing history" [8;9;11;2] (mergeOrder [8;9;11] [[1;2]])
+is "every saved token contributes its pending tabs" [8;9;11;2;13;4]
+    (mergeOrder [8;9;11;13] [[1;2];[3;4]])
+is "old and new handles occur only once" [11;2;13;4]
+    (mergeOrder [1;11;3;13] [[1;2];[3;4];[1;2]])
+is "empty history still combines all tokens" [11;2;13;4]
+    (mergeOrder [] [[1;2];[2;3;4]])
+is "merge keeps existing live order" [13;4;11;2]
+    (mergeOrder [13;11] [[1;2];[3;4]])
+is "merged history remains stable on repeated migration" [8;9;11;2;13;4]
+    (mergeOrder (mergeOrder [8;9;11;13] [[1;2];[3;4]]) [[1;2];[3;4]])
+
 if failures = 0 then printfn "%d checks, all passed." checks
 else printfn "%d checks, %d FAILED." checks failures
 exit (if failures = 0 then 0 else 1)

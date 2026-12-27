@@ -22,6 +22,31 @@ module StoreAppPolicy =
         (start = 0 || path.[start - 1] = '\\' || path.[start - 1] = '/') &&
         String.Compare(path, start, name, 0, name.Length, StringComparison.OrdinalIgnoreCase) = 0
 
+    // Legacy host records are directional title fallbacks, never app aliases.
+    let restoreMatchRank saved current =
+        if AppPath.sameApp saved current then Some 0
+        elif isHost saved && (tryId current).IsSome then Some 1
+        else None
+
+    let restoreHandleMatches saved current =
+        (restoreMatchRank saved current).IsSome ||
+        ((tryId saved).IsSome && isHost current)
+
+    let rememberApp previous current =
+        if (tryId previous).IsSome && (isHost current || String.IsNullOrEmpty current) then previous
+        else current
+
+    let preferredRestoreMatches current title identity entries =
+        let ranked = entries |> List.choose (fun entry ->
+            let saved, savedTitle = identity entry
+            if savedTitle <> title then None else
+            restoreMatchRank saved current |> Option.map (fun rank -> rank, entry))
+        match ranked with
+        | [] -> []
+        | _ ->
+            let best = ranked |> List.map fst |> List.min
+            ranked |> List.choose (fun (rank, entry) -> if rank = best then Some entry else None)
+
     let usableId id =
         id |> Option.filter (fun value ->
             not (String.IsNullOrWhiteSpace value) &&
@@ -54,6 +79,10 @@ module StoreAppPolicy =
     let admissionGraceMilliseconds = 3000L
     let admissionPollMilliseconds = 250L
     let retryMilliseconds = 2000L
+
+    let restoreTitleReady app ageMilliseconds =
+        not (isHost app) ||
+        (ageMilliseconds |> Option.exists (fun age -> age >= admissionGraceMilliseconds))
 
     type WindowIdentity = { pid: uint32; generation: int }
     type CachedIdentity = {
