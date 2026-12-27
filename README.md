@@ -1,6 +1,6 @@
 # <img src="README_Image/LargeIcon.png" width="60" height="60" alt="icon" align="left" />WindowTabs <br>(Standard-Software edition)
 
-**Language:** [Japanese/日本語](README_Japanese.md)
+**Language:** **English** · [日本語](README_Japanese.md) · [简体中文](README_Chinese_Simplified.md) · [繁體中文](README_Chinese_Traditional.md) · [한국어](README_Korean.md) · [Deutsch](README_German.md) · [Français](README_French.md) · [Español](README_Spanish.md) · [Português](README_Portuguese.md) · [Italiano](README_Italian.md)
 
 ![Tabs](README_Image/Tabs.png)
 
@@ -157,7 +157,7 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 ![Right-click menu of the add-tab button](README_Image/ShotAddTabMenu.png)
 
 - Show an add-tab button [+] after the last tab on each edge.
-- Left-click: launch the same program as the active tab, or the tab behind it, and add it as a tab.
+- Left-click: launch the same program as the active tab and add it as a tab.
 - Right-click: choose the program to launch from a list.
 - Show or hide the button for each edge.
 

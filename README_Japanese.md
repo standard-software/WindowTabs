@@ -1,6 +1,6 @@
 # <img src="README_Image/LargeIcon.png" width="60" height="60" alt="icon" align="left" />WindowTabs <br>(Standard-Software edition)
 
-**Language:** [English](README.md)
+**Language:** [English](README.md) · **日本語** · [简体中文](README_Chinese_Simplified.md) · [繁體中文](README_Chinese_Traditional.md) · [한국어](README_Korean.md) · [Deutsch](README_German.md) · [Français](README_French.md) · [Español](README_Spanish.md) · [Português](README_Portuguese.md) · [Italiano](README_Italian.md)
 
 ![Tabs](README_Image/Tabs.png)
 
@@ -157,7 +157,7 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 ![タブを追加するボタンの右クリックメニュー](README_Image/ShotAddTabMenu_Japanese.png)
 
 - 各辺のタブの末尾に、タブを追加するボタン [+] を表示できます。
-- 左クリック: アクティブなタブか、後ろのタブと同じプログラムを起動して、タブを追加します。
+- 左クリック: アクティブなタブと同じプログラムを起動して、タブを追加します。
 - 右クリック: 起動するプログラムを一覧から選べます。
 - 表示するかどうかは、辺ごとに設定できます。
 
