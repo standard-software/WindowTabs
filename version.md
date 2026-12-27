@@ -2,41 +2,62 @@
 
 **Language:** [Japanese/日本語](version_Japanese.md)
 
-## version ss_2026.12.24_next15
+## version ss_2026.12.28
 
-- Update notification: slides in from and out to the right edge of the
-  screen, like Windows notifications
-- A notice shows while the language or dark mode changes, and tabs and
-  menus cannot be used until the change finishes
-  - Notices stack like Windows notifications
-  - Dark mode switches when the settings dialog closes
-- Notices also show while an update downloads and when settings cannot
-  be saved
-- Copy a notice's text from its ⋯ menu or with Ctrl+C
-- Tab bar: a half-transparent bar behind the tabs and tool buttons,
-  shown by default
-  - Drag it to move the group, drag its outer edge to resize
-  - Dragging it to a screen edge snaps the group (a setting turns it off)
-  - Double-click it to snap-maximize the group
-  - Right-click it for the group menu, shown beside the bar
-  - Its own background and border colours for each theme
-  - Show or hide it per group from the "Tab Group Behavior" menu, where
-    the tool button position has moved too
-- Tab groups: the tool button position chosen for a group is now kept
-  after a restart and in workspaces; workspaces also keep "Prevent moving
-  windows and resizing them from the top"
-- Snapping: windows now glide to their new place like Windows' own snap
-  (a check box on the Interaction settings page turns it off)
-- Restore Closed Tab Position: also puts back a group whose tabs were all
-  closed, in its order, even after WindowTabs restarts
-- Group menu: "Tab Direction (all tabs)" moves all tabs to the top, left,
-  right or bottom
-- Settings: the bar and its buttons are called tool buttons
-- Settings: the "Buttons" page under Tabs is now two pages, "Tab buttons"
-  and "Tool buttons and tab bar"
-- Tabs: the default maximum width is now 150
-- Taskbar order: apps set to "Show windows from this app on all desktops"
-  are now put in position order too
+- A commemorative release, with thanks for 2026
+  - Today is also my son's 2nd birthday, so this release celebrates that too.
+  - It also "celebrates" that I have no work contract from next year on.
+    (I'm joking at my own expense.) I usually work in web front-end
+    development, but jobs in this field seem to be falling sharply
+    because of AI.
+  - I think I use AI better than others in my trade, but maybe...
+    just maybe... I can't beat the rough waves of the industry.
+  - I don't know how to find work and keep raising my child smoothly.
+    I'd love some encouragement, so please tell other people about
+    WindowTabs.
+- Added the tab bar
+  - Shows a half-transparent bar behind the tabs and tool buttons
+    (shown by default)
+  - Drag it to move the group; drag its outer edge to resize
+  - Dragging it to a screen edge snaps the group (can be turned off in
+    the settings)
+  - Double-click it to snap-maximize; double-click again to go back
+  - Right-click it for the group menu, shown beside the tab bar
+  - Its own background and border colors for each color theme
+- Added snap animation
+  - Windows glide to their new place, like Windows' own snap
+  - Can be turned off on the "Interaction" settings page
+- Restore Closed Tab Position (Issue#46)
+  - Even when all tabs were closed and the group is gone, reopened windows
+    return to their original group and order
+  - Also works after WindowTabs restarts, and for Store apps
+- Tool buttons
+  - Settings that were called "toolbar" are now called "tool buttons"
+  - When you choose an edge for them, they show there even if that edge
+    has no tabs
+- Group menu
+  - "Show tab bar" is now in "Tab Group Behavior", and
+    "Tool button position" has moved there too
+  - Added "Tab Direction (all tabs)"
+    - Moves all tabs to the top, left, right or bottom
+- Saving each group's settings
+  - "Tool button position" is kept after a restart and in workspaces
+  - "Prevent moving windows and resizing them from the top" is also saved
+    in workspaces
+- Notifications
+  - They slide in and out at the right edge of the screen, and stack when
+    there are several
+  - Also shown while the language or dark mode changes, and when it is done
+    - Tabs and menus cannot be used during the change
+    - Dark mode switches when the settings dialog closes
+  - Also shown while an update downloads and when settings cannot be saved
+  - Copy a notification's text from its "⋯" menu or with Ctrl+C
+- Settings
+  - The "Buttons" page for tabs is now two pages, "Tab buttons" and
+    "Tool buttons and tab bar"
+  - The default maximum tab width is now 150
+- Fix: with taskbar buttons in position order, apps set to "Show windows
+  from this app on all desktops" were not sorted
 
 ## version ss_2026.12.24
 
