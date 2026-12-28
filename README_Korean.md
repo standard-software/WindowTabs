@@ -121,7 +121,7 @@ WindowTabs Standard-Software edition에서는 창의 위·아래·왼쪽·오른
 
 | 디스플레이 1대, 기본 | 디스플레이 2대, 70% |
 | --- | --- |
-| <img src="README_Image/SnapPanelOneDisplay.png" width="361" alt="디스플레이 1대의 스냅 패널: 기본 모드에서 왼쪽 절반 선택"> | <img src="README_Image/SnapPanelTwoDisplays.png" width="428" alt="디스플레이 2대의 스냅 패널: 70% 모드에서 두 번째 화면의 오른쪽 선택"> |
+| <img src="README_Image/SnapPanelOneDisplay_Korean.png" width="361" alt="디스플레이 1대의 스냅 패널: 기본 모드에서 왼쪽 절반 선택"> | <img src="README_Image/SnapPanelTwoDisplays_Korean.png" width="428" alt="디스플레이 2대의 스냅 패널: 70% 모드에서 두 번째 화면의 오른쪽 선택"> |
 
 - 디스플레이 배치를 나타낸 그림에서 목적지를 선택해 탭 그룹을 배치합니다.
 - “이동”, “기본”, 90%, 70%, 50%, 30% 사이에서 전환할 수 있습니다.
@@ -130,7 +130,7 @@ WindowTabs Standard-Software edition에서는 창의 위·아래·왼쪽·오른
 
 ### 원하는 탭 그룹으로 이동
 
-![다른 탭 그룹에 연결](README_Image/MoveTabGroupToGroup.png)
+![다른 탭 그룹에 연결](README_Image/MoveTabGroupToGroup_Korean.png)
 
 - 탭 그룹을 원하는 다른 탭 그룹에 연결할 수 있습니다.
 - 선택한 여러 탭을 분리해 배치할 위치를 지정하거나, 원하는 탭 그룹에 연결할 수 있습니다.
@@ -148,7 +148,7 @@ WindowTabs Standard-Software edition에서는 창의 위·아래·왼쪽·오른
 
 - 탭을 고정할 수 있습니다. 고정된 탭은 위쪽과 아래쪽 가장자리에서는 맨 왼쪽에, 왼쪽과 오른쪽 가장자리에서는 맨 위에 정렬됩니다.
 
-<img src="README_Image/PinnedColorTab.png" width="558" alt="탭 색상 메뉴">
+<img src="README_Image/PinnedColorTab_Korean.png" width="558" alt="탭 색상 메뉴">
 
 - 탭에 색을 지정하고 배경, 밑줄, 테두리 중 어떤 방식으로 표시할지 선택할 수 있습니다.
 
@@ -203,7 +203,7 @@ WindowTabs Standard-Software edition에서는 창의 위·아래·왼쪽·오른
 
 ### 트레이 메뉴와 지원 언어
 
-![트레이 메뉴](README_Image/TaskTrayMenuImage.png)
+![트레이 메뉴](README_Image/TaskTrayMenuImage_Korean.png)
 
 - 트레이 메뉴에서 언어를 변경하거나, 탭을 일시적으로 비활성화하거나, 최신 버전을 확인할 수 있습니다. 언어를 바꿀 때는 다시 시작할 필요가 없습니다.
 - 실행 중에는 약 10시간마다 최신 버전을 자동으로 확인하고, 새 버전이 있으면 알려 줍니다(“일반” 설정의 “최신 버전 자동 확인”에서 끌 수 있음). 업데이트할 때 MSI 버전은 설치 프로그램을 실행하고, ZIP 버전은 실행 파일을 교체한 뒤 다시 시작합니다.
@@ -223,27 +223,29 @@ WindowTabs Standard-Software edition에서는 창의 위·아래·왼쪽·오른
 
 ### 네 가장자리의 탭 설정
 
-![탭 설정](README_Image/SettingsAppearance.png)
+![탭 설정](README_Image/SettingsAppearance_Korean.png)
 
-![탭 스타일 선택 항목](README_Image/SettingsAppearanceTabShape.png)
+![탭 스타일 선택 항목](README_Image/SettingsAppearanceTabShape_Korean.png)
 
 - 각 가장자리의 스타일, 크기, 정렬을 따로 설정할 수 있습니다.
 - 좌우 탭은 세로쓰기와 가로쓰기 중에서 선택할 수 있으며, 변경 사항은 다시 시작하지 않아도 적용됩니다.
 
 ### 도구 버튼과 탭 버튼 설정
 
-![버튼 설정](README_Image/SettingsButtons.png)
+![도구 버튼 및 탭 표시줄 설정](README_Image/SettingsToolButtons_Korean.png)
+
+![탭 버튼 설정](README_Image/SettingsButtons_Korean.png)
 
 - 도구 버튼(그룹 메뉴 버튼 [≡], 설정 버튼, 스냅·이동 버튼, 모든 탭 닫기 버튼 [x])을 표시할 가장자리와 표시할 버튼을 체크 목록에서 선택할 수 있습니다.
 - 모든 탭 닫기 버튼의 클릭 동작과 탭의 닫기 버튼, 고정된 탭의 핀 버튼 표시 방식을 설정할 수 있습니다.
 
 ### 다크 모드와 색 테마
 
-![색상 설정](README_Image/SettingsColor.png)
+![색상 설정](README_Image/SettingsColor_Korean.png)
 
-![밝은 탭 색 테마](README_Image/SettingsColorThemeListLight.png)
+![밝은 탭 색 테마](README_Image/SettingsColorThemeListLight_Korean.png)
 
-![어두운 탭 색 테마](README_Image/SettingsColorThemeListDark.png)
+![어두운 탭 색 테마](README_Image/SettingsColorThemeListDark_Korean.png)
 
 - 탭 미리 보기가 있는 목록에서 탭 색 테마를 선택할 수 있습니다.
 - 기본 테마는 밝은 테마 17개와 어두운 테마 22개입니다. “작업” 메뉴에서 무작위로 선택할 수도 있습니다.
@@ -253,21 +255,21 @@ WindowTabs Standard-Software edition에서는 창의 위·아래·왼쪽·오른
 
 ### 스냅과 마우스 조작 설정
 
-![상호 작용 설정](README_Image/SettingsInteraction.png)
+![상호 작용 설정](README_Image/SettingsInteraction_Korean.png)
 
 ### 시작 동작, 탭 표시 및 일반 설정
 
-![일반 설정](README_Image/SettingsGeneral.png)
+![일반 설정](README_Image/SettingsGeneral_Korean.png)
 
 ### 단축키
 
-![단축키 설정](README_Image/SettingsShortcutKeys.png)
+![단축키 설정](README_Image/SettingsShortcutKeys_Korean.png)
 
 - 단축키는 대상 창을 조작하는 동안에만 활성화됩니다.
 
 ## 설정 파일과 포터블 사용
 
-![시스템 설정](README_Image/SettingsSystem.png)
+![시스템 설정](README_Image/SettingsSystem_Korean.png)
 
 - 설정은 `%APPDATA%\WindowTabs\WindowTabsSettings.json`에 저장됩니다.
 - 이 파일이 없으면 실행 파일과 같은 위치의 `WindowTabsSettings.json`을 사용합니다.
@@ -291,7 +293,7 @@ WindowTabs Standard-Software edition에서는 창의 위·아래·왼쪽·오른
 
 탭 그룹은 10초마다 저장되며, WindowTabs나 Windows를 다시 시작한 뒤에도 복원됩니다. “작업 영역”에서는 배치, 꾸미기, 고정, 이름, 정렬을 저장하고 다시 불러올 수 있습니다.
 
-![작업 영역 설정](README_Image/SettingsWorkspace.png)
+![작업 영역 설정](README_Image/SettingsWorkspace_Korean.png)
 
 <details>
 <summary>복원 조건과 가상 데스크톱</summary>

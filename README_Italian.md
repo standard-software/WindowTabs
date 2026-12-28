@@ -121,7 +121,7 @@ Il Raggruppamento automatico riunisce le finestre della stessa applicazione; cat
 
 | Un monitor, Standard | Due monitor, 70% |
 | --- | --- |
-| <img src="README_Image/SnapPanelOneDisplay.png" width="361" alt="Pannello di aggancio con un monitor: Standard, metà sinistra"> | <img src="README_Image/SnapPanelTwoDisplays.png" width="428" alt="Pannello di aggancio con due monitor: 70%, lato destro del secondo monitor"> |
+| <img src="README_Image/SnapPanelOneDisplay_Italian.png" width="361" alt="Pannello di aggancio con un monitor: Standard, metà sinistra"> | <img src="README_Image/SnapPanelTwoDisplays_Italian.png" width="428" alt="Pannello di aggancio con due monitor: 70%, lato destro del secondo monitor"> |
 
 - Scegli la destinazione su una mappa dei monitor per posizionare il gruppo di schede.
 - Scegli tra Sposta, Standard, 90%, 70%, 50% e 30%.
@@ -130,7 +130,7 @@ Il Raggruppamento automatico riunisce le finestre della stessa applicazione; cat
 
 ### Spostare le schede in un gruppo scelto
 
-![Unione a un altro gruppo di schede](README_Image/MoveTabGroupToGroup.png)
+![Unione a un altro gruppo di schede](README_Image/MoveTabGroupToGroup_Italian.png)
 
 - Unisci un gruppo di schede a un altro gruppo a tua scelta.
 - Stacca le schede selezionate e scegli dove posizionarle, oppure uniscile a un altro gruppo a tua scelta.
@@ -148,7 +148,7 @@ Il Raggruppamento automatico riunisce le finestre della stessa applicazione; cat
 
 - Fissa le schede: si dispongono all’estremità sinistra sui bordi superiore e inferiore, e all’estremità superiore sui bordi sinistro e destro.
 
-<img src="README_Image/PinnedColorTab.png" width="558" alt="Menu dei colori delle schede">
+<img src="README_Image/PinnedColorTab_Italian.png" width="558" alt="Menu dei colori delle schede">
 
 - Assegna un colore alle schede e scegli se mostrarlo come sfondo, sottolineatura o bordo.
 
@@ -203,7 +203,7 @@ Il Raggruppamento automatico riunisce le finestre della stessa applicazione; cat
 
 ### Menu dell’area di notifica e lingue
 
-![Menu dell’area di notifica](README_Image/TaskTrayMenuImage.png)
+![Menu dell’area di notifica](README_Image/TaskTrayMenuImage_Italian.png)
 
 - Usa il menu dell’area di notifica per cambiare lingua, disabilitare temporaneamente le schede o controllare gli aggiornamenti. Il cambio di lingua non richiede il riavvio.
 - Durante l’esecuzione, WindowTabs controlla la disponibilità di nuove versioni circa ogni 10 ore e avvisa quando ne trova una (si può disattivare con [Controlla automaticamente gli aggiornamenti] nella pagina [Generale] delle impostazioni). L’aggiornamento avvia il programma di installazione MSI oppure sostituisce l’eseguibile della versione ZIP e riavvia il programma.
@@ -223,27 +223,29 @@ Il Raggruppamento automatico riunisce le finestre della stessa applicazione; cat
 
 ### Schede sui quattro bordi
 
-![Impostazioni delle schede](README_Image/SettingsAppearance.png)
+![Impostazioni delle schede](README_Image/SettingsAppearance_Italian.png)
 
-![Opzioni per la forma delle schede](README_Image/SettingsAppearanceTabShape.png)
+![Opzioni per la forma delle schede](README_Image/SettingsAppearanceTabShape_Italian.png)
 
 - Imposta stili, dimensioni e allineamento separatamente per ogni bordo.
 - Le schede laterali consentono testo verticale o orizzontale e le modifiche vengono applicate senza riavviare.
 
 ### Pulsanti degli strumenti e pulsanti delle schede
 
-![Impostazioni dei pulsanti](README_Image/SettingsButtons.png)
+![Impostazioni dei pulsanti degli strumenti e della barra delle schede](README_Image/SettingsToolButtons_Italian.png)
+
+![Impostazioni dei pulsanti delle schede](README_Image/SettingsButtons_Italian.png)
 
 - Scegli il bordo per i pulsanti degli strumenti (menu del gruppo [≡], impostazioni, aggancio e spostamento, chiusura di tutte le schede [x]) e seleziona dall’elenco con caselle di spunta quali mostrare.
 - Scegli l’azione del pulsante per chiudere tutte le schede e come mostrare il pulsante di chiusura sulle schede e il pulsante puntina sulle schede fissate.
 
 ### Modalità scura e temi di colore
 
-![Impostazioni dei colori](README_Image/SettingsColor.png)
+![Impostazioni dei colori](README_Image/SettingsColor_Italian.png)
 
-![Temi chiari delle schede](README_Image/SettingsColorThemeListLight.png)
+![Temi chiari delle schede](README_Image/SettingsColorThemeListLight_Italian.png)
 
-![Temi scuri delle schede](README_Image/SettingsColorThemeListDark.png)
+![Temi scuri delle schede](README_Image/SettingsColorThemeListDark_Italian.png)
 
 - Scegli un tema di colore da un elenco con anteprime delle schede.
 - Sono disponibili 17 temi chiari e 22 scuri predefiniti; il menu Azioni permette di sceglierne uno a caso.
@@ -253,21 +255,21 @@ Il Raggruppamento automatico riunisce le finestre della stessa applicazione; cat
 
 ### Aggancio e azioni del mouse
 
-![Impostazioni di interazione](README_Image/SettingsInteraction.png)
+![Impostazioni di interazione](README_Image/SettingsInteraction_Italian.png)
 
 ### Avvio, visibilità delle schede e impostazioni generali
 
-![Impostazioni generali](README_Image/SettingsGeneral.png)
+![Impostazioni generali](README_Image/SettingsGeneral_Italian.png)
 
 ### Tasti di scelta rapida
 
-![Impostazioni dei tasti di scelta rapida](README_Image/SettingsShortcutKeys.png)
+![Impostazioni dei tasti di scelta rapida](README_Image/SettingsShortcutKeys_Italian.png)
 
 - I tasti di scelta rapida sono attivi solo mentre si usa una finestra a cui si applicano.
 
 ## File delle impostazioni e uso portatile
 
-![Impostazioni di sistema](README_Image/SettingsSystem.png)
+![Impostazioni di sistema](README_Image/SettingsSystem_Italian.png)
 
 - Le impostazioni vengono salvate in `%APPDATA%\WindowTabs\WindowTabsSettings.json`.
 - Se il file non esiste, WindowTabs usa il file `WindowTabsSettings.json` accanto all’exe.
@@ -291,7 +293,7 @@ Il Raggruppamento automatico riunisce le finestre della stessa applicazione; cat
 
 I gruppi di schede vengono salvati ogni 10 secondi e ripristinati dopo il riavvio di WindowTabs o di Windows. In Area di lavoro puoi salvare e richiamare disposizioni, decorazioni, schede fissate, nomi e allineamenti.
 
-![Impostazioni dell’area di lavoro](README_Image/SettingsWorkspace.png)
+![Impostazioni dell’area di lavoro](README_Image/SettingsWorkspace_Italian.png)
 
 <details>
 <summary>Condizioni di ripristino e desktop virtuali</summary>

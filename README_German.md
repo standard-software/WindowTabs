@@ -121,7 +121,7 @@ Klicken Sie mit der rechten Maustaste auf das Symbol im Infobereich und wählen 
 
 | Ein Bildschirm, Standard | Zwei Bildschirme, 70 % |
 | --- | --- |
-| <img src="README_Image/SnapPanelOneDisplay.png" width="361" alt="Andockbereich für einen Bildschirm: Standard, linke Hälfte"> | <img src="README_Image/SnapPanelTwoDisplays.png" width="428" alt="Andockbereich für zwei Bildschirme: 70 %, rechte Seite des zweiten Bildschirms"> |
+| <img src="README_Image/SnapPanelOneDisplay_German.png" width="361" alt="Andockbereich für einen Bildschirm: Standard, linke Hälfte"> | <img src="README_Image/SnapPanelTwoDisplays_German.png" width="428" alt="Andockbereich für zwei Bildschirme: 70 %, rechte Seite des zweiten Bildschirms"> |
 
 - Wählen Sie in einer Übersicht Ihrer Bildschirme das Ziel für die Tab-Gruppe aus.
 - Wechseln Sie zwischen „Verschieben“, „Standard“, 90 %, 70 %, 50 % und 30 %.
@@ -130,7 +130,7 @@ Klicken Sie mit der rechten Maustaste auf das Symbol im Infobereich und wählen 
 
 ### In eine bestimmte Tab-Gruppe verschieben
 
-![Mit einer anderen Tab-Gruppe verbinden](README_Image/MoveTabGroupToGroup.png)
+![Mit einer anderen Tab-Gruppe verbinden](README_Image/MoveTabGroupToGroup_German.png)
 
 - Verbinden Sie eine Tab-Gruppe mit einer anderen Gruppe Ihrer Wahl.
 - Trennen Sie mehrere ausgewählte Tabs ab und wählen Sie deren Position oder verbinden Sie sie mit einer bestimmten Tab-Gruppe.
@@ -148,7 +148,7 @@ Klicken Sie mit der rechten Maustaste auf das Symbol im Infobereich und wählen 
 
 - Heften Sie Tabs an. An der oberen und unteren Kante stehen sie ganz links, an den seitlichen Kanten ganz oben.
 
-<img src="README_Image/PinnedColorTab.png" width="558" alt="Menü für Tab-Farben">
+<img src="README_Image/PinnedColorTab_German.png" width="558" alt="Menü für Tab-Farben">
 
 - Geben Sie Tabs eine Farbe und wählen Sie, ob diese als Hintergrund, Unterstreichung oder Rahmen erscheint.
 
@@ -203,7 +203,7 @@ Klicken Sie mit der rechten Maustaste auf das Symbol im Infobereich und wählen 
 
 ### Menü im Infobereich und Sprachen
 
-![Menü im Infobereich](README_Image/TaskTrayMenuImage.png)
+![Menü im Infobereich](README_Image/TaskTrayMenuImage_German.png)
 
 - Über das Menü im Infobereich können Sie die Sprache ändern, Tabs vorübergehend deaktivieren oder nach Updates suchen. Ein Sprachwechsel erfordert keinen Neustart.
 - Während der Ausführung prüft WindowTabs etwa alle 10 Stunden auf eine neue Version und benachrichtigt Sie, wenn eine verfügbar ist. Dies lässt sich unter „Allgemein“ mit „Automatisch nach Updates suchen“ abschalten. Beim Aktualisieren startet die MSI-Version das Installationsprogramm; die ZIP-Version ersetzt die ausführbare Datei und startet sie neu.
@@ -223,27 +223,29 @@ Klicken Sie mit der rechten Maustaste auf das Symbol im Infobereich und wählen 
 
 ### Tabs an vier Kanten
 
-![Tab-Einstellungen](README_Image/SettingsAppearance.png)
+![Tab-Einstellungen](README_Image/SettingsAppearance_German.png)
 
-![Auswahl des Tab-Stils](README_Image/SettingsAppearanceTabShape.png)
+![Auswahl des Tab-Stils](README_Image/SettingsAppearanceTabShape_German.png)
 
 - Legen Sie Stil, Größe und Ausrichtung für jede Kante separat fest.
 - Seitliche Tabs unterstützen senkrechten und waagerechten Text. Änderungen werden ohne Neustart übernommen.
 
 ### Werkzeugschaltflächen und Tab-Schaltflächen
 
-![Schaltflächeneinstellungen](README_Image/SettingsButtons.png)
+![Einstellungen für Werkzeugschaltflächen und Registerkartenleiste](README_Image/SettingsToolButtons_German.png)
+
+![Einstellungen für Tab-Schaltflächen](README_Image/SettingsButtons_German.png)
 
 - Wählen Sie die Kante für die Werkzeugschaltflächen (Gruppenmenü-Schaltfläche [≡], Einstellungen-Schaltfläche, Andock- und Verschiebeschaltflächen sowie die Schaltfläche [x] zum Schließen aller Tabs) und kreuzen Sie in der Liste an, welche davon erscheinen sollen.
 - Legen Sie fest, was beim Klicken auf die Schaltfläche zum Schließen aller Tabs geschieht und wie die Schließen-Schaltflächen auf Tabs sowie die Pin-Schaltflächen auf angehefteten Tabs angezeigt werden.
 
 ### Dunkelmodus und Farbdesigns
 
-![Farbeinstellungen](README_Image/SettingsColor.png)
+![Farbeinstellungen](README_Image/SettingsColor_German.png)
 
-![Helle Tab-Farbdesigns](README_Image/SettingsColorThemeListLight.png)
+![Helle Tab-Farbdesigns](README_Image/SettingsColorThemeListLight_German.png)
 
-![Dunkle Tab-Farbdesigns](README_Image/SettingsColorThemeListDark.png)
+![Dunkle Tab-Farbdesigns](README_Image/SettingsColorThemeListDark_German.png)
 
 - Wählen Sie ein Tab-Farbdesign aus einer Liste mit Tab-Vorschauen.
 - Es gibt 17 integrierte helle und 22 dunkle Designs. Über das Menü „Aktionen“ lässt sich auch eines zufällig auswählen.
@@ -253,21 +255,21 @@ Klicken Sie mit der rechten Maustaste auf das Symbol im Infobereich und wählen 
 
 ### Andocken und Mausbedienung
 
-![Einstellungen zur Interaktion](README_Image/SettingsInteraction.png)
+![Einstellungen zur Interaktion](README_Image/SettingsInteraction_German.png)
 
 ### Start, Sichtbarkeit der Tabs und allgemeine Einstellungen
 
-![Allgemeine Einstellungen](README_Image/SettingsGeneral.png)
+![Allgemeine Einstellungen](README_Image/SettingsGeneral_German.png)
 
 ### Tastenkürzel
 
-![Einstellungen für Tastenkürzel](README_Image/SettingsShortcutKeys.png)
+![Einstellungen für Tastenkürzel](README_Image/SettingsShortcutKeys_German.png)
 
 - Tastenkürzel sind nur bei der Arbeit in einem Zielfenster aktiv.
 
 ## Einstellungsdateien und portable Nutzung
 
-![Systemeinstellungen](README_Image/SettingsSystem.png)
+![Systemeinstellungen](README_Image/SettingsSystem_German.png)
 
 - Einstellungen werden in `%APPDATA%\WindowTabs\WindowTabsSettings.json` gespeichert.
 - Ist diese Datei nicht vorhanden, verwendet WindowTabs die Datei `WindowTabsSettings.json` neben der ausführbaren Datei.
@@ -291,7 +293,7 @@ Klicken Sie mit der rechten Maustaste auf das Symbol im Infobereich und wählen 
 
 Tab-Gruppen werden alle 10 Sekunden gespeichert und nach einem Neustart von WindowTabs oder Windows wiederhergestellt. Unter „Arbeitsbereich“ können Sie Anordnung, Gestaltung, angeheftete Tabs, Namen und Ausrichtung speichern und wieder aufrufen.
 
-![Arbeitsbereichseinstellungen](README_Image/SettingsWorkspace.png)
+![Arbeitsbereichseinstellungen](README_Image/SettingsWorkspace_German.png)
 
 <details>
 <summary>Wiederherstellung und virtuelle Desktops</summary>

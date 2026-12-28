@@ -232,7 +232,9 @@ WindowTabs Standard-Software edition では、ウィンドウの上下左右に�
 
 ### ツールボタンとタブのボタンの設定
 
-![ボタンの設定](README_Image/SettingsButtons_Japanese.png)
+![ツールボタンとタブバーの設定](README_Image/SettingsToolButtons_Japanese.png)
+
+![タブボタンの設定](README_Image/SettingsButtons_Japanese.png)
 
 - ツールボタン（グループメニューボタン [≡]、設定ボタン、スナップと移動のボタン、すべてのタブを閉じるボタン [x]）を表示する辺と、表示するボタンをチェック付きの一覧で選べます。
 - すべてのタブを閉じるボタンをクリックしたときの動作、タブを閉じるボタンとピン止めタブのピンボタンの表示を選べます。

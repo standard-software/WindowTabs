@@ -232,7 +232,9 @@ Auto Grouping brings windows of the same app together; shared categories (1–10
 
 ### Tool buttons and tab buttons
 
-![Buttons settings](README_Image/SettingsButtons.png)
+![Tool buttons and tab bar settings](README_Image/SettingsToolButtons.png)
+
+![Tab buttons settings](README_Image/SettingsButtons.png)
 
 - Choose the edge for the tool buttons (the group menu button [≡], the settings button, the snap and move buttons, and the close-all-tabs button [x]) and which of them to show, from a checked list.
 - Choose what a click on the close-all-tabs button does, and how the close button on tabs and the pin button on pinned tabs are shown.
