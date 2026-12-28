@@ -387,7 +387,7 @@ html[data-theme=light] .ja-product .color-study{background:#ffffffb0}
 @media(max-width:760px){.extras-heading h2{line-height:1.4}.ja-product .extras-heading>p:last-child{font-size:17px}}
 /* Four tab alignments, one above the other. */
 .detail-alignment{grid-column:1/-1}
-.detail-alignment .detail-photo{display:grid;gap:20px}
+.detail-alignment .detail-photo{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}.detail-alignment .clip{margin-top:14px}
 .ja-product .detail-alignment .shot figcaption{margin:0 0 8px;font-size:17px;font-weight:600;text-align:left;order:-1}
 .detail-alignment .shot{display:flex;flex-direction:column}
 /* Tab styles and tab color themes. */
