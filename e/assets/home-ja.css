@@ -399,3 +399,8 @@ html[data-theme=light] .ja-product .color-study{background:#ffffffb0}
 .ja-product .bonus-clips{gap:48px}
 .detail-themes .clip{flex:1 1 100%;margin:0 auto;min-width:0}
 @media(min-width:1000px){.ja-product .download h2{max-width:1020px;font-size:48px}}
+.ja-product.cinema .film-hero{--hero-edge:max(0px,(100% - 1140px)/2)}
+.ja-product.cinema .film-hero>h1,.ja-product.cinema .film-hero>.film-intro,.ja-product.cinema .film-hero>.hero-promise,.ja-product.cinema .film-hero>.hero-about{margin-left:var(--hero-edge);margin-right:0;text-align:left}
+html[lang=ja] .ja-product.cinema .film-hero>h1{margin-left:var(--hero-edge)}
+.ja-product.cinema .trailer-heading,.ja-product.cinema .film-hero .film-frame{max-width:1140px}
+@media(max-width:1250px){.ja-product.cinema .hero-gallery,.ja-product.cinema .hero-gallery .shot{margin-left:0}}
