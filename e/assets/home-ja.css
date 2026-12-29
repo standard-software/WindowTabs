@@ -404,3 +404,4 @@ html[data-theme=light] .ja-product .color-study{background:#ffffffb0}
 html[lang=ja] .ja-product.cinema .film-hero>h1{margin-left:var(--hero-edge)}
 .ja-product.cinema .trailer-heading,.ja-product.cinema .film-hero .film-frame{max-width:1140px}
 @media(max-width:1250px){.ja-product.cinema .hero-gallery,.ja-product.cinema .hero-gallery .shot{margin-left:0}}
+.ja-product .detail-toolsnap .detail-photo{width:100%;justify-self:stretch}.detail-toolsnap .clip{margin:0 auto}
