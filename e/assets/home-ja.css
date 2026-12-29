@@ -19,9 +19,6 @@ html[lang=ja] .ja-product .film-hero h1{font-size:clamp(38px,5vw,72px);font-weig
 .hero-theme-choices button{font-size:13px;color:#becbe0;background:transparent;border:1px solid #c4d7f538;border-radius:30px;padding:10px 18px}
 .hero-theme-choices button[aria-pressed=true]{color:#061b24;background:#a5f2e2;border-color:#a5f2e2}
 .hero-theme-choices button:hover{color:#fff;background:#294859}
-.trailer-heading{display:flex;justify-content:space-between;align-items:center;margin:66px auto 18px;max-width:1128px;text-align:left}
-.trailer-heading p{font-size:23px;font-weight:600;margin:0}
-.trailer-heading a{font-size:14px;color:#a5f2e2}.trailer-heading a span{margin-left:16px}
 .ja-product .film-frame{max-width:1128px;margin:auto;border:1px solid var(--line);border-radius:3px;box-shadow:0 25px 80px #0006}
 .ja-product .film-frame video{max-height:none}
 .ja-product .hero-actions{justify-content:center;gap:28px;margin-top:30px}
@@ -72,7 +69,7 @@ html[lang=ja] .ja-product .film-hero h1{font-size:clamp(38px,5vw,72px);font-weig
 .ja-product .film-hero{padding:30px 0 65px}.cinema-kicker{font-size:13px;letter-spacing:.06em;gap:15px;text-align:left}.cinema-kicker span:last-child{max-width:150px;text-align:right}
 html[lang=ja] .ja-product .film-hero h1{font-size:clamp(26px,6.8vw,48px);margin:36px 0}
 .hero-theme-choices{gap:7px;margin-top:18px}.hero-theme-choices button{padding:9px 13px}
-.trailer-heading{margin-top:40px;display:block}.trailer-heading p{font-size:20px;margin-bottom:10px}.trailer-heading a{font-size:13px}
+
 .ja-product .hero-actions{gap:22px}.ja-product .hero-actions .primary{width:100%}.ja-product .compatibility{width:100%;font-size:13px}
 .cinema-scene{min-height:0;padding:40px 0 65px}.scene-heading{margin-bottom:24px;font-size:13px;letter-spacing:.06em}
 .cinema-scene .feature-copy{display:block;padding:0;margin-bottom:26px}.cinema-scene .feature-number{position:static;font-size:38px}.cinema-scene .feature-label{margin-bottom:20px}
@@ -205,7 +202,7 @@ html[lang=ja] .ja-product .film-hero h1{margin-bottom:18px}
 .ja-product .scene-edges .feature-copy h2{grid-column:1;align-self:center}
 .edge-table{grid-column:2;grid-row:2;justify-self:end;margin:0;display:flex;align-items:center;color:#d5ef74;gap:10px}
 .edge-table svg{width:210px;height:auto;flex:none}.edge-table figcaption{font-size:13px;width:7em;line-height:1.8}
-.ja-product .text-link,.trailer-heading a{display:inline-flex;align-items:center;min-height:44px}
+.ja-product .text-link{display:inline-flex;align-items:center;min-height:44px}
 .hero-theme-choices button{min-height:44px}
 .detail-grid{gap:24px}
 .cinema-detail{border:1px solid #c4d7f530;border-radius:16px;padding:30px;background:linear-gradient(145deg,#29476655,#101c3080)}
@@ -402,6 +399,6 @@ html[data-theme=light] .ja-product .color-study{background:#ffffffb0}
 .ja-product.cinema .film-hero{--hero-edge:max(0px,(100% - 1140px)/2)}
 .ja-product.cinema .film-hero>h1,.ja-product.cinema .film-hero>.film-intro,.ja-product.cinema .film-hero>.hero-promise,.ja-product.cinema .film-hero>.hero-about{margin-left:var(--hero-edge);margin-right:0;text-align:left}
 html[lang=ja] .ja-product.cinema .film-hero>h1{margin-left:var(--hero-edge)}
-.ja-product.cinema .trailer-heading,.ja-product.cinema .film-hero .film-frame{max-width:1140px}
+.ja-product.cinema .film-hero .film-frame{max-width:1140px;margin-top:48px}
 @media(max-width:1250px){.ja-product.cinema .hero-gallery,.ja-product.cinema .hero-gallery .shot{margin-left:0}}
 .ja-product .detail-toolsnap .detail-photo{width:100%;justify-self:stretch}.detail-toolsnap .clip{margin:0 auto}
