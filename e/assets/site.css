@@ -32,7 +32,7 @@ button[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
 .languages nav{position:absolute;right:0;top:48px;width:200px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);display:grid;max-height:75vh;overflow:auto}
 .languages a{padding:7px 12px;border-radius:6px}
 .languages a:hover,.languages a[aria-current]{background:var(--soft)}
-.eyebrow{text-transform:uppercase;letter-spacing:.15em;font-size:12px;font-weight:700;line-height:1.7;color:var(--muted);display:block}
+.eyebrow{letter-spacing:.15em;font-size:12px;font-weight:700;line-height:1.7;color:var(--muted);display:block}
 .hero-actions{display:flex;align-items:center;flex-wrap:wrap;gap:28px;margin-top:30px}
 .button{display:inline-flex;align-items:center;justify-content:center;gap:28px;padding:15px 23px;border-radius:8px;font-weight:600;font-size:15px}
 .primary{color:#fff;background:#503998;box-shadow:0 4px 0 #342464}
