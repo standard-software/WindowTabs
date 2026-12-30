@@ -90,3 +90,7 @@
 .concept-vignette svg,.edge-table svg,.scene-drawing svg{display:block;width:100%;height:auto;max-width:100%}
 .concept-vignette figcaption,.edge-table figcaption,.scene-drawing figcaption{font-size:13px;line-height:1.7;margin-top:10px}
 html[data-theme=light] .edge-table svg [fill]:not([fill=none]),html[data-theme=light] .scene-drawing svg [fill]:not([fill=none]){fill:var(--soft)}
+.category-steps>ol>li{margin-block:28px}
+.category-steps li p{margin:0 0 14px}
+.category-steps .shot{margin:0 0 12px!important}
+@media(max-width:760px){.category-steps>ol{padding-left:0;list-style-position:inside}.category-steps>ol>li{padding-left:0}.category-steps>ol>li>p{display:inline}.category-steps>ol>li>p+.shot{margin-top:14px!important}}
