@@ -402,3 +402,5 @@ html[lang=ja] .ja-product.cinema .film-hero>h1{margin-left:var(--hero-edge)}
 .ja-product.cinema .film-hero .film-frame{max-width:1140px;margin-top:48px}
 @media(max-width:1250px){.ja-product.cinema .hero-gallery,.ja-product.cinema .hero-gallery .shot{margin-left:0}}
 .ja-product .detail-toolsnap .detail-photo{width:100%;justify-self:stretch}.detail-toolsnap .clip{margin:0 auto}
+/* The language list is tall, so it stands beside its text on wide screens. */
+@media(min-width:1000px){.ja-product .detail-grid>.detail-languages{grid-template-columns:minmax(0,1fr) 524px;grid-template-rows:auto;gap:44px}}
