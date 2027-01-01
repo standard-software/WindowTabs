@@ -52,3 +52,7 @@
 .guide-pair{gap:10px}
 }
 .guide-layout .chapter strong{overflow-wrap:anywhere}
+/* Whole-window pictures shrink to the column; a click opens the full size. */
+.guide-layout .chapter .shot-window .image-link,.guide-layout .chapter .shot-window .image-link picture{max-width:100%!important}
+.guide-layout .chapter .shot-window img{max-width:100%!important;height:auto!important}
+.guide-code{margin:14px 0;padding:14px 18px;max-width:46em;overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;font-size:14px;line-height:1.7;color:var(--ink)}
