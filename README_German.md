@@ -1,9 +1,9 @@
 # <img src="README_Image/LargeIcon.png" width="60" height="60" alt="Symbol" align="left" />WindowTabs <br>(Standard-Software edition)
 
 <details>
-<summary><b>Language:</b> <a href="README_Japanese.md">Japanese</a>, <a href="README.md">English</a>, Other</summary>
+<summary><b>Language:</b> German | Other</summary>
 
-[Bulgarian](README_Bulgarian.md), [Croatian](README_Croatian.md), [Czech](README_Czech.md), [Danish](README_Danish.md), [Dutch](README_Dutch.md), [Estonian](README_Estonian.md), [Finnish](README_Finnish.md), [French](README_French.md), **German**, [Greek](README_Greek.md), [Hungarian](README_Hungarian.md), [Indonesian](README_Indonesian.md), [Italian](README_Italian.md), [Korean](README_Korean.md), [Latvian](README_Latvian.md), [Lithuanian](README_Lithuanian.md), [Norwegian](README_Norwegian.md), [Polish](README_Polish.md), [Portuguese](README_Portuguese.md), [Romanian](README_Romanian.md), [Serbian (Latin)](README_Serbian_Latin.md), [Simplified Chinese](README_Chinese_Simplified.md), [Slovak](README_Slovak.md), [Slovenian](README_Slovenian.md), [Spanish](README_Spanish.md), [Swedish](README_Swedish.md), [Thai](README_Thai.md), [Traditional Chinese](README_Chinese_Traditional.md), [Turkish](README_Turkish.md), [Ukrainian](README_Ukrainian.md), [Vietnamese](README_Vietnamese.md)
+[English](README.md), [Bulgarian](README_Bulgarian.md), [Croatian](README_Croatian.md), [Czech](README_Czech.md), [Danish](README_Danish.md), [Dutch](README_Dutch.md), [Estonian](README_Estonian.md), [Finnish](README_Finnish.md), [French](README_French.md), **German**, [Greek](README_Greek.md), [Hungarian](README_Hungarian.md), [Indonesian](README_Indonesian.md), [Italian](README_Italian.md), [Japanese](README_Japanese.md), [Korean](README_Korean.md), [Latvian](README_Latvian.md), [Lithuanian](README_Lithuanian.md), [Norwegian](README_Norwegian.md), [Polish](README_Polish.md), [Portuguese](README_Portuguese.md), [Romanian](README_Romanian.md), [Serbian (Latin)](README_Serbian_Latin.md), [Simplified Chinese](README_Chinese_Simplified.md), [Slovak](README_Slovak.md), [Slovenian](README_Slovenian.md), [Spanish](README_Spanish.md), [Swedish](README_Swedish.md), [Thai](README_Thai.md), [Traditional Chinese](README_Chinese_Traditional.md), [Turkish](README_Turkish.md), [Ukrainian](README_Ukrainian.md), [Vietnamese](README_Vietnamese.md)
 
 </details>
 
