@@ -28,14 +28,12 @@ button[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
 .preferences select{max-width:150px;padding:8px 10px;min-height:40px;background:transparent}
 .languages{position:relative}
 .languages summary{list-style:none;cursor:pointer;padding:9px 8px;white-space:nowrap}
-.languages>summary::after,.other-languages summary::after{content:"";display:inline-block;width:6px;height:6px;margin:0 2px 3px 8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
-.languages[open]>summary::after,.other-languages[open] summary::after{transform:translateY(3px) rotate(225deg)}
+.languages>summary::after{content:"";display:inline-block;width:6px;height:6px;margin:0 2px 3px 8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.languages[open]>summary::after{transform:translateY(3px) rotate(225deg)}
 .languages summary::-webkit-details-marker{display:none}
-.languages nav{position:absolute;right:0;top:48px;width:min(460px,calc(100vw - 32px));padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);z-index:20;max-height:75vh;overflow:auto}
+.languages nav{position:absolute;right:0;top:48px;width:min(460px,calc(100vw - 32px));padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));z-index:20;max-height:75vh;overflow:auto}
 .languages a{display:block;padding:7px 12px;border-radius:6px}
-body .languages .other-languages summary{display:block;min-height:0;padding:7px 12px;border-radius:6px}
-.other-languages div{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));margin-top:4px;padding-top:4px;border-top:1px solid var(--line)}
-.languages a:hover,.other-languages summary:hover,.languages a[aria-current]{background:var(--soft)}
+.languages a:hover,.languages a[aria-current]{background:var(--soft)}
 .eyebrow{letter-spacing:.15em;font-size:12px;font-weight:700;line-height:1.7;color:var(--muted);display:block}
 .hero-actions{display:flex;align-items:center;flex-wrap:wrap;gap:28px;margin-top:30px}
 .button{display:inline-flex;align-items:center;justify-content:center;gap:28px;padding:15px 23px;border-radius:8px;font-weight:600;font-size:15px}
