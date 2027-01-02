@@ -1,6 +1,6 @@
 # <img src="README_Image/LargeIcon.png" width="60" height="60" alt="ícone" align="left" />WindowTabs <br>(Standard-Software edition)
 
-**Idioma:** [English](README.md) · [日本語](README_Japanese.md) · [简体中文](README_Chinese_Simplified.md) · [繁體中文](README_Chinese_Traditional.md) · [한국어](README_Korean.md) · [Deutsch](README_German.md) · [Français](README_French.md) · [Español](README_Spanish.md) · **Português** · [Italiano](README_Italian.md)
+**Idioma:** [English](README.md) · [日本語](README_Japanese.md) · [简体中文](README_Chinese_Simplified.md) · [繁體中文](README_Chinese_Traditional.md) · [한국어](README_Korean.md) · [Français](README_French.md) · [Deutsch](README_German.md) · [Italiano](README_Italian.md) · [Español](README_Spanish.md) · **Português** · [Türkçe](README_Turkish.md) · [Polski](README_Polish.md) · [Tiếng Việt](README_Vietnamese.md) · [Bahasa Indonesia](README_Indonesian.md) · [Nederlands](README_Dutch.md) · [Svenska](README_Swedish.md) · [Dansk](README_Danish.md) · [Norsk](README_Norwegian.md) · [Suomi](README_Finnish.md) · [Čeština](README_Czech.md) · [Slovenčina](README_Slovak.md) · [Magyar](README_Hungarian.md) · [Română](README_Romanian.md) · [Ελληνικά](README_Greek.md) · [Български](README_Bulgarian.md) · [Hrvatski](README_Croatian.md) · [Srpski](README_Serbian_Latin.md) · [Slovenščina](README_Slovenian.md) · [Українська](README_Ukrainian.md) · [Eesti](README_Estonian.md) · [Latviešu](README_Latvian.md) · [Lietuvių](README_Lithuanian.md) · [ไทย](README_Thai.md)
 
 ![Guias](README_Image/Tabs.png)
 
@@ -121,7 +121,7 @@ O Agrupamento automático reúne janelas do mesmo aplicativo; categorias iguais 
 
 | Um monitor, Padrão | Dois monitores, 70% |
 | --- | --- |
-| <img src="README_Image/SnapPanelOneDisplay_Portuguese.png" width="361" alt="Painel de ajuste com um monitor: Padrão, metade esquerda"> | <img src="README_Image/SnapPanelTwoDisplays_Portuguese.png" width="428" alt="Painel de ajuste com dois monitores: 70%, lado direito do segundo monitor"> |
+| <img src="README_Image/SnapPanelOneDisplay.png" width="361" alt="Painel de ajuste com um monitor: Padrão, metade esquerda"> | <img src="README_Image/SnapPanelTwoDisplays.png" width="428" alt="Painel de ajuste com dois monitores: 70%, lado direito do segundo monitor"> |
 
 - Escolha o destino em um mapa dos monitores para posicionar o grupo de guias.
 - Alterne entre Mover, Padrão, 90%, 70%, 50% e 30%.
@@ -130,7 +130,7 @@ O Agrupamento automático reúne janelas do mesmo aplicativo; categorias iguais 
 
 ### Mover para um grupo de guias escolhido
 
-![Unir a outro grupo de guias](README_Image/MoveTabGroupToGroup_Portuguese.png)
+![Unir a outro grupo de guias](README_Image/MoveTabGroupToGroup.png)
 
 - Una um grupo de guias a outro grupo de sua escolha.
 - Desanexe as guias selecionadas e escolha onde colocá-las ou una-as a outro grupo de sua escolha.
@@ -148,7 +148,7 @@ O Agrupamento automático reúne janelas do mesmo aplicativo; categorias iguais 
 
 - Fixe guias: elas ficam na extremidade esquerda das bordas superior e inferior, e na extremidade superior das bordas esquerda e direita.
 
-<img src="README_Image/PinnedColorTab_Portuguese.png" width="558" alt="Menu de cores das guias">
+<img src="README_Image/PinnedColorTab.png" width="558" alt="Menu de cores das guias">
 
 - Atribua uma cor às guias e escolha se ela aparece no fundo, no sublinhado ou na borda.
 
@@ -203,7 +203,7 @@ O Agrupamento automático reúne janelas do mesmo aplicativo; categorias iguais 
 
 ### Menu da bandeja e idiomas
 
-![Menu da bandeja](README_Image/TaskTrayMenuImage_Portuguese.png)
+![Menu da bandeja](README_Image/TaskTrayMenuImage.png)
 
 - Use o menu da bandeja para mudar de idioma, desativar as guias temporariamente ou verificar atualizações. A mudança de idioma não exige reinicialização.
 - Enquanto está em execução, o WindowTabs verifica novas versões aproximadamente a cada 10 horas e avisa quando há uma disponível (desative em [Verificar atualizações automaticamente], na página [Geral] das configurações). A atualização inicia o instalador MSI ou substitui o executável da versão ZIP e reinicia o programa.
@@ -223,29 +223,29 @@ O Agrupamento automático reúne janelas do mesmo aplicativo; categorias iguais 
 
 ### Guias nas quatro bordas
 
-![Configurações das guias](README_Image/SettingsAppearance_Portuguese.png)
+![Configurações das guias](README_Image/SettingsAppearance.png)
 
-![Opções de formato das guias](README_Image/SettingsAppearanceTabShape_Portuguese.png)
+![Opções de formato das guias](README_Image/SettingsAppearanceTabShape.png)
 
 - Defina estilos, tamanhos e alinhamento separadamente para cada borda.
 - As guias laterais permitem texto vertical ou horizontal, e as alterações são aplicadas sem reiniciar.
 
 ### Botões de ferramentas e botões das guias
 
-![Configurações dos botões de ferramentas e da barra de guias](README_Image/SettingsToolButtons_Portuguese.png)
+![Configurações dos botões de ferramentas e da barra de guias](README_Image/SettingsToolButtons.png)
 
-![Configurações dos botões das guias](README_Image/SettingsButtons_Portuguese.png)
+![Configurações dos botões das guias](README_Image/SettingsButtons.png)
 
 - Escolha a borda dos botões de ferramentas (menu do grupo [≡], configurações, ajuste e movimentação, e fechar todas as guias [x]) e marque em uma lista quais devem aparecer.
 - Escolha a ação do botão de fechar todas as guias e como exibir o botão de fechar nas guias e o botão de fixação nas guias fixadas.
 
 ### Modo escuro e temas de cores
 
-![Configurações de cores](README_Image/SettingsColor_Portuguese.png)
+![Configurações de cores](README_Image/SettingsColor.png)
 
-![Temas claros das guias](README_Image/SettingsColorThemeListLight_Portuguese.png)
+![Temas claros das guias](README_Image/SettingsColorThemeListLight.png)
 
-![Temas escuros das guias](README_Image/SettingsColorThemeListDark_Portuguese.png)
+![Temas escuros das guias](README_Image/SettingsColorThemeListDark.png)
 
 - Escolha um tema de cores em uma lista com prévias das guias.
 - Há 17 temas claros e 22 escuros predefinidos; o menu Ações permite escolher um aleatoriamente.
@@ -255,21 +255,21 @@ O Agrupamento automático reúne janelas do mesmo aplicativo; categorias iguais 
 
 ### Ajuste de janelas e ações do mouse
 
-![Configurações de interação](README_Image/SettingsInteraction_Portuguese.png)
+![Configurações de interação](README_Image/SettingsInteraction.png)
 
 ### Inicialização, visibilidade das guias e configurações gerais
 
-![Configurações gerais](README_Image/SettingsGeneral_Portuguese.png)
+![Configurações gerais](README_Image/SettingsGeneral.png)
 
 ### Teclas de atalho
 
-![Configurações das teclas de atalho](README_Image/SettingsShortcutKeys_Portuguese.png)
+![Configurações das teclas de atalho](README_Image/SettingsShortcutKeys.png)
 
 - Os atalhos de teclado só ficam ativos enquanto você opera uma janela à qual eles se aplicam.
 
 ## Arquivos de configuração e uso portátil
 
-![Configurações do sistema](README_Image/SettingsSystem_Portuguese.png)
+![Configurações do sistema](README_Image/SettingsSystem.png)
 
 - As configurações são salvas em `%APPDATA%\WindowTabs\WindowTabsSettings.json`.
 - Se esse arquivo não existir, o WindowTabs usa o `WindowTabsSettings.json` ao lado do exe.
@@ -293,7 +293,7 @@ O Agrupamento automático reúne janelas do mesmo aplicativo; categorias iguais 
 
 Os grupos de guias são salvos a cada 10 segundos e restaurados após reiniciar o WindowTabs ou o Windows. Em Espaço de trabalho, você pode salvar e recuperar posições, decorações, fixações, nomes e alinhamento.
 
-![Configurações do espaço de trabalho](README_Image/SettingsWorkspace_Portuguese.png)
+![Configurações do espaço de trabalho](README_Image/SettingsWorkspace.png)
 
 <details>
 <summary>Condições de restauração e áreas de trabalho virtuais</summary>

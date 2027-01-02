@@ -1,6 +1,6 @@
 # <img src="README_Image/LargeIcon.png" width="60" height="60" alt="icono" align="left" />WindowTabs <br>(Standard-Software edition)
 
-**Idioma:** [English](README.md) · [日本語](README_Japanese.md) · [简体中文](README_Chinese_Simplified.md) · [繁體中文](README_Chinese_Traditional.md) · [한국어](README_Korean.md) · [Deutsch](README_German.md) · [Français](README_French.md) · **Español** · [Português](README_Portuguese.md) · [Italiano](README_Italian.md)
+**Idioma:** [English](README.md) · [日本語](README_Japanese.md) · [简体中文](README_Chinese_Simplified.md) · [繁體中文](README_Chinese_Traditional.md) · [한국어](README_Korean.md) · [Français](README_French.md) · [Deutsch](README_German.md) · [Italiano](README_Italian.md) · **Español** · [Português](README_Portuguese.md) · [Türkçe](README_Turkish.md) · [Polski](README_Polish.md) · [Tiếng Việt](README_Vietnamese.md) · [Bahasa Indonesia](README_Indonesian.md) · [Nederlands](README_Dutch.md) · [Svenska](README_Swedish.md) · [Dansk](README_Danish.md) · [Norsk](README_Norwegian.md) · [Suomi](README_Finnish.md) · [Čeština](README_Czech.md) · [Slovenčina](README_Slovak.md) · [Magyar](README_Hungarian.md) · [Română](README_Romanian.md) · [Ελληνικά](README_Greek.md) · [Български](README_Bulgarian.md) · [Hrvatski](README_Croatian.md) · [Srpski](README_Serbian_Latin.md) · [Slovenščina](README_Slovenian.md) · [Українська](README_Ukrainian.md) · [Eesti](README_Estonian.md) · [Latviešu](README_Latvian.md) · [Lietuvių](README_Lithuanian.md) · [ไทย](README_Thai.md)
 
 ![Pestañas](README_Image/Tabs.png)
 
@@ -121,7 +121,7 @@ La opción «Agrupación automática» reúne las ventanas de una misma aplicaci
 
 | Una pantalla, Estándar | Dos pantallas, 70% |
 | --- | --- |
-| <img src="README_Image/SnapPanelOneDisplay_Spanish.png" width="361" alt="Panel de acoplamiento para una pantalla: Estándar, mitad izquierda"> | <img src="README_Image/SnapPanelTwoDisplays_Spanish.png" width="428" alt="Panel de acoplamiento para dos pantallas: 70 %, lado derecho de la segunda pantalla"> |
+| <img src="README_Image/SnapPanelOneDisplay.png" width="361" alt="Panel de acoplamiento para una pantalla: Estándar, mitad izquierda"> | <img src="README_Image/SnapPanelTwoDisplays.png" width="428" alt="Panel de acoplamiento para dos pantallas: 70 %, lado derecho de la segunda pantalla"> |
 
 - Elija un destino en un esquema de sus pantallas para colocar el grupo de pestañas.
 - Alterne entre Mover, Estándar, 90%, 70%, 50% y 30%.
@@ -130,7 +130,7 @@ La opción «Agrupación automática» reúne las ventanas de una misma aplicaci
 
 ### Mover a un grupo de pestañas elegido
 
-![Unir a otro grupo de pestañas](README_Image/MoveTabGroupToGroup_Spanish.png)
+![Unir a otro grupo de pestañas](README_Image/MoveTabGroupToGroup.png)
 
 - Una un grupo de pestañas a otro grupo de su elección.
 - Separe las pestañas seleccionadas y elija dónde colocarlas, o únalas a otro grupo de su elección.
@@ -148,7 +148,7 @@ La opción «Agrupación automática» reúne las ventanas de una misma aplicaci
 
 - Fije pestañas: se colocan en el extremo izquierdo de los bordes superior e inferior, y en la parte superior de los bordes laterales.
 
-<img src="README_Image/PinnedColorTab_Spanish.png" width="558" alt="Menú de colores de pestaña">
+<img src="README_Image/PinnedColorTab.png" width="558" alt="Menú de colores de pestaña">
 
 - Asigne un color a las pestañas y elija si se aplica al fondo, al subrayado o al borde.
 
@@ -203,7 +203,7 @@ La opción «Agrupación automática» reúne las ventanas de una misma aplicaci
 
 ### Menú del área de notificación e idiomas
 
-![Menú del área de notificación](README_Image/TaskTrayMenuImage_Spanish.png)
+![Menú del área de notificación](README_Image/TaskTrayMenuImage.png)
 
 - El menú del área de notificación permite cambiar de idioma, deshabilitar temporalmente las pestañas o buscar actualizaciones. El cambio de idioma no requiere reiniciar.
 - Mientras está en ejecución, WindowTabs busca nuevas versiones aproximadamente cada 10 horas y avisa si hay alguna disponible (se puede desactivar con [Buscar actualizaciones automáticamente] en [General]). La actualización inicia el instalador en la versión MSI, o sustituye el ejecutable y reinicia el programa en la versión ZIP.
@@ -223,29 +223,29 @@ La opción «Agrupación automática» reúne las ventanas de una misma aplicaci
 
 ### Pestañas en los cuatro bordes
 
-![Configuración de pestañas](README_Image/SettingsAppearance_Spanish.png)
+![Configuración de pestañas](README_Image/SettingsAppearance.png)
 
-![Opciones de forma de las pestañas](README_Image/SettingsAppearanceTabShape_Spanish.png)
+![Opciones de forma de las pestañas](README_Image/SettingsAppearanceTabShape.png)
 
 - Configure el estilo, el tamaño y la alineación de cada borde por separado.
 - Las pestañas laterales admiten texto vertical u horizontal, y los cambios se aplican sin reiniciar.
 
 ### Botones de herramientas y botones de las pestañas
 
-![Configuración de los botones de herramientas y la barra de pestañas](README_Image/SettingsToolButtons_Spanish.png)
+![Configuración de los botones de herramientas y la barra de pestañas](README_Image/SettingsToolButtons.png)
 
-![Configuración de los botones de las pestañas](README_Image/SettingsButtons_Spanish.png)
+![Configuración de los botones de las pestañas](README_Image/SettingsButtons.png)
 
 - Elija el borde en el que se muestran los botones de herramientas (menú del grupo [≡], configuración, acoplamiento y desplazamiento, y cerrar todas las pestañas [x]), y marque en una lista cuáles desea mostrar.
 - Elija qué ocurre al pulsar el botón de cerrar todas las pestañas y cómo se muestran el botón de cierre de las pestañas y el botón de chincheta de las pestañas fijadas.
 
 ### Modo oscuro y temas de colores
 
-![Configuración de colores](README_Image/SettingsColor_Spanish.png)
+![Configuración de colores](README_Image/SettingsColor.png)
 
-![Temas claros para las pestañas](README_Image/SettingsColorThemeListLight_Spanish.png)
+![Temas claros para las pestañas](README_Image/SettingsColorThemeListLight.png)
 
-![Temas oscuros para las pestañas](README_Image/SettingsColorThemeListDark_Spanish.png)
+![Temas oscuros para las pestañas](README_Image/SettingsColorThemeListDark.png)
 
 - Elija un tema de colores en una lista con vistas previas de las pestañas.
 - Se incluyen 17 temas claros y 22 oscuros; el menú «Acciones» también permite elegir uno al azar.
@@ -255,21 +255,21 @@ La opción «Agrupación automática» reúne las ventanas de una misma aplicaci
 
 ### Acoplamiento y acciones del ratón
 
-![Configuración de interacción](README_Image/SettingsInteraction_Spanish.png)
+![Configuración de interacción](README_Image/SettingsInteraction.png)
 
 ### Inicio, visibilidad de pestañas y configuración general
 
-![Configuración general](README_Image/SettingsGeneral_Spanish.png)
+![Configuración general](README_Image/SettingsGeneral.png)
 
 ### Teclas de acceso rápido
 
-![Configuración de teclas de acceso rápido](README_Image/SettingsShortcutKeys_Spanish.png)
+![Configuración de teclas de acceso rápido](README_Image/SettingsShortcutKeys.png)
 
 - Las teclas de acceso rápido solo están activas mientras se utiliza una ventana a la que se aplican.
 
 ## Archivos de configuración y uso portátil
 
-![Configuración del sistema](README_Image/SettingsSystem_Spanish.png)
+![Configuración del sistema](README_Image/SettingsSystem.png)
 
 - La configuración se guarda en `%APPDATA%\WindowTabs\WindowTabsSettings.json`.
 - Si ese archivo no existe, WindowTabs utiliza `WindowTabsSettings.json` junto al ejecutable.
@@ -293,7 +293,7 @@ La opción «Agrupación automática» reúne las ventanas de una misma aplicaci
 
 Los grupos de pestañas se guardan cada 10 segundos y se restauran al reiniciar WindowTabs o Windows. «Espacio de trabajo» permite guardar y recuperar disposiciones, decoraciones, pestañas fijadas, nombres y alineaciones.
 
-![Configuración del espacio de trabajo](README_Image/SettingsWorkspace_Spanish.png)
+![Configuración del espacio de trabajo](README_Image/SettingsWorkspace.png)
 
 <details>
 <summary>Condiciones de restauración y escritorios virtuales</summary>

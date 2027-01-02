@@ -1,6 +1,6 @@
 # <img src="README_Image/LargeIcon.png" width="60" height="60" alt="圖示" align="left" />WindowTabs <br>(Standard-Software edition)
 
-**語言：** [English](README.md) · [日本語](README_Japanese.md) · [简体中文](README_Chinese_Simplified.md) · **繁體中文** · [한국어](README_Korean.md) · [Deutsch](README_German.md) · [Français](README_French.md) · [Español](README_Spanish.md) · [Português](README_Portuguese.md) · [Italiano](README_Italian.md)
+**語言：**[English](README.md) · [日本語](README_Japanese.md) · [简体中文](README_Chinese_Simplified.md) · **繁體中文** · [한국어](README_Korean.md) · [Français](README_French.md) · [Deutsch](README_German.md) · [Italiano](README_Italian.md) · [Español](README_Spanish.md) · [Português](README_Portuguese.md) · [Türkçe](README_Turkish.md) · [Polski](README_Polish.md) · [Tiếng Việt](README_Vietnamese.md) · [Bahasa Indonesia](README_Indonesian.md) · [Nederlands](README_Dutch.md) · [Svenska](README_Swedish.md) · [Dansk](README_Danish.md) · [Norsk](README_Norwegian.md) · [Suomi](README_Finnish.md) · [Čeština](README_Czech.md) · [Slovenčina](README_Slovak.md) · [Magyar](README_Hungarian.md) · [Română](README_Romanian.md) · [Ελληνικά](README_Greek.md) · [Български](README_Bulgarian.md) · [Hrvatski](README_Croatian.md) · [Srpski](README_Serbian_Latin.md) · [Slovenščina](README_Slovenian.md) · [Українська](README_Ukrainian.md) · [Eesti](README_Estonian.md) · [Latviešu](README_Latvian.md) · [Lietuvių](README_Lithuanian.md) · [ไทย](README_Thai.md)
 
 ![分頁](README_Image/Tabs.png)
 
@@ -121,7 +121,7 @@ WindowTabs Standard-Software edition 除了能在視窗上下左右放置分頁�
 
 | 單顯示器，標準 | 雙顯示器，70% |
 | --- | --- |
-| <img src="README_Image/SnapPanelOneDisplay_Chinese_Traditional.png" width="361" alt="單顯示器的貼靠面板：標準模式，選取左半邊螢幕"> | <img src="README_Image/SnapPanelTwoDisplays_Chinese_Traditional.png" width="428" alt="雙顯示器的貼靠面板：70% 模式，選取第二台顯示器的右側"> |
+| <img src="README_Image/SnapPanelOneDisplay.png" width="361" alt="單顯示器的貼靠面板：標準模式，選取左半邊螢幕"> | <img src="README_Image/SnapPanelTwoDisplays.png" width="428" alt="雙顯示器的貼靠面板：70% 模式，選取第二台顯示器的右側"> |
 
 - 在顯示器排列圖中選擇目標位置，即可放置分頁群組。
 - 可在「移動」、「標準」、90%、70%、50% 和 30% 之間切換。
@@ -130,7 +130,7 @@ WindowTabs Standard-Software edition 除了能在視窗上下左右放置分頁�
 
 ### 移至指定分頁群組
 
-![合併到其他分頁群組](README_Image/MoveTabGroupToGroup_Chinese_Traditional.png)
+![合併到其他分頁群組](README_Image/MoveTabGroupToGroup.png)
 
 - 可以將一個分頁群組合併到指定的另一個分頁群組。
 - 可以分離多個選取的分頁並指定放置位置，也可以將它們合併到指定分頁群組。
@@ -148,7 +148,7 @@ WindowTabs Standard-Software edition 除了能在視窗上下左右放置分頁�
 
 - 可以釘選分頁。釘選的分頁在上方和下方排列於最左端，在左右兩側排列於最上端。
 
-<img src="README_Image/PinnedColorTab_Chinese_Traditional.png" width="558" alt="分頁顏色選單">
+<img src="README_Image/PinnedColorTab.png" width="558" alt="分頁顏色選單">
 
 - 可以為分頁設定顏色，並選擇以背景、底線或邊框的方式顯示。
 
@@ -203,7 +203,7 @@ WindowTabs Standard-Software edition 除了能在視窗上下左右放置分頁�
 
 ### 系統匣選單與支援的語言
 
-![系統匣選單](README_Image/TaskTrayMenuImage_Chinese_Traditional.png)
+![系統匣選單](README_Image/TaskTrayMenuImage.png)
 
 - 可透過系統匣選單切換語言、暫時停用分頁或檢查更新。切換語言無須重新啟動。
 - 執行期間，WindowTabs 大約每 10 小時自動檢查一次新版本，有更新時會通知您（可在「一般」設定中關閉「自動檢查最新版本」）。更新時，MSI 版會啟動安裝程式，ZIP 版則替換 exe 並重新啟動。
@@ -223,29 +223,29 @@ WindowTabs Standard-Software edition 除了能在視窗上下左右放置分頁�
 
 ### 四條邊的分頁設定
 
-![分頁設定](README_Image/SettingsAppearance_Chinese_Traditional.png)
+![分頁設定](README_Image/SettingsAppearance.png)
 
-![分頁樣式選項](README_Image/SettingsAppearanceTabShape_Chinese_Traditional.png)
+![分頁樣式選項](README_Image/SettingsAppearanceTabShape.png)
 
 - 可以分別設定每條邊的樣式、大小和對齊方式。
 - 左右兩側的分頁支援直排和橫排文字，修改後無須重新啟動即可生效。
 
 ### 工具按鈕與分頁按鈕設定
 
-![工具按鈕與分頁列設定](README_Image/SettingsToolButtons_Chinese_Traditional.png)
+![工具按鈕與分頁列設定](README_Image/SettingsToolButtons.png)
 
-![分頁按鈕設定](README_Image/SettingsButtons_Chinese_Traditional.png)
+![分頁按鈕設定](README_Image/SettingsButtons.png)
 
 - 在附有核取方塊的清單中，可選擇工具按鈕的顯示位置和要顯示的按鈕，包括群組選單按鈕 [≡]、設定按鈕、貼靠和移動按鈕，以及關閉所有分頁按鈕 [x]。
 - 可以設定按一下關閉所有分頁按鈕時的動作，以及分頁關閉按鈕和釘選分頁上的圖釘按鈕的顯示方式。
 
 ### 深色模式與顏色主題
 
-![色彩設定](README_Image/SettingsColor_Chinese_Traditional.png)
+![色彩設定](README_Image/SettingsColor.png)
 
-![淺色分頁主題](README_Image/SettingsColorThemeListLight_Chinese_Traditional.png)
+![淺色分頁主題](README_Image/SettingsColorThemeListLight.png)
 
-![深色分頁主題](README_Image/SettingsColorThemeListDark_Chinese_Traditional.png)
+![深色分頁主題](README_Image/SettingsColorThemeListDark.png)
 
 - 可以在附有分頁預覽的清單中選擇顏色主題。
 - 內建 17 個淺色主題和 22 個深色主題；也可透過「操作」選單隨機選擇。
@@ -255,21 +255,21 @@ WindowTabs Standard-Software edition 除了能在視窗上下左右放置分頁�
 
 ### 貼靠與滑鼠操作設定
 
-![互動設定](README_Image/SettingsInteraction_Chinese_Traditional.png)
+![互動設定](README_Image/SettingsInteraction.png)
 
 ### 啟動、分頁顯示與一般設定
 
-![一般設定](README_Image/SettingsGeneral_Chinese_Traditional.png)
+![一般設定](README_Image/SettingsGeneral.png)
 
 ### 快速鍵
 
-![快速鍵設定](README_Image/SettingsShortcutKeys_Chinese_Traditional.png)
+![快速鍵設定](README_Image/SettingsShortcutKeys.png)
 
 - 快速鍵僅在操作目標視窗時生效。
 
 ## 設定檔與可攜式使用
 
-![系統設定](README_Image/SettingsSystem_Chinese_Traditional.png)
+![系統設定](README_Image/SettingsSystem.png)
 
 - 設定儲存在 `%APPDATA%\WindowTabs\WindowTabsSettings.json`。
 - 如果該檔案不存在，WindowTabs 會使用 exe 所在資料夾中的 `WindowTabsSettings.json`。
@@ -293,7 +293,7 @@ WindowTabs Standard-Software edition 除了能在視窗上下左右放置分頁�
 
 分頁群組每 10 秒儲存一次，在 WindowTabs 或 Windows 重新啟動後會自動還原。「工作區」可儲存並重新載入配置、裝飾、釘選狀態、名稱和對齊方式。
 
-![工作區設定](README_Image/SettingsWorkspace_Chinese_Traditional.png)
+![工作區設定](README_Image/SettingsWorkspace.png)
 
 <details>
 <summary>還原條件與虛擬桌面</summary>

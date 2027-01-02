@@ -1,6 +1,6 @@
 # <img src="README_Image/LargeIcon.png" width="60" height="60" alt="icône" align="left" />WindowTabs <br>(Standard-Software edition)
 
-**Langue :** [English](README.md) · [日本語](README_Japanese.md) · [简体中文](README_Chinese_Simplified.md) · [繁體中文](README_Chinese_Traditional.md) · [한국어](README_Korean.md) · [Deutsch](README_German.md) · **Français** · [Español](README_Spanish.md) · [Português](README_Portuguese.md) · [Italiano](README_Italian.md)
+**Langue :** [English](README.md) · [日本語](README_Japanese.md) · [简体中文](README_Chinese_Simplified.md) · [繁體中文](README_Chinese_Traditional.md) · [한국어](README_Korean.md) · **Français** · [Deutsch](README_German.md) · [Italiano](README_Italian.md) · [Español](README_Spanish.md) · [Português](README_Portuguese.md) · [Türkçe](README_Turkish.md) · [Polski](README_Polish.md) · [Tiếng Việt](README_Vietnamese.md) · [Bahasa Indonesia](README_Indonesian.md) · [Nederlands](README_Dutch.md) · [Svenska](README_Swedish.md) · [Dansk](README_Danish.md) · [Norsk](README_Norwegian.md) · [Suomi](README_Finnish.md) · [Čeština](README_Czech.md) · [Slovenčina](README_Slovak.md) · [Magyar](README_Hungarian.md) · [Română](README_Romanian.md) · [Ελληνικά](README_Greek.md) · [Български](README_Bulgarian.md) · [Hrvatski](README_Croatian.md) · [Srpski](README_Serbian_Latin.md) · [Slovenščina](README_Slovenian.md) · [Українська](README_Ukrainian.md) · [Eesti](README_Estonian.md) · [Latviešu](README_Latvian.md) · [Lietuvių](README_Lithuanian.md) · [ไทย](README_Thai.md)
 
 ![Onglets](README_Image/Tabs.png)
 
@@ -121,7 +121,7 @@ L’option « Regroupement automatique » réunit les fenêtres d’une même ap
 
 | Un écran, Standard | Deux écrans, 70% |
 | --- | --- |
-| <img src="README_Image/SnapPanelOneDisplay_French.png" width="361" alt="Panneau d’ancrage pour un écran : Standard, moitié gauche"> | <img src="README_Image/SnapPanelTwoDisplays_French.png" width="428" alt="Panneau d’ancrage pour deux écrans : 70 %, côté droit du deuxième écran"> |
+| <img src="README_Image/SnapPanelOneDisplay.png" width="361" alt="Panneau d’ancrage pour un écran : Standard, moitié gauche"> | <img src="README_Image/SnapPanelTwoDisplays.png" width="428" alt="Panneau d’ancrage pour deux écrans : 70 %, côté droit du deuxième écran"> |
 
 - Choisissez une destination sur un schéma de vos écrans pour y placer le groupe d’onglets.
 - Passez d’un mode à l’autre : Déplacer, Standard, 90%, 70%, 50% ou 30%.
@@ -130,7 +130,7 @@ L’option « Regroupement automatique » réunit les fenêtres d’une même ap
 
 ### Déplacer vers un groupe d’onglets choisi
 
-![Rattacher à un autre groupe d’onglets](README_Image/MoveTabGroupToGroup_French.png)
+![Rattacher à un autre groupe d’onglets](README_Image/MoveTabGroupToGroup.png)
 
 - Rattachez un groupe d’onglets à un autre groupe de votre choix.
 - Détachez les onglets sélectionnés et choisissez leur position, ou rattachez-les à un groupe de votre choix.
@@ -148,7 +148,7 @@ L’option « Regroupement automatique » réunit les fenêtres d’une même ap
 
 - Épinglez les onglets : ils se placent à l’extrémité gauche sur les bords du haut et du bas, et en haut sur les bords latéraux.
 
-<img src="README_Image/PinnedColorTab_French.png" width="558" alt="Menu de couleur des onglets">
+<img src="README_Image/PinnedColorTab.png" width="558" alt="Menu de couleur des onglets">
 
 - Attribuez une couleur aux onglets et choisissez de l’appliquer au fond, au soulignement ou à la bordure.
 
@@ -203,7 +203,7 @@ L’option « Regroupement automatique » réunit les fenêtres d’une même ap
 
 ### Menu de la zone de notification et langues
 
-![Menu de la zone de notification](README_Image/TaskTrayMenuImage_French.png)
+![Menu de la zone de notification](README_Image/TaskTrayMenuImage.png)
 
 - Le menu de la zone de notification permet de changer de langue, de désactiver temporairement les onglets ou de rechercher une mise à jour. Le changement de langue ne nécessite aucun redémarrage.
 - Pendant son fonctionnement, WindowTabs recherche une nouvelle version environ toutes les 10 heures et vous avertit si une mise à jour est disponible (désactivation possible avec [Rechercher automatiquement les mises à jour] dans [Général]). La mise à jour lance le programme d’installation pour la version MSI, ou remplace l’exécutable et redémarre le programme pour la version ZIP.
@@ -223,29 +223,29 @@ L’option « Regroupement automatique » réunit les fenêtres d’une même ap
 
 ### Onglets sur les quatre bords
 
-![Paramètres des onglets](README_Image/SettingsAppearance_French.png)
+![Paramètres des onglets](README_Image/SettingsAppearance.png)
 
-![Choix de formes d’onglets](README_Image/SettingsAppearanceTabShape_French.png)
+![Choix de formes d’onglets](README_Image/SettingsAppearanceTabShape.png)
 
 - Réglez le style, la taille et l’alignement séparément pour chaque bord.
 - Les onglets latéraux permettent une écriture verticale ou horizontale ; les modifications s’appliquent sans redémarrage.
 
 ### Boutons outils et boutons des onglets
 
-![Paramètres des boutons outils et de la barre d’onglets](README_Image/SettingsToolButtons_French.png)
+![Paramètres des boutons outils et de la barre d’onglets](README_Image/SettingsToolButtons.png)
 
-![Paramètres des boutons des onglets](README_Image/SettingsButtons_French.png)
+![Paramètres des boutons des onglets](README_Image/SettingsButtons.png)
 
 - Choisissez le bord où afficher les boutons outils (menu du groupe [≡], paramètres, ancrage et déplacement, fermeture de tous les onglets [x]), puis cochez dans une liste ceux à afficher.
 - Choisissez l’action du bouton de fermeture de tous les onglets, ainsi que l’affichage du bouton de fermeture des onglets et du bouton d’épinglage des onglets épinglés.
 
 ### Mode sombre et thèmes de couleurs
 
-![Paramètres des couleurs](README_Image/SettingsColor_French.png)
+![Paramètres des couleurs](README_Image/SettingsColor.png)
 
-![Thèmes clairs pour les onglets](README_Image/SettingsColorThemeListLight_French.png)
+![Thèmes clairs pour les onglets](README_Image/SettingsColorThemeListLight.png)
 
-![Thèmes sombres pour les onglets](README_Image/SettingsColorThemeListDark_French.png)
+![Thèmes sombres pour les onglets](README_Image/SettingsColorThemeListDark.png)
 
 - Choisissez un thème de couleurs dans une liste avec aperçu des onglets.
 - 17 thèmes clairs et 22 thèmes sombres sont fournis ; le menu « Actions » permet aussi d’en choisir un au hasard.
@@ -255,21 +255,21 @@ L’option « Regroupement automatique » réunit les fenêtres d’une même ap
 
 ### Ancrage et actions de la souris
 
-![Paramètres des interactions](README_Image/SettingsInteraction_French.png)
+![Paramètres des interactions](README_Image/SettingsInteraction.png)
 
 ### Démarrage, visibilité des onglets et paramètres généraux
 
-![Paramètres généraux](README_Image/SettingsGeneral_French.png)
+![Paramètres généraux](README_Image/SettingsGeneral.png)
 
 ### Raccourcis clavier
 
-![Paramètres des raccourcis clavier](README_Image/SettingsShortcutKeys_French.png)
+![Paramètres des raccourcis clavier](README_Image/SettingsShortcutKeys.png)
 
 - Les raccourcis clavier ne sont actifs que lorsque vous utilisez une fenêtre concernée.
 
 ## Fichiers de paramètres et utilisation portable
 
-![Paramètres système](README_Image/SettingsSystem_French.png)
+![Paramètres système](README_Image/SettingsSystem.png)
 
 - Les paramètres sont enregistrés dans `%APPDATA%\WindowTabs\WindowTabsSettings.json`.
 - En l’absence de ce fichier, WindowTabs utilise `WindowTabsSettings.json` placé à côté de l’exécutable.
@@ -293,7 +293,7 @@ L’option « Regroupement automatique » réunit les fenêtres d’une même ap
 
 Les groupes d’onglets sont enregistrés toutes les 10 secondes et restaurés après le redémarrage de WindowTabs ou de Windows. « Espace de travail » permet d’enregistrer et de rappeler les dispositions, décorations, épingles, noms et alignements.
 
-![Paramètres de l’espace de travail](README_Image/SettingsWorkspace_French.png)
+![Paramètres de l’espace de travail](README_Image/SettingsWorkspace.png)
 
 <details>
 <summary>Conditions de restauration et bureaux virtuels</summary>

@@ -1,6 +1,6 @@
 # <img src="README_Image/LargeIcon.png" width="60" height="60" alt="icon" align="left" />WindowTabs <br>(Standard-Software edition)
 
-**Language:** [English](README.md) · **日本語** · [简体中文](README_Chinese_Simplified.md) · [繁體中文](README_Chinese_Traditional.md) · [한국어](README_Korean.md) · [Deutsch](README_German.md) · [Français](README_French.md) · [Español](README_Spanish.md) · [Português](README_Portuguese.md) · [Italiano](README_Italian.md)
+**Language:** [English](README.md) · **日本語** · [简体中文](README_Chinese_Simplified.md) · [繁體中文](README_Chinese_Traditional.md) · [한국어](README_Korean.md) · [Français](README_French.md) · [Deutsch](README_German.md) · [Italiano](README_Italian.md) · [Español](README_Spanish.md) · [Português](README_Portuguese.md) · [Türkçe](README_Turkish.md) · [Polski](README_Polish.md) · [Tiếng Việt](README_Vietnamese.md) · [Bahasa Indonesia](README_Indonesian.md) · [Nederlands](README_Dutch.md) · [Svenska](README_Swedish.md) · [Dansk](README_Danish.md) · [Norsk](README_Norwegian.md) · [Suomi](README_Finnish.md) · [Čeština](README_Czech.md) · [Slovenčina](README_Slovak.md) · [Magyar](README_Hungarian.md) · [Română](README_Romanian.md) · [Ελληνικά](README_Greek.md) · [Български](README_Bulgarian.md) · [Hrvatski](README_Croatian.md) · [Srpski](README_Serbian_Latin.md) · [Slovenščina](README_Slovenian.md) · [Українська](README_Ukrainian.md) · [Eesti](README_Estonian.md) · [Latviešu](README_Latvian.md) · [Lietuvių](README_Lithuanian.md) · [ไทย](README_Thai.md)
 
 ![Tabs](README_Image/Tabs.png)
 

@@ -1,6 +1,6 @@
 # <img src="README_Image/LargeIcon.png" width="60" height="60" alt="图标" align="left" />WindowTabs <br>(Standard-Software edition)
 
-**语言：** [English](README.md) · [日本語](README_Japanese.md) · **简体中文** · [繁體中文](README_Chinese_Traditional.md) · [한국어](README_Korean.md) · [Deutsch](README_German.md) · [Français](README_French.md) · [Español](README_Spanish.md) · [Português](README_Portuguese.md) · [Italiano](README_Italian.md)
+**语言：**[English](README.md) · [日本語](README_Japanese.md) · **简体中文** · [繁體中文](README_Chinese_Traditional.md) · [한국어](README_Korean.md) · [Français](README_French.md) · [Deutsch](README_German.md) · [Italiano](README_Italian.md) · [Español](README_Spanish.md) · [Português](README_Portuguese.md) · [Türkçe](README_Turkish.md) · [Polski](README_Polish.md) · [Tiếng Việt](README_Vietnamese.md) · [Bahasa Indonesia](README_Indonesian.md) · [Nederlands](README_Dutch.md) · [Svenska](README_Swedish.md) · [Dansk](README_Danish.md) · [Norsk](README_Norwegian.md) · [Suomi](README_Finnish.md) · [Čeština](README_Czech.md) · [Slovenčina](README_Slovak.md) · [Magyar](README_Hungarian.md) · [Română](README_Romanian.md) · [Ελληνικά](README_Greek.md) · [Български](README_Bulgarian.md) · [Hrvatski](README_Croatian.md) · [Srpski](README_Serbian_Latin.md) · [Slovenščina](README_Slovenian.md) · [Українська](README_Ukrainian.md) · [Eesti](README_Estonian.md) · [Latviešu](README_Latvian.md) · [Lietuvių](README_Lithuanian.md) · [ไทย](README_Thai.md)
 
 ![标签页](README_Image/Tabs.png)
 
@@ -121,7 +121,7 @@ WindowTabs Standard-Software edition 除了能在窗口上下左右放置标签�
 
 | 单显示器，标准 | 双显示器，70% |
 | --- | --- |
-| <img src="README_Image/SnapPanelOneDisplay_Chinese_Simplified.png" width="361" alt="单显示器的贴靠面板：标准模式，选中左半屏"> | <img src="README_Image/SnapPanelTwoDisplays_Chinese_Simplified.png" width="428" alt="双显示器的贴靠面板：70% 模式，选中第二台显示器的右侧"> |
+| <img src="README_Image/SnapPanelOneDisplay.png" width="361" alt="单显示器的贴靠面板：标准模式，选中左半屏"> | <img src="README_Image/SnapPanelTwoDisplays.png" width="428" alt="双显示器的贴靠面板：70% 模式，选中第二台显示器的右侧"> |
 
 - 在显示器布局图中选择目标位置，即可放置标签组。
 - 可在“移动”、“标准”、90%、70%、50% 和 30% 之间切换。
@@ -130,7 +130,7 @@ WindowTabs Standard-Software edition 除了能在窗口上下左右放置标签�
 
 ### 移至指定标签组
 
-![合并到其他标签组](README_Image/MoveTabGroupToGroup_Chinese_Simplified.png)
+![合并到其他标签组](README_Image/MoveTabGroupToGroup.png)
 
 - 可以将一个标签组合并到指定的另一个标签组。
 - 可以分离多个选中的标签页并指定放置位置，也可以将它们合并到指定标签组。
@@ -148,7 +148,7 @@ WindowTabs Standard-Software edition 除了能在窗口上下左右放置标签�
 
 - 可以固定标签页。固定的标签页在顶部和底部排列于最左端，在左右两侧排列于最上端。
 
-<img src="README_Image/PinnedColorTab_Chinese_Simplified.png" width="558" alt="标签页颜色菜单">
+<img src="README_Image/PinnedColorTab.png" width="558" alt="标签页颜色菜单">
 
 - 可以为标签页设置颜色，并选择以背景、下划线或边框的方式显示。
 
@@ -203,7 +203,7 @@ WindowTabs Standard-Software edition 除了能在窗口上下左右放置标签�
 
 ### 托盘菜单与支持的语言
 
-![托盘菜单](README_Image/TaskTrayMenuImage_Chinese_Simplified.png)
+![托盘菜单](README_Image/TaskTrayMenuImage.png)
 
 - 可通过托盘菜单切换语言、临时停用标签页或检查更新。切换语言无须重启。
 - 运行期间，WindowTabs 大约每 10 小时自动检查一次新版本，有更新时会通知您（可在“常规”设置中关闭“自动检查最新版本”）。更新时，MSI 版会启动安装程序，ZIP 版则替换 exe 并重启。
@@ -223,29 +223,29 @@ WindowTabs Standard-Software edition 除了能在窗口上下左右放置标签�
 
 ### 四条边的标签页设置
 
-![标签页设置](README_Image/SettingsAppearance_Chinese_Simplified.png)
+![标签页设置](README_Image/SettingsAppearance.png)
 
-![标签页样式选项](README_Image/SettingsAppearanceTabShape_Chinese_Simplified.png)
+![标签页样式选项](README_Image/SettingsAppearanceTabShape.png)
 
 - 可以分别设置每条边的样式、大小和对齐方式。
 - 左右两侧的标签页支持竖排和横排文字，修改后无须重启即可生效。
 
 ### 工具按钮与标签页按钮设置
 
-![工具按钮和标签栏设置](README_Image/SettingsToolButtons_Chinese_Simplified.png)
+![工具按钮和标签栏设置](README_Image/SettingsToolButtons.png)
 
-![标签按钮设置](README_Image/SettingsButtons_Chinese_Simplified.png)
+![标签按钮设置](README_Image/SettingsButtons.png)
 
 - 在带复选框的列表中，可选择工具按钮的显示位置和要显示的按钮，包括标签组菜单按钮 [≡]、设置按钮、贴靠和移动按钮，以及关闭所有标签页按钮 [x]。
 - 可以设置单击关闭所有标签页按钮时的行为，以及标签页关闭按钮和固定标签页上的图钉按钮的显示方式。
 
 ### 深色模式与颜色主题
 
-![颜色设置](README_Image/SettingsColor_Chinese_Simplified.png)
+![颜色设置](README_Image/SettingsColor.png)
 
-![浅色标签页主题](README_Image/SettingsColorThemeListLight_Chinese_Simplified.png)
+![浅色标签页主题](README_Image/SettingsColorThemeListLight.png)
 
-![深色标签页主题](README_Image/SettingsColorThemeListDark_Chinese_Simplified.png)
+![深色标签页主题](README_Image/SettingsColorThemeListDark.png)
 
 - 可以在带标签页预览的列表中选择颜色主题。
 - 内置 17 个浅色主题和 22 个深色主题；也可通过“操作”菜单随机选择。
@@ -255,21 +255,21 @@ WindowTabs Standard-Software edition 除了能在窗口上下左右放置标签�
 
 ### 贴靠与鼠标操作设置
 
-![交互设置](README_Image/SettingsInteraction_Chinese_Simplified.png)
+![交互设置](README_Image/SettingsInteraction.png)
 
 ### 启动、标签页显示与常规设置
 
-![常规设置](README_Image/SettingsGeneral_Chinese_Simplified.png)
+![常规设置](README_Image/SettingsGeneral.png)
 
 ### 快捷键
 
-![快捷键设置](README_Image/SettingsShortcutKeys_Chinese_Simplified.png)
+![快捷键设置](README_Image/SettingsShortcutKeys.png)
 
 - 快捷键仅在操作目标窗口时生效。
 
 ## 设置文件与便携使用
 
-![系统设置](README_Image/SettingsSystem_Chinese_Simplified.png)
+![系统设置](README_Image/SettingsSystem.png)
 
 - 设置保存在 `%APPDATA%\WindowTabs\WindowTabsSettings.json`。
 - 如果该文件不存在，WindowTabs 会使用 exe 所在文件夹中的 `WindowTabsSettings.json`。
@@ -293,7 +293,7 @@ WindowTabs Standard-Software edition 除了能在窗口上下左右放置标签�
 
 标签组每 10 秒保存一次，在 WindowTabs 或 Windows 重启后会自动恢复。“工作区”可保存并重新载入布局、装饰、固定状态、名称和对齐方式。
 
-![工作区设置](README_Image/SettingsWorkspace_Chinese_Simplified.png)
+![工作区设置](README_Image/SettingsWorkspace.png)
 
 <details>
 <summary>恢复条件与虚拟桌面</summary>
