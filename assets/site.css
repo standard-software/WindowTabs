@@ -29,7 +29,7 @@ button[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
 .languages{position:relative}
 .languages summary{list-style:none;cursor:pointer;padding:9px 8px}
 .languages summary::-webkit-details-marker{display:none}
-.languages nav{position:absolute;right:0;top:48px;width:200px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);display:grid;max-height:75vh;overflow:auto}
+.languages nav{position:absolute;right:0;top:48px;width:min(560px,calc(100vw - 32px));padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));z-index:20;max-height:75vh;overflow:auto}
 .languages a{padding:7px 12px;border-radius:6px}
 .languages a:hover,.languages a[aria-current]{background:var(--soft)}
 .eyebrow{letter-spacing:.15em;font-size:12px;font-weight:700;line-height:1.7;color:var(--muted);display:block}

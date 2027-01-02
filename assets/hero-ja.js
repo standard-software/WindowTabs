@@ -6,7 +6,7 @@
  const mode=()=>document.documentElement.dataset.theme==='dark'?'dark':'light';
  function select(button){
   const key=button.dataset.heroTheme; remembered[mode()]=key;
-  const url='../assets/shots/ja/h5-hero-'+key;
+  const url=gallery.querySelector('.image-link').getAttribute('href').replace(/h5-hero-.*$/,'h5-hero-')+key;
   gallery.querySelectorAll('source').forEach(s=>{s.srcset=url+(s.media.includes('1250')?'-medium':'-mobile')+'.png';});
   const img=gallery.querySelector('img'); img.src=gallery.querySelector('.image-link').href=url+'.png';
   img.alt=button.textContent.trim()+' / '+gallery.querySelector('[data-alt]').dataset.alt;
