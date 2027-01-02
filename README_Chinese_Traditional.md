@@ -1,6 +1,11 @@
 # <img src="README_Image/LargeIcon.png" width="60" height="60" alt="圖示" align="left" />WindowTabs <br>(Standard-Software edition)
 
-**語言：**[English](README.md) · [日本語](README_Japanese.md) · [简体中文](README_Chinese_Simplified.md) · **繁體中文** · [한국어](README_Korean.md) · [Français](README_French.md) · [Deutsch](README_German.md) · [Italiano](README_Italian.md) · [Español](README_Spanish.md) · [Português](README_Portuguese.md) · [Türkçe](README_Turkish.md) · [Polski](README_Polish.md) · [Tiếng Việt](README_Vietnamese.md) · [Bahasa Indonesia](README_Indonesian.md) · [Nederlands](README_Dutch.md) · [Svenska](README_Swedish.md) · [Dansk](README_Danish.md) · [Norsk](README_Norwegian.md) · [Suomi](README_Finnish.md) · [Čeština](README_Czech.md) · [Slovenčina](README_Slovak.md) · [Magyar](README_Hungarian.md) · [Română](README_Romanian.md) · [Ελληνικά](README_Greek.md) · [Български](README_Bulgarian.md) · [Hrvatski](README_Croatian.md) · [Srpski](README_Serbian_Latin.md) · [Slovenščina](README_Slovenian.md) · [Українська](README_Ukrainian.md) · [Eesti](README_Estonian.md) · [Latviešu](README_Latvian.md) · [Lietuvių](README_Lithuanian.md) · [ไทย](README_Thai.md)
+<details>
+<summary><b>Language:</b> <a href="README_Japanese.md">Japanese</a>, <a href="README.md">English</a>, Other</summary>
+
+[Bulgarian](README_Bulgarian.md), [Croatian](README_Croatian.md), [Czech](README_Czech.md), [Danish](README_Danish.md), [Dutch](README_Dutch.md), [Estonian](README_Estonian.md), [Finnish](README_Finnish.md), [French](README_French.md), [German](README_German.md), [Greek](README_Greek.md), [Hungarian](README_Hungarian.md), [Indonesian](README_Indonesian.md), [Italian](README_Italian.md), [Korean](README_Korean.md), [Latvian](README_Latvian.md), [Lithuanian](README_Lithuanian.md), [Norwegian](README_Norwegian.md), [Polish](README_Polish.md), [Portuguese](README_Portuguese.md), [Romanian](README_Romanian.md), [Serbian (Latin)](README_Serbian_Latin.md), [Simplified Chinese](README_Chinese_Simplified.md), [Slovak](README_Slovak.md), [Slovenian](README_Slovenian.md), [Spanish](README_Spanish.md), [Swedish](README_Swedish.md), [Thai](README_Thai.md), **Traditional Chinese**, [Turkish](README_Turkish.md), [Ukrainian](README_Ukrainian.md), [Vietnamese](README_Vietnamese.md)
+
+</details>
 
 ![分頁](README_Image/Tabs.png)
 
