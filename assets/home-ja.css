@@ -7,7 +7,7 @@
 .ja-product :focus-visible{outline:3px solid #a5f2e2;outline-offset:5px}
 .ja-product .film-hero{padding:54px 0 110px;text-align:center}
 .cinema-kicker{display:flex;justify-content:space-between;font-size:13px;letter-spacing:.2em;color:#bacce2;border-bottom:1px solid var(--line);padding-bottom:18px}
-html[lang=ja] .ja-product .film-hero h1{font-size:clamp(38px,5vw,72px);font-weight:800;line-height:1.35;letter-spacing:-.055em;margin:42px 0 48px}
+html[lang] .ja-product .film-hero h1{font-size:clamp(38px,5vw,72px);font-weight:800;line-height:1.35;letter-spacing:-.055em;margin:42px 0 48px}
 .ja-product .film-hero h1 .phrase{display:block;white-space:nowrap}
 .ja-product .film-hero h1 .phrase:last-child{color:#a5f2e2}
 .ja-product .hero-gallery{margin:0 auto;width:fit-content;max-width:100%;position:relative}
@@ -67,7 +67,7 @@ html[lang=ja] .ja-product .film-hero h1{font-size:clamp(38px,5vw,72px);font-weig
 @media(max-width:760px){
 .ja-product .wrap{width:calc(100% - 36px)}
 .ja-product .film-hero{padding:30px 0 65px}.cinema-kicker{font-size:13px;letter-spacing:.06em;gap:15px;text-align:left}.cinema-kicker span:last-child{max-width:150px;text-align:right}
-html[lang=ja] .ja-product .film-hero h1{font-size:clamp(26px,6.8vw,48px);margin:36px 0}
+html[lang] .ja-product .film-hero h1{font-size:clamp(26px,6.8vw,48px);margin:36px 0}
 .hero-theme-choices{gap:7px;margin-top:18px}.hero-theme-choices button{padding:9px 13px}
 
 .ja-product .hero-actions{gap:22px}.ja-product .hero-actions .primary{width:100%}.ja-product .compatibility{width:100%;font-size:13px}
@@ -83,11 +83,11 @@ html[lang=ja] .ja-product .film-hero h1{font-size:clamp(26px,6.8vw,48px);margin:
 @media(prefers-reduced-motion:reduce){.ja-product *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 /* Keep the supporting films within their grid tracks. */
 .bonus-clips{grid-template-columns:repeat(2,minmax(0,1fr))}.bonus-clips>div{min-width:0}
-html[lang=ja] .ja-product .film-hero h1{margin-inline:auto}
+html[lang] .ja-product .film-hero h1{margin-inline:auto}
 .ja-product .film-hero{background:radial-gradient(ellipse at 50% 18%,#30568a20,transparent 54%)}
 @media(max-width:760px){
 .bonus-clips{grid-template-columns:minmax(0,1fr)}
-html[lang=ja] .ja-product .film-hero h1{font-size:clamp(30px,8vw,48px)}
+html[lang] .ja-product .film-hero h1{font-size:clamp(30px,8vw,48px)}
 .hero-theme-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:300px;margin-inline:auto}
 }
 /* Scene accents follow the continuous navy, teal and violet stage. */
@@ -187,7 +187,7 @@ body:has(.cinema) .footer p,body:has(.cinema) .footer-links,body:has(.cinema) .f
 }
 /* Five pools of light share one uninterrupted stage. */
 .ja-product,[data-theme=dark] .ja-product{background:#0a1327}
-html[lang=ja] .ja-product .film-hero h1{margin-bottom:18px}
+html[lang] .ja-product .film-hero h1{margin-bottom:18px}
 .film-intro{font-size:21px;color:#d0daea;margin:0 0 38px}
 .cinema-scene{min-height:0;padding:28px 0 64px}
 .scene-tabs{background:radial-gradient(ellipse at 45% 45%,#244880a0,transparent 72%)}
@@ -398,7 +398,7 @@ html[data-theme=light] .ja-product .color-study{background:#ffffffb0}
 @media(min-width:1000px){.ja-product .download h2{max-width:1020px;font-size:48px}}
 .ja-product.cinema .film-hero{--hero-edge:max(0px,(100% - 1140px)/2)}
 .ja-product.cinema .film-hero>h1,.ja-product.cinema .film-hero>.film-intro,.ja-product.cinema .film-hero>.hero-promise,.ja-product.cinema .film-hero>.hero-about{margin-left:var(--hero-edge);margin-right:0;text-align:left}
-html[lang=ja] .ja-product.cinema .film-hero>h1{margin-left:var(--hero-edge)}
+html[lang] .ja-product.cinema .film-hero>h1{margin-left:var(--hero-edge)}
 .ja-product.cinema .film-hero .film-frame{max-width:1140px;margin-top:48px}
 @media(max-width:1250px){.ja-product.cinema .hero-gallery,.ja-product.cinema .hero-gallery .shot{margin-left:0}}
 .ja-product .detail-toolsnap .detail-photo{width:100%;justify-self:stretch}.detail-toolsnap .clip{margin:0 auto}
