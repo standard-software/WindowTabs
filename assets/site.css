@@ -21,7 +21,7 @@ button[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
 .skip:focus{top:16px}
 .header{display:flex;align-items:center;gap:30px;min-height:100px;border-bottom:1px solid var(--line);position:relative;z-index:5}
 .brand{font-size:23px;font-weight:700;letter-spacing:-.7px;display:grid;grid-template-columns:35px auto;column-gap:10px;line-height:1.15}
-.edition{grid-column:2;font-size:12px;letter-spacing:1.8px;font-weight:650;margin-top:5px}
+.edition{grid-column:2;font-size:13px;letter-spacing:1.8px;font-weight:650;margin-top:5px}
 .brand-icon{grid-row:span 2;width:34px;height:34px;align-self:center;display:block}
 .main-nav{display:flex;gap:26px;margin-left:auto;font-size:14px;font-weight:600}
 .preferences{display:flex;gap:10px;align-items:center;font-size:13px}
@@ -83,7 +83,7 @@ h2{font-size:clamp(28px,3.2vw,44px);font-weight:620;letter-spacing:-.04em;line-h
 @media(max-width:1000px){.wrap{width:calc(100% - 56px)}
 .header{gap:18px}
 .main-nav{gap:16px}
-.edition{font-size:12px}
+.edition{font-size:13px}
 .preferences{gap:0}
 .guide-layout{grid-template-columns:210px minmax(0,1fr);gap:35px}
 .footer{column-gap:50px}}
@@ -125,6 +125,24 @@ h2{font-size:clamp(28px,3.2vw,44px);font-weight:620;letter-spacing:-.04em;line-h
 .chapter .concept-art{max-width:520px;margin:28px auto 32px;padding:12px;border-block:1px solid var(--line)}
 @media(max-width:760px){.concept-art{margin-block:20px}
 .chapter .concept-art{padding:8px 0}}
+/* The header is the same on every page; the home page sets the same values in home-ja.css. */
+@media(max-width:760px){
+body .header{width:calc(100% - 24px);display:grid;grid-template-columns:1fr auto;gap:0;padding:4px 0;min-height:0}
+body .brand{font-size:18px;grid-template-columns:26px auto;column-gap:6px;min-height:44px}
+body .brand-icon{width:26px;height:26px}
+body .edition{font-size:13px;letter-spacing:0;margin-top:1px}
+body .preferences{font-size:13px;gap:0;margin:0}
+body .preferences select{width:96px;min-height:44px;padding-inline:3px}
+body .languages summary{padding:10px 4px;min-height:44px}
+body .main-nav{grid-column:1/-1;font-size:13px;gap:24px;justify-content:center}
+body .main-nav a{display:flex;align-items:center;min-height:44px}
+body .header{column-gap:8px}
+body .brand{grid-template-columns:20px auto;column-gap:4px}
+body .brand-icon{width:20px;height:20px}
+body .preferences select{width:90px}
+}
+body .main-nav a,body .languages summary{display:flex;align-items:center;min-height:44px}
+body .preferences select{min-height:44px}
 /* Phones: the theme and the language stand on a line of their own, so long language names fit. */
-@media(max-width:560px){.header .preferences,body:has(.cinema) .header .preferences{grid-column:1/-1;width:100%;margin:0;justify-content:space-between}
+@media(max-width:560px){.header .preferences,body .header .preferences{grid-column:1/-1;width:100%;margin:0;justify-content:space-between}
 .languages nav{width:calc(100vw - 36px)}}
