@@ -102,7 +102,7 @@ h2{font-size:clamp(28px,3.2vw,44px);font-weight:620;letter-spacing:-.04em;line-h
 .footer-links{grid-column:1;gap:16px}
 .guide-hero{padding-block:30px}
 .guide-hero>.eyebrow{margin-top:30px}
-.guide-hero h1{font-size:36px}
+.guide-hero h1{font-size:clamp(24px,8.2vw,36px)}
 .guide-hero>p:last-child{font-size:16px}
 .guide-layout{grid-template-columns:1fr;gap:20px;padding-bottom:50px}
 .guide-nav{position:static;max-height:none;padding:0}
